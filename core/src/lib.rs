@@ -8,4 +8,5 @@ pub mod progress;
 pub mod settings;
 pub mod show;
 pub mod sound;
+pub mod station;
 pub mod tour;

@@ -60,7 +60,7 @@ static PAGES: [Page; 5] = [
     // what the lights follow, then the light itself
     Page { name: ["Mode + light", "Modus + Licht"], lines: &[
         switch("sound", ["Equalizer", "Equalizer"], ["Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars.", "Bass am Boden, die beiden Seiten auf den Lampen, Höhen an der Decke. Der PC zeigt Balken."]),
-        switch("sound_radio", ["With the radio", "Beim Radio"], ["The equalizer plays while the radio plays in a vehicle.", "Der Equalizer spielt, solange im Fahrzeug das Radio läuft."]),
+        switch("sound_radio", ["With the radio", "Beim Radio"], ["The equalizer plays while the radio plays, in a vehicle or in headphones.", "Der Equalizer spielt, solange das Radio läuft, im Fahrzeug oder im Kopfhörer."]),
         switch("sound_indoors", ["In clubs", "In Clubs"], ["The equalizer plays indoors, where music with a steady bass plays.", "Der Equalizer spielt drinnen, wo Musik mit durchgehendem Bass läuft."]),
         switch("ambilight", ["Ambilight", "Ambilight"], ["Each place shows the edge of the screen it is next to, the PC shows the whole picture.", "Jeder Ort zeigt den Bildschirmrand, der ihm am nächsten ist, der PC das ganze Bild."]),
         switch("enabled", ["Lights on", "Lichter an"], ["Everything Vice Lights does. Off: all lights are your own again.", "Alles, was Vice Lights macht. Aus: Alle Lichter gehören wieder dir."]),

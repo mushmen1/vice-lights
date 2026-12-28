@@ -540,3 +540,34 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
 }
+
+/// Every station that is known has its colours and a way to move.
+#[test]
+fn stations_have_their_colours_and_move() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{Moves, OFF, STATIONS}};
+    let leds = Leds::new((0..60).map(|i| Led { x: f64::from(i % 20) / 19.0, y: f64::from(i / 20) / 2.0, device: 0 }).collect());
+    let mut fx = Settings { sound: false, sky: false, speed: false, neon: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "pc, lamps"));
+    let play = |fx: &Settings, game: Game| {
+        let mut show = Show::default();
+        (0..200).map(|i| show.frame(f64::from(i) / 25.0, Some(&game), fx, &leds, None, None)).collect::<Vec<_>>()
+    };
+    let mut seen = vec![];
+    for s in &STATIONS {
+        let drive = Game { vehicle: true, radio: s.hash(), ..Game::NOON };
+        let frames = play(&fx, drive);
+        assert!(!frames.iter().all(|f| f.colors == frames[0].colors), "{} stands still", s.name);
+        // the lamps go slowly between its two colours, always as bright
+        assert!(frames.iter().all(|f| f.looks.as_ref().unwrap().left.unwrap().level == 190.0), "{}", s.name);
+        // without flashes a slow wave for all: no light jumps
+        let calm = play(&Settings { calm: true, ..fx.clone() }, drive);
+        let jump = calm.windows(2).flat_map(|w| w[0].colors.iter().zip(&w[1].colors)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
+        assert!(jump < if s.moves == Moves::Rainbow { 40 } else { 25 }, "{} {jump}", s.name);
+        assert!(!seen.contains(&frames[30].colors), "{} is as another one", s.name);
+        seen.push(frames[30].colors.clone());
+    }
+    // on foot only with headphones, and not when it is off
+    let radio = STATIONS[0].hash();
+    let on = |vehicle, headphones, radio| Game { vehicle, headphones, radio, ..Game::NOON }.radio_on();
+    assert_eq!([on(true, false, radio), on(false, true, radio), on(false, false, radio), on(true, false, OFF)], [true, true, false, false]);
+}

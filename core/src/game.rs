@@ -16,6 +16,8 @@ pub struct Game {
     pub siren: bool,
     /// The station's hash, 0 or less without one.
     pub radio: i64,
+    /// On foot, and the radio plays in the player's headphones.
+    pub headphones: bool,
     pub swim: bool,
     pub under: bool,
     pub fire: bool,
@@ -53,13 +55,13 @@ impl Game {
     /// No game yet.
     pub const NONE: Self = Self {
         paused: false, wanted: 0, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
+        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.
     pub const NOON: Self = Self { health: 100, max_health: 100, cash: 100, ..Self::NONE };
 
     pub fn radio_on(&self) -> bool {
-        self.vehicle && self.radio > 0
+        (self.vehicle || self.headphones) && self.radio > 0 && self.radio != crate::station::OFF
     }
 }
