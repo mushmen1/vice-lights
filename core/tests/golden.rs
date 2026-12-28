@@ -540,3 +540,39 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
 }
+
+#[test]
+fn the_mouse_has_its_own_choice_of_effects() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::show::Show;
+    let leds = Leds::new(vec![Led { x: 0.0, y: 0.5, device: 0 }, Led { x: 0.0, y: 0.5, device: 1 }]).with_mice(vec![1]);
+    let game = vice_lights_core::game::Game { wanted: 2, ..vice_lights_core::game::Game::NOON };
+    let colors = |police_at: &str| {
+        let mut fx = vice_lights_core::settings::Settings::default();
+        assert!(fx.set("police_at", police_at));
+        Show::default().frame(1.0, Some(&game), &fx, &leds, None, None).colors
+    };
+    let (both, keyboard, mouse) = (colors("pc, mouse"), colors("pc"), colors("mouse"));
+    assert_eq!(keyboard[0], both[0]);
+    assert_ne!(keyboard[1], both[1]);
+    assert_eq!(mouse[1], both[1]);
+    assert_ne!(mouse[0], both[0]);
+}
+
+#[test]
+fn the_keyboard_has_its_own_choice_of_effects() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::show::Show;
+    let led = |device| Led { x: 0.0, y: 0.5, device };
+    let leds = Leds::new(vec![led(0), led(1), led(2)]).with_keyboards(vec![1]).with_mice(vec![2]);
+    let game = vice_lights_core::game::Game { wanted: 2, ..vice_lights_core::game::Game::NOON };
+    let colors = |police_at: &str| {
+        let mut fx = vice_lights_core::settings::Settings::default();
+        assert!(fx.set("police_at", police_at));
+        Show::default().frame(1.0, Some(&game), &fx, &leds, None, None).colors
+    };
+    let (all, only) = (colors("pc, keyboard, mouse"), colors("keyboard"));
+    assert_eq!(only[1], all[1]);
+    assert_ne!(only[0], all[0]);
+    assert_ne!(only[2], all[2]);
+}

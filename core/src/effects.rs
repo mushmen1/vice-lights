@@ -65,6 +65,9 @@ pub struct Leds {
     all: Vec<Led>,
     /// By device: whether its lights lie in rows above each other, like a keyboard. Those can show a picture.
     tall: Vec<bool>,
+    /// The devices that are a mouse, and those that are a keyboard.
+    mice: Vec<usize>,
+    keyboards: Vec<usize>,
 }
 
 impl Leds {
@@ -77,7 +80,34 @@ impl Leds {
             }
         }
         let count = rows.keys().max().map_or(0, |d| d + 1);
-        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect() }
+        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![] }
+    }
+
+    pub fn with_mice(mut self, mice: Vec<usize>) -> Self {
+        self.mice = mice;
+        self
+    }
+
+    pub fn with_keyboards(mut self, keyboards: Vec<usize>) -> Self {
+        self.keyboards = keyboards;
+        self
+    }
+
+    pub fn mice(&self) -> &[usize] {
+        &self.mice
+    }
+
+    pub fn keyboards(&self) -> &[usize] {
+        &self.keyboards
+    }
+
+    /// Takes the colours of these devices from `from`.
+    pub(crate) fn lay(&self, devices: &[usize], colors: &mut [Rgba], from: &[Rgba]) {
+        for ((led, color), new) in self.all.iter().zip(colors).zip(from) {
+            if devices.contains(&led.device) {
+                *color = *new;
+            }
+        }
     }
 
     pub fn len(&self) -> usize {

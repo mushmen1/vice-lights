@@ -31,6 +31,8 @@ pub struct OpenRgb {
     sock: TcpStream,
     parts: Vec<Part>,
     all: Vec<rig::Device>,
+    mice: Vec<usize>,
+    keyboards: Vec<usize>,
     leds: Vec<Led>,
 }
 
@@ -139,7 +141,7 @@ impl OpenRgb {
         let time = Duration::from_millis(1500);
         let sock = (host, port).to_socket_addrs().ok().into_iter().flatten().find_map(|a| TcpStream::connect_timeout(&a, time).ok());
         let sock = sock.ok_or("No OpenRGB SDK server. Start OpenRGB and switch on its SDK server.")?;
-        let mut rgb = Self { sock, parts: vec![], all: vec![], leds: vec![] };
+        let mut rgb = Self { sock, parts: vec![], all: vec![], mice: vec![], keyboards: vec![], leds: vec![] };
         rgb.find(choice, time).map_err(|e| format!("OpenRGB answered in a way this mod does not understand ({e})."))?;
         Ok(rgb)
     }
@@ -193,7 +195,7 @@ impl OpenRgb {
                 self.send(index, DATA, &[])?;
                 found = controller(&self.receive(DATA)?).ok_or_else(cut)?;
             }
-            let Controller { name, places, before, zones } = found;
+            let Controller { mouse, keyboard, name, places, before, zones } = found;
             let sockets: Vec<_> = zones.iter().filter(|z| z.most > z.least).map(|z| (z.name.clone(), z.leds, z.most)).collect();
             if places.is_empty() && sockets.is_empty() {
                 continue;
@@ -206,6 +208,12 @@ impl OpenRgb {
             }
             self.send(index, CUSTOM_MODE, &[])?; // the mode in which single lights can be set
             let device = self.parts.len();
+            if mouse {
+                self.mice.push(device);
+            }
+            if keyboard {
+                self.keyboards.push(device);
+            }
             self.leds.extend(places.into_iter().map(|(x, y)| Led { x, y, device }));
             self.parts.push(Part { index, before });
         }
@@ -233,6 +241,14 @@ impl Backend for OpenRgb {
 
     fn leds(&self) -> Vec<Led> {
         self.leds.clone()
+    }
+
+    fn mice(&self) -> Vec<usize> {
+        self.mice.clone()
+    }
+
+    fn keyboards(&self) -> Vec<usize> {
+        self.keyboards.clone()
     }
 
     fn describe(&self) -> Vec<rig::Device> {
@@ -298,6 +314,8 @@ struct Zone {
 }
 
 struct Controller {
+    mouse: bool,
+    keyboard: bool,
     name: String,
     /// x and y of every light from 0 to 1.
     places: Vec<(f64, f64)>,
@@ -309,7 +327,9 @@ struct Controller {
 /// A device's description.
 fn controller(data: &[u8]) -> Option<Controller> {
     let mut r = Reader(data);
-    r.take(8)?; // size, type
+    r.take(4)?; // size
+    let kind = r.long()?;
+    let (keyboard, mouse) = (kind == 5, kind == 6); // OpenRGB's types
     let name = r.text()?;
     for _ in 0..4 {
         r.text()?; // description, version, serial, location
@@ -356,7 +376,7 @@ fn controller(data: &[u8]) -> Option<Controller> {
         colors.push(r.take(4)?[..3].try_into().ok()?);
     }
     colors.resize(places.len(), [0; 3]);
-    Some(Controller { name, places, before: colors, zones })
+    Some(Controller { mouse, keyboard, name, places, before: colors, zones })
 }
 
 #[cfg(test)]

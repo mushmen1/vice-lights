@@ -112,7 +112,7 @@ static PAGES: [Page; 5] = [
     ] },
 ];
 
-const PLACES: [(&str, [&str; 2]); 4] = [("pc", ["PC", "PC"]), ("sky", ["Ceiling", "Decke"]), ("lamps", ["Lamps", "Lampen"]), ("floor", ["Floor", "Boden"])];
+const PLACES: [(&str, [&str; 2]); 6] = [("pc", ["Other PC", "Rest PC"]), ("sky", ["Ceiling", "Decke"]), ("lamps", ["Lamps", "Lampen"]), ("floor", ["Floor", "Boden"]), ("mouse", ["Mouse", "Maus"]), ("keyboard", ["Keyboard", "Tastatur"])];
 
 /// The settings that say where an effect plays.
 const PLACE_KEYS: [&str; 24] = [
@@ -151,7 +151,7 @@ pub struct View {
     /// One for each line of the page.
     values: Vec<Shown>,
     /// Where the chosen line plays, for an effect that has places.
-    places: Option<[bool; 4]>,
+    places: Option<[bool; 6]>,
     /// The one of them that is chosen.
     side: Option<usize>,
     /// It is tried out.
@@ -261,7 +261,7 @@ fn at(x: f32, y: f32, lines: usize) -> Over {
     match (row(168.0, pitch(lines)), row(156.0, 45.0)) {
         (Some(line), _) if (318.0..700.0).contains(&u) => Over::Line(line),
         (_, Some(page)) if (146.0..308.0).contains(&u) && page < PAGES.len() => Over::Page(page),
-        _ if (280.0..314.0).contains(&v) && (748.0..1138.0).contains(&u) && (u - 748.0) % 100.0 < 90.0 => Over::Place(((u - 748.0) / 100.0) as usize),
+        _ if (280.0..314.0).contains(&v) && (748.0..1152.0).contains(&u) && (u - 748.0) % 68.0 < 64.0 => Over::Place(((u - 748.0) / 68.0) as usize),
         _ => Over::Nothing,
     }
 }
@@ -392,7 +392,7 @@ impl Menu {
     }
 
     /// Where the chosen line plays, with what was just set here.
-    fn places(&self, data: &Value) -> Option<[bool; 4]> {
+    fn places(&self, data: &Value) -> Option<[bool; 6]> {
         let key = place_key(&PAGES[self.page].lines[self.line]).filter(|_| !self.tabs)?;
         let value = self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(&data["effects"][key], |(v, _)| v);
         value.as_array().map(|at| PLACES.map(|(place, _)| at.iter().any(|p| p == place)))
@@ -770,12 +770,12 @@ pub fn draw(d: &Draw, v: &View) {
             let test = if v.testing { ["TEST RUNNING, ONCE MORE STOPS IT", "TEST LÄUFT, NOCHMAL STOPPT IHN"] } else { ["TEST", "TESTEN"] };
             pen.text(754.0 + wide, 322.5, word(test), 12.0, if v.testing { 2 } else { 1 }, ROSE, 0);
             for (i, ((_, name), there)) in PLACES.iter().zip(places).enumerate() {
-                let x = 748.0 + 100.0 * i as f32;
+                let x = 748.0 + 68.0 * i as f32;
                 if v.side == Some(i) {
-                    pen.slab(x - 4.0, 276.0, 98.0, 42.0, [PINK, VIOLET], true);
+                    pen.slab(x - 2.0, 276.0, 68.0, 42.0, [PINK, VIOLET], true);
                 }
-                pen.slab(x, 280.0, 90.0, 34.0, [if there { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
-                pen.text(x + 45.0, 289.0, word(*name), 14.0, 2, if there { INK } else { [0.5, 0.42, 0.56, 1.0] }, 1);
+                pen.slab(x, 280.0, 64.0, 34.0, [if there { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
+                pen.text(x + 32.0, 290.0, word(*name), 12.0, 2, if there { INK } else { [0.5, 0.42, 0.56, 1.0] }, 1);
             }
         }
         (None, Some(Shown::Level(now))) => {
@@ -1073,12 +1073,12 @@ mod tests {
         assert_eq!(menu.act(Press::Enter, &data), None); // nothing to switch on the last page
         menu.act(Press::Next, &data);
         menu.act(Press::Next, &data);
-        assert_eq!(menu.view(&data).places, Some([true, true, true, true])); // the police
+        assert_eq!(menu.view(&data).places, Some([true, true, true, true, true, true])); // the police
         // right on an effect that is on goes over to its places, where Enter switches one; left goes back
         assert_eq!((menu.act(Press::Right, &data), menu.side), (None, Some(0)));
-        assert_eq!((menu.act(Press::Right, &data), menu.act(Press::Enter, &data)), (None, Some(("police_at", json!(["pc", "lamps", "floor"])))));
-        assert_eq!(menu.view(&data).places, Some([true, false, true, true])); // shown at once
-        assert_eq!((menu.act(Press::Enter, &data), menu.side), (Some(("police_at", json!(["pc", "sky", "lamps", "floor"]))), Some(1)));
+        assert_eq!((menu.act(Press::Right, &data), menu.act(Press::Enter, &data)), (None, Some(("police_at", json!(["pc", "lamps", "floor", "mouse", "keyboard"])))));
+        assert_eq!(menu.view(&data).places, Some([true, false, true, true, true, true])); // shown at once
+        assert_eq!((menu.act(Press::Enter, &data), menu.side), (Some(("police_at", json!(["pc", "sky", "lamps", "floor", "mouse", "keyboard"]))), Some(1)));
         (0..2).for_each(|_| assert_eq!(menu.act(Press::Left, &data), None));
         assert_eq!((menu.side, menu.act(Press::Left, &data)), (None, Some(("police", json!(false))))); // on the line again
         assert_eq!((menu.act(Press::Right, &data), menu.side), (Some(("police", json!(true))), None)); // on first
@@ -1105,7 +1105,7 @@ mod tests {
         let part = |x: f32, y: f32| at(x / 1280.0, y / 720.0, 10);
         assert_eq!((at(330.0 / 1280.0, 560.0 / 720.0, 13), pitch(13) * 13.0 <= 412.0), (Over::Line(12), true)); // a page with many lines
         assert_eq!((part(336.0 + 26.0, 176.0), part(330.0, 176.0 + 5.0 * 41.0), part(700.0, 500.0)), (Over::Line(0), Over::Line(5), Over::Nothing));
-        assert_eq!((part(805.0, 297.0), part(1105.0, 297.0), part(852.0, 297.0)), (Over::Place(0), Over::Place(3), Over::Nothing));
+        assert_eq!((part(780.0, 297.0), part(1105.0, 297.0), part(814.0 + 71.0 * LEAN, 297.0)), (Over::Place(0), Over::Place(5), Over::Nothing));
         assert_eq!((part(200.0, 170.0), part(180.0, 170.0 + 2.0 * 45.0), part(200.0, 199.0), part(900.0, 450.0)), (Over::Page(0), Over::Page(2), Over::Nothing, Over::Nothing));
         // without ViceHook and with the game not in front nothing is read, and nothing opens
         assert!(menu.step(&data, false, Moves::default(), true, None, None).is_empty() && !menu.open);

@@ -47,6 +47,24 @@ impl Show {
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
         let watch = fx.ambilight && fx.ambilight_at != Places::NONE && dancing.is_none();
         let screen = screen.filter(|_| watch);
+        let (looks, mut colors) = self.lights(now, game, fx, leds, dancing, screen);
+        // The same frame once more for the mouse and the keyboard, with what was chosen for each
+        for (devices, own) in [(leds.mice(), Places::MOUSE), (leds.keyboards(), Places::KEYBOARD)] {
+            if !devices.is_empty() {
+                let (_, theirs) = self.lights(now, game, &fx.for_device(own), leds, dancing, screen);
+                leds.lay(devices, &mut colors, &theirs);
+            }
+        }
+        if game.black {
+            // The picture is black: so is everything else
+            return Frame { name: "black".into(), looks: Some(looks.black()), colors: vec![[0, 0, 0, 255]; leds.len()], listen, watch };
+        }
+        let name = if dancing.is_some() && name == "normal" { "music".into() } else { name };
+        Frame { name, looks: Some(looks), colors, listen, watch }
+    }
+
+    /// The room's looks and the colour of every light of the PC.
+    fn lights(&mut self, now: f64, game: &Game, fx: &Settings, leds: &Leds, dancing: Option<&Levels>, screen: Option<&Grid>) -> (Looks, Vec<Rgba>) {
         let pc = |at: Places| at.has(Places::PC);
         let base = match (dancing, screen) {
             (Some(levels), _) if pc(fx.sound_at) => Some(effects::pc_sound(levels, leds, game, now)),
@@ -62,11 +80,6 @@ impl Show {
         if fx.gradient {
             paint::for_leds(&mut colors);
         }
-        if game.black {
-            // The picture is black: so is everything else
-            return Frame { name: "black".into(), looks: Some(looks.black()), colors: vec![[0, 0, 0, 255]; leds.len()], listen, watch };
-        }
-        let name = if dancing.is_some() && name == "normal" { "music".into() } else { name };
-        Frame { name, looks: Some(looks), colors, listen, watch }
+        (looks, colors)
     }
 }

@@ -31,11 +31,20 @@ impl Places {
     pub const LAMPS: Self = Self(4);
     pub const FLOOR: Self = Self(8);
     pub const ROOM: Self = Self(14);
-    pub const ALL: Self = Self(15);
-    const NAMES: [(&'static str, Self); 5] = [("pc", Self::PC), ("sky", Self::SKY), ("lamps", Self::LAMPS), ("floor", Self::FLOOR), ("ceiling", Self::SKY)];
+    /// The mouse, apart from the other lights of the PC (`PC`).
+    pub const MOUSE: Self = Self(16);
+    /// The keyboard, apart from them as well.
+    pub const KEYBOARD: Self = Self(32);
+    pub const ALL: Self = Self(63);
+    const NAMES: [(&'static str, Self); 7] = [("pc", Self::PC), ("sky", Self::SKY), ("lamps", Self::LAMPS), ("floor", Self::FLOOR), ("mouse", Self::MOUSE), ("keyboard", Self::KEYBOARD), ("ceiling", Self::SKY)];
 
     pub const fn and(self, more: Self) -> Self {
         Self(self.0 | more.0)
+    }
+
+    /// As one of the PC's devices sees it: `PC` stands where `own` was chosen.
+    fn as_pc(self, own: Self) -> Self {
+        Self(self.0 & !Self::PC.0 | if self.has(own) { Self::PC.0 } else { 0 })
     }
 
     pub fn has(self, place: Self) -> bool {
@@ -43,7 +52,7 @@ impl Places {
     }
 
     pub fn names(self) -> impl Iterator<Item = &'static str> {
-        Self::NAMES[..4].iter().filter(move |n| self.has(n.1)).map(|n| n.0)
+        Self::NAMES[..6].iter().filter(move |n| self.has(n.1)).map(|n| n.0)
     }
 }
 
@@ -129,8 +138,8 @@ settings! {
     ambilight: bool = false,
     police_at: Places = Places::ALL,
     low_health_at: Places = Places::ALL,
-    hit_at: Places = Places::PC.and(Places::LAMPS),
-    shots_at: Places = Places::PC.and(Places::LAMPS),
+    hit_at: Places = Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD),
+    shots_at: Places = Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD),
     blasts_at: Places = Places::ALL,
     escaped_at: Places = Places::ALL,
     dead_at: Places = Places::ALL,
@@ -140,7 +149,7 @@ settings! {
     neon_at: Places = Places::LAMPS,
     radio_at: Places = Places::LAMPS,
     speed_at: Places = Places::FLOOR,
-    damage_at: Places = Places::PC.and(Places::FLOOR),
+    damage_at: Places = Places::PC.and(Places::FLOOR).and(Places::MOUSE).and(Places::KEYBOARD),
     flying_at: Places = Places::ALL,
     jump_at: Places = Places::ALL,
     water_at: Places = Places::ROOM,
@@ -168,6 +177,18 @@ settings! {
 }
 
 impl Settings {
+    /// The same settings as the mouse or the keyboard sees them: `PC` stands where an effect was chosen for it.
+    pub fn for_device(&self, own: Places) -> Self {
+        let mut fx = self.clone();
+        for at in [
+            &mut fx.police_at, &mut fx.low_health_at, &mut fx.hit_at, &mut fx.shots_at, &mut fx.blasts_at, &mut fx.escaped_at, &mut fx.dead_at, &mut fx.cash_at, &mut fx.character_at, &mut fx.sky_at, &mut fx.neon_at, &mut fx.radio_at,
+            &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_at, &mut fx.ambilight_at,
+        ] {
+            *at = at.as_pc(own);
+        }
+        fx
+    }
+
     fn limit(&mut self) {
         self.police_seconds = self.police_seconds.clamp(0.4, 2.0); // seizure risk below 0.4
         self.low_health_percent = self.low_health_percent.clamp(5.0, 90.0);
@@ -202,6 +223,6 @@ mod tests {
             assert_eq!(fx.neon_at, want);
         }
         assert!(!fx.set("neon_at", "pc, moon"));
-        assert_eq!(Places::ALL.names().collect::<Vec<_>>(), ["pc", "sky", "lamps", "floor"]);
+        assert_eq!(Places::ALL.names().collect::<Vec<_>>(), ["pc", "sky", "lamps", "floor", "mouse", "keyboard"]);
     }
 }

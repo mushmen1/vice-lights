@@ -50,32 +50,32 @@ pub fn defaults() -> Value {
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "sound": true, "sound_radio": true, "sound_indoors": true, "ambilight": false, "ambilight_screen": 0,
+            "sound": true, "sound_radio": true, "sound_indoors": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
-            "police_at": ["pc", "sky", "lamps", "floor"],
-            "low_health_at": ["pc", "sky", "lamps", "floor"],
-            "hit_at": ["pc", "lamps"],
-            "shots_at": ["pc", "lamps"],
-            "blasts_at": ["pc", "sky", "lamps", "floor"],
-            "escaped_at": ["pc", "sky", "lamps", "floor"],
-            "dead_at": ["pc", "sky", "lamps", "floor"],
+            "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "hit_at": ["pc", "lamps", "mouse", "keyboard"],
+            "shots_at": ["pc", "lamps", "mouse", "keyboard"],
+            "blasts_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "escaped_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "dead_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "cash_at": ["lamps", "floor"],
-            "character_at": ["pc", "sky", "lamps", "floor"],
+            "character_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "sky_at": ["sky", "lamps", "floor"],
             "neon_at": ["lamps"],
             "radio_at": ["lamps"],
             "speed_at": ["floor"],
-            "damage_at": ["pc", "floor"],
-            "flying_at": ["pc", "sky", "lamps", "floor"],
-            "jump_at": ["pc", "sky", "lamps", "floor"],
+            "damage_at": ["pc", "floor", "mouse", "keyboard"],
+            "flying_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "jump_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "water_at": ["sky", "lamps", "floor"],
             "focus_at": ["sky", "lamps", "floor"],
             "fire_at": ["sky", "lamps", "floor"],
             "rain_at": ["sky", "lamps", "floor"],
             "lightning_at": ["sky"],
             "interior_at": ["sky", "lamps", "floor"],
-            "sound_at": ["pc", "sky", "lamps", "floor"],
-            "ambilight_at": ["pc", "sky", "lamps", "floor"],
+            "sound_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "ambilight_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
         },
     })
 }
@@ -157,7 +157,24 @@ fn migrate(data: &mut Value, had: &Value) {
     }
     for effect in ["sound", "ambilight"] {
         if let Some(places) = data["effects"][format!("{effect}_at")].as_array_mut() {
-            places.retain(|p| fx[format!("{effect}_{}", if *p == pc { "pc" } else { "room" })] != false);
+            places.retain(|p| fx[format!("{effect}_{}", if ["pc", "mouse", "keyboard"].iter().any(|own| p == own) { "pc" } else { "room" })] != false);
+        }
+    }
+}
+
+/// Settings from before the mouse and the keyboard were chosen apart: they did what the rest of the PC did.
+/// Runs after the saved settings are laid over the defaults, for it is their lists that lack the two.
+fn split_devices(data: &mut Value, had: &Value) {
+    if had["effects"].get("split_devices").is_some() {
+        return;
+    }
+    for (key, value) in data["effects"].as_object_mut().into_iter().flatten() {
+        if let Some(places) = value.as_array_mut().filter(|places| key.ends_with("_at") && places.iter().any(|p| p == "pc")) {
+            for device in ["mouse", "keyboard"] {
+                if !places.iter().any(|p| p == device) {
+                    places.push(device.into());
+                }
+            }
         }
     }
 }
@@ -365,6 +382,7 @@ impl Store {
         let mut data = defaults();
         migrate(&mut data, &had);
         merge(&mut data, &had);
+        split_devices(&mut data, &had);
         for (part, key) in SECRETS {
             data[part][key] = unseal(data[part][key].as_str().unwrap_or_default()).into();
         }
@@ -522,13 +540,22 @@ mod tests {
     }
 
     #[test]
+    fn saved_places_get_the_mouse_and_the_keyboard() {
+        let dir = folder("split");
+        fs::write(dir.join("config.json"), r#"{"effects": {"police_at": ["pc", "sky"], "hit_at": ["lamps"]}}"#).unwrap();
+        let fx = effects(&Store::open(dir.clone(), vec![]).get());
+        assert_eq!((fx.police_at, fx.hit_at), (Places::PC.and(Places::SKY).and(Places::MOUSE).and(Places::KEYBOARD), Places::LAMPS));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn settings_from_before_places_were_chosen_carry_over() {
         let dir = folder("migrate");
         fs::write(dir.join("config.json"), r#"{"devices": {"ambient": true}, "effects": {"sound_pc": false, "ambilight_room": false, "calm": true}}"#).unwrap();
         let store = Store::open(dir.clone(), vec![]);
         let fx = effects(&store.get());
-        assert!(fx.calm && fx.neon_at == Places::PC.and(Places::LAMPS) && fx.sky_at == Places::ALL && fx.hit_at == Places::PC.and(Places::LAMPS));
-        assert_eq!((fx.sound_at, fx.ambilight_at), (Places::ROOM, Places::PC));
+        assert!(fx.calm && fx.neon_at == Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD) && fx.sky_at == Places::ALL && fx.hit_at == Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD));
+        assert_eq!((fx.sound_at, fx.ambilight_at), (Places::ROOM, Places::PC.and(Places::MOUSE).and(Places::KEYBOARD)));
         store.update(&json!({"effects": {"neon_at": ["floor"]}})).unwrap(); // and only once
         assert_eq!(effects(&Store::open(dir.clone(), vec![]).get()).neon_at, Places::FLOOR);
         fs::remove_dir_all(dir).unwrap();

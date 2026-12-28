@@ -152,7 +152,7 @@
     <div id="tools"></div>
     <div id="devices"></div>
     <h3 class="group"><span data-t>How they look</span></h3>
-    <div class="row" id="ambient-row"><div class="grow"><b data-t>While nothing happens, the PC's lights show</b><small data-t>This sets "PC" for all effects under "The world around you" at once. You can choose each one there as well.</small></div><select id="ambient" aria-label="PC lights"><option value="" data-t>their own colours, as set in iCUE or OpenRGB</option><option value="1" data-t>the mood of the game: time of day, radio, speed, rain</option><option value="mixed" data-t hidden>only some effects, as chosen below</option></select></div>
+    <div class="row" id="ambient-row"><div class="grow"><b data-t>While nothing happens, the PC's lights show</b><small data-t>This sets keyboard, mouse and the other PC lights for all effects under "The world around you" at once. You can choose each one there as well.</small></div><select id="ambient" aria-label="PC lights"><option value="" data-t>their own colours, as set in iCUE or OpenRGB</option><option value="1" data-t>the mood of the game: time of day, radio, speed, rain</option><option value="mixed" data-t hidden>only some effects, as chosen below</option></select></div>
     <div class="row"><div class="grow"><b data-t>Use every single light</b><small data-t>Patterns that move across the keyboard and the strips. Off: plain, full colours.</small></div><input type="checkbox" class="switch" data-fx="gradient"></div>
     <div class="row"><div class="grow"></div><button id="scan" data-t>Look again</button></div>
   </section>
@@ -333,7 +333,7 @@ const DE = {
   "Brightness": "Helligkeit", "What happens to you": "Was dir passiert", "The world around you": "Die Welt um dich herum", "Screen": "Bildschirm",
   "While nothing happens, the PC's lights show": "Solange nichts passiert, zeigt die PC-Beleuchtung",
   "their own colours, as set in iCUE or OpenRGB": "ihre eigenen Farben, wie in iCUE oder OpenRGB eingestellt",
-  "This sets \"PC\" for all effects under \"The world around you\" at once. You can choose each one there as well.": "Das setzt „PC“ bei allen Effekten unter „Die Welt um dich herum“ auf einmal. Dort kannst du es auch einzeln wählen.",
+  "This sets keyboard, mouse and the other PC lights for all effects under \"The world around you\" at once. You can choose each one there as well.": "Das setzt Tastatur, Maus und die anderen PC-Lichter bei allen Effekten unter „Die Welt um dich herum“ auf einmal. Dort kannst du es auch einzeln wählen.",
   "only some effects, as chosen below": "nur manche Effekte, wie unten gewählt",
   "Use every single light": "Jedes Licht einzeln nutzen", "Patterns that move across the keyboard and the strips. Off: plain, full colours.": "Muster, die über Tastatur und Streifen wandern. Aus: einfache, volle Farben.",
   "How they look": "Wie sie aussehen", "both": "beide", "Control the lights through": "Lichter steuern über",
@@ -354,7 +354,7 @@ const DE = {
   "No OpenRGB SDK server. Start OpenRGB and switch on its SDK server.": "Kein OpenRGB-SDK-Server gefunden. Starte OpenRGB und schalte seinen SDK-Server ein.",
   "the mood of the game: time of day, radio, speed, rain": "die Stimmung im Spiel: Tageszeit, Radio, Tempo, Regen",
   "Use the lights of the room": "Lichter im Raum benutzen", "Off: only the PC's lights take part. Your choice of lights is kept.": "Aus: Nur die PC-Beleuchtung macht mit. Deine Auswahl der Lichter bleibt erhalten.",
-  "Ceiling": "Decke", "Lamps": "Lampen", "Floor": "Boden", "PC": "PC", "Test": "Testen",
+  "Ceiling": "Decke", "Lamps": "Lampen", "Floor": "Boden", "Other PC lights": "Andere PC-Lichter", "Keyboard": "Tastatur", "Mouse": "Maus", "PC": "PC", "Test": "Testen",
   "Room, everything": "Raum, alles", "PC, everything": "PC, alles", "While nothing happens": "Solange nichts passiert",
   "Time of day, radio, speed, water and the like. Police, hits and the other events stay bright.": "Tageszeit, Radio, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.",
   "Music turns your lights into an equalizer. In the game the menu switches it on and off.": "Musik macht deine Lichter zum Equalizer. Im Spiel schaltet ihn das Menü ein und aus.",
@@ -501,10 +501,10 @@ const PICTURES = {
   neon: ["Neon", "Pink and turquoise run across the screen."], drive: ["Night drive", "Street lamps come out of the middle and pass on both sides."],
   ocean: ["Ocean", "Blue and turquoise waves, brighter at the top."], fire: ["Fire", "Flames rise from the bottom of the screen."],
 };
-const ALL_PLACES = ["pc", "sky", "lamps", "floor"];
+const PC_PLACES = ["pc", "keyboard", "mouse"], ALL_PLACES = [...PC_PLACES, "sky", "lamps", "floor"];
 // What the PC can show of the game's world
 const MOOD = ["sky", "neon", "radio", "speed", "water", "focus", "fire", "rain", "lightning", "interior", "cash"];
-const SPOTS = { pc: "PC", sky: "Ceiling", lamps: "Lamps", floor: "Floor" };
+const SPOTS = { pc: "Other PC lights", keyboard: "Keyboard", mouse: "Mouse", sky: "Ceiling", lamps: "Lamps", floor: "Floor" };
 const FLASHES = ["hit", "shots", "lightning"];
 const ICONS = {
   lamp: '<path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z" fill="currentColor"/><path d="M9.5 18.2h5M10.5 20.6h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
@@ -593,7 +593,7 @@ function build() {
     else if (x.dataset.socket) { const [id, n] = JSON.parse(x.dataset.socket), all = S.config.devices.sockets; x.blur(); save({ devices: { sockets: { ...all, [id]: { ...all[id], [n]: Number(x.value) } } } }); }
     else if (x.id === "values-on") post("ha_values", { answer: x.checked ? "on" : "off" }).then((j) => { if (!j) x.checked = !x.checked; });
     else if (x.dataset.toolClose) save({ tools: { ...S.config.tools, [x.dataset.toolClose]: x.checked ? "close" : "leave" } });
-    else if (x.id === "ambient") save({ effects: Object.fromEntries(MOOD.map((k) => [k + "_at", places(k, "pc", !!x.value)])) });
+    else if (x.id === "ambient") save({ effects: Object.fromEntries(MOOD.map((k) => [k + "_at", ALL_PLACES.filter((p) => (PC_PLACES.includes(p) ? !!x.value : S.config.effects[k + "_at"].includes(p)))])) });
     else if (x.dataset.pick) save({ lights: x.checked ? [...S.config.lights, x.dataset.pick] : S.config.lights.filter((l) => l !== x.dataset.pick) });
     else if (x.id === "all-lights") draw();
   });
@@ -711,8 +711,8 @@ function draw() {
       <br><br>${t("The other way to the player gives the same figure")}: ${r.other_way_gives_same_player === true ? t("yes") : r.other_way_gives_same_player === false ? t("no") : "?"}<br><br>${esc(now.join(", "))}</small></details>`; }).join("");
   if ($("#menu-on") !== document.activeElement) $("#menu-on").checked = c.menu;
   if ($("#menu-pad") !== document.activeElement) $("#menu-pad").value = c.menu_pad;
-  const mood = MOOD.filter((k) => fx[k + "_at"].includes("pc")).length;
-  if ($("#ambient") !== document.activeElement) $("#ambient").value = mood === MOOD.length ? "1" : mood ? "mixed" : "";
+  const chosen = MOOD.flatMap((k) => PC_PLACES.map((p) => fx[k + "_at"].includes(p)));
+  if ($("#ambient") !== document.activeElement) $("#ambient").value = chosen.every(Boolean) ? "1" : chosen.some(Boolean) ? "mixed" : "";
   for (const b of $$("[data-source]")) b.setAttribute("aria-pressed", b.dataset.source === (c.devices.icue && c.devices.openrgb ? "both" : c.devices.icue ? "icue" : c.devices.openrgb ? "openrgb" : ""));
   const installed = S.in_game || S.runners.some((r) => r.installed);
   const [dot, text] = st.device || st.dark || st.trial || st.test ? ["good", "Test:"] : !fx.enabled ? ["", "Lights are off"] : S.tour ? ["good", "Tour:"] : st.paused && st.alive ? ["warn", "Paused in the game"]
@@ -750,12 +750,12 @@ function draw() {
   const names = Object.fromEntries(S.lights.map((l) => [l.id, l.name]));
   // What takes part: with only Home Assistant or only the PC, the page says so and leaves the rest out
   const hasRoom = S.room_ready && fx.room && PLACES.some(([k]) => c.roles[k].length), hasPc = d.controlled.some((x) => x.on);
-  const there = { pc: hasPc, sky: hasRoom && c.roles.sky.length, lamps: hasRoom && (c.roles.left.length || c.roles.right.length), floor: hasRoom && c.roles.floor.length };
+  const there = { pc: hasPc, keyboard: hasPc, mouse: hasPc, sky: hasRoom && c.roles.sky.length, lamps: hasRoom && (c.roles.left.length || c.roles.right.length), floor: hasRoom && c.roles.floor.length };
   const half = (st.pc_halves || []).map(glow);
   const lit = { sky: shade(looks.sky), lamps: shade(looks.left || looks.right), floor: shade(looks.floor) };
   const placesOf = (k) => fx[(k.startsWith("sound") ? "sound" : k) + "_at"];
   // A place in the colour it has right now
-  const tint = (p) => { if (!there[p]) return ""; if (p === "pc" && half.some(Boolean)) { const [a, b] = half.map((h) => `rgb(${(h || [42, 33, 53]).join(",")})`); return ` style="background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 3px #000"`; }
+  const tint = (p) => { if (!there[p]) return ""; if (PC_PLACES.includes(p) && half.some(Boolean)) { const [a, b] = half.map((h) => `rgb(${(h || [42, 33, 53]).join(",")})`); return ` style="background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 3px #000"`; }
     const rgb = lit[p]; return rgb ? ` style="background:rgb(${rgb.join(",")});color:${ink(rgb)}"` : ""; };
   for (const e of $$("[data-where]")) {
     const k = e.dataset.where, own = placesOf(k), focus = document.activeElement?.dataset?.place;
@@ -785,7 +785,7 @@ function draw() {
   $("#ambient-row").hidden = !hasPc;
   const playing = st.device || st.dark || st.trial || st.test || S.tour;
   $("#now").hidden = !playing;
-  if (playing) { $("#now-title").textContent = t(S.tour ? "Tour:" : "Test:") + " " + t(title); $("#now-places").innerHTML = (st.dark && !st.device ? [] : st.device ? ["pc"] : st.test ? placesOf(st.test) : ALL_PLACES).filter((p) => there[p]).map((p) => `<span class="at"${tint(p)}>${t(SPOTS[p])}</span>`).join(""); }
+  if (playing) { $("#now-title").textContent = t(S.tour ? "Tour:" : "Test:") + " " + t(title); $("#now-places").innerHTML = (st.dark && !st.device ? [] : st.device ? ["pc"] : st.test ? placesOf(st.test) : ALL_PLACES).filter((p) => there[p]).map((p) => `<span class="at"${tint(p)}>${t(st.device ? "PC" : SPOTS[p])}</span>`).join(""); }
   $("#live").hidden = !live;
   if (live) {
     $("#live-title").textContent = title ? t(title) : t("The game is running") + " · " + st.effect;

@@ -18,6 +18,9 @@ const PACE: Duration = Duration::from_millis(40);
 const AGAIN: Duration = Duration::from_secs(1);
 /// There is no "transparent" in Chroma. Clear for this long, the devices get their own lighting back.
 const REST: Duration = Duration::from_secs(2);
+/// One device that has nothing to show for this long gets its own light back, while others go on. Only a new
+/// session lets go of it, and that can blink: not after every short flash.
+const RELEASE: Duration = Duration::from_secs(5);
 /// A new session may refuse colours at first.
 const SETTLING: Duration = Duration::from_secs(3);
 
@@ -111,6 +114,8 @@ fn work(base: &str, agent: &ureq::Agent, kinds: &[&Kind], desk: &(Mutex<Desk>, C
     let mut session: Option<Session> = None;
     let mut sent: Vec<Vec<Rgba>> = vec![];
     let mut lit = Instant::now();
+    // by device: when it last had something to show in this session, None while it was never taken over
+    let mut shown: Vec<Option<Instant>> = vec![None; kinds.len()];
     let result = loop {
         let (frame, new) = {
             let (mut desk, _) = desk.1.wait_timeout_while(lock(&desk.0), AGAIN, |d| !d.new && !d.end).unwrap_or_else(|e| e.into_inner());
@@ -119,8 +124,22 @@ fn work(base: &str, agent: &ureq::Agent, kinds: &[&Kind], desk: &(Mutex<Desk>, C
             }
             (desk.frame.clone(), std::mem::take(&mut desk.new))
         };
+        let mut from = 0;
+        for (kind, at) in kinds.iter().zip(&mut shown) {
+            let to = (from + kind.leds()).min(frame.len());
+            if frame[from..to].iter().any(|c| c[3] > 0) {
+                *at = Some(Instant::now());
+            }
+            from = to;
+        }
         if frame.iter().any(|c| c[3] > 0) {
             lit = Instant::now();
+            if shown.iter().flatten().any(|at| at.elapsed() > RELEASE)
+                && let Some(s) = session.take()
+            {
+                let _ = call(agent, "DELETE", &s.uri, None);
+                shown.iter_mut().filter(|at| at.is_some_and(|at| at.elapsed() > RELEASE)).for_each(|at| *at = None);
+            }
             if session.is_none() {
                 match Session::open(agent, base, kinds) {
                     Ok(s) => session = Some(s),
@@ -132,6 +151,7 @@ fn work(base: &str, agent: &ureq::Agent, kinds: &[&Kind], desk: &(Mutex<Desk>, C
             && let Some(s) = session.take()
         {
             let _ = call(agent, "DELETE", &s.uri, None);
+            shown.fill(None);
         }
         let Some(open) = &session else { continue };
         if !new {
@@ -143,7 +163,8 @@ fn work(base: &str, agent: &ureq::Agent, kinds: &[&Kind], desk: &(Mutex<Desk>, C
         for (i, kind) in kinds.iter().enumerate() {
             let (part, others) = rest.split_at(kind.leds().min(rest.len()));
             rest = others;
-            if sent.get(i).is_none_or(|old| old != part) {
+            // a device without anything to show is left alone: black would cover its own light
+            if shown[i].is_some() && sent.get(i).is_none_or(|old| old != part) {
                 match call(agent, "PUT", &format!("{}/{}", open.uri, kind.path), Some(&kind.body(part))) {
                     Err(Fault::Refused) if open.since.elapsed() < SETTLING => {}
                     Err(e) => {
@@ -222,6 +243,14 @@ impl Backend for Chroma {
             })
         };
         self.kinds.iter().enumerate().flat_map(|(device, kind)| place(device, kind)).collect()
+    }
+
+    fn mice(&self) -> Vec<usize> {
+        self.kinds.iter().enumerate().filter(|(_, kind)| kind.path == "mouse").map(|(device, _)| device).collect()
+    }
+
+    fn keyboards(&self) -> Vec<usize> {
+        self.kinds.iter().enumerate().filter(|(_, kind)| kind.path == "keyboard").map(|(device, _)| device).collect()
     }
 
     fn describe(&self) -> Vec<rig::Device> {
@@ -340,6 +369,31 @@ mod tests {
         drop(chroma);
         assert_eq!(lock(&log).last().unwrap().0, "DELETE /s");
         assert_eq!(count("PUT /s/mouse "), 0);
+    }
+
+    #[test]
+    fn a_device_without_an_effect_keeps_its_own_light() {
+        let (url, log) = server(Arc::default());
+        let count = |what: &str| lock(&log).iter().filter(|l| l.0.starts_with(what)).count();
+        let choice = Choice::of(&json!({"off": ["Chroma: Razer mouse", "Chroma: Razer headset", "Chroma: Razer keypad", "Chroma: Razer Chroma Link"]}));
+        let mut chroma = Chroma::connect(&url, &choice).unwrap();
+        let mut colors = vec![CLEAR; chroma.leds().len()];
+        colors[132] = [0, 0, 255, 255];
+        assert!(chroma.show(&colors));
+        until("the mousepad", || count("PUT /s/mousepad") > 1);
+        assert_eq!(count("PUT /s/keyboard"), 0);
+        // an effect on the keyboard takes it over at once, in the same session
+        let mut both = colors.clone();
+        both[3] = [255, 255, 255, 255];
+        assert!(chroma.show(&both));
+        until("the keyboard", || count("PUT /s/keyboard") > 0);
+        assert_eq!((count("POST"), count("DELETE")), (1, 0));
+        // and lets go of it once it is over
+        assert!(chroma.show(&colors));
+        until("a session without the keyboard", || count("POST") == 2);
+        let (before, pads) = (count("PUT /s/keyboard"), count("PUT /s/mousepad"));
+        until("the mousepad goes on", || count("PUT /s/mousepad") > pads + 1);
+        assert_eq!((count("PUT /s/keyboard"), count("DELETE")), (before, 1));
     }
 
     #[test]
