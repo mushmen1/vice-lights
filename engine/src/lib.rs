@@ -1,6 +1,7 @@
 //! Everything between the pure effects and the real lights. The plugin in the game and the settings
 //! program both run this, never at the same time: see `run`.
 #![recursion_limit = "512"] // the defaults are one large json!
+pub mod radio;
 pub mod audio;
 pub mod board;
 pub mod chroma;
@@ -19,6 +20,9 @@ pub mod share;
 pub mod tools;
 pub mod usb;
 pub mod web;
+
+/// The version, and which one of this variant.
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " · v39");
 pub mod win;
 
 use std::sync::{Mutex, MutexGuard};

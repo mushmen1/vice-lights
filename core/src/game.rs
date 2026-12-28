@@ -4,6 +4,28 @@
 pub struct Game {
     pub paused: bool,
     pub wanted: i64,
+    /// What the police know: 0 while the stars are solid white (they see the player), 1 while they are grey or
+    /// flashing, -1 unknown.
+    pub info: i64,
+    /// The search that goes on once the stars are gone, 0 to 6, -1 unknown.
+    pub heat: i64,
+    /// What the police know of the player: 1 the face, 2 the clothes, 4 the vehicle, added up. -1 unknown.
+    pub known: i64,
+    /// What begins before there is a level: 1 an officer sees something, 2 to 7 a chase was opened and
+    /// has one star less than that, 0 nothing, also with stars that are left, -1 unknown.
+    pub alert: i64,
+    /// The stars as the game itself draws them: 0 none, 1 grey, 2 white, 3 red, 4 grey
+    /// and flashing, 5 red with white in turn, right now white, 6 white and
+    /// hollow. -1: it does not say so clearly.
+    pub screen: i64,
+    /// How many it draws, 0 or less if it does not say.
+    pub count: i64,
+    /// The stars it draws flash. `screen` has that for the grey ones already.
+    pub blink: bool,
+    /// 1 while the police are arresting the player, 2 once they have him, else 0.
+    pub arrest: i64,
+    /// The game's own state of the chase, 0 to 6. What each means is not known yet: only for the log.
+    pub evasion: i64,
     pub health: i64,
     pub max_health: i64,
     pub hour: i64,
@@ -16,6 +38,8 @@ pub struct Game {
     pub siren: bool,
     /// The station's hash, 0 or less without one.
     pub radio: i64,
+    /// On foot, and the radio plays in the player's headphones.
+    pub headphones: bool,
     pub swim: bool,
     pub under: bool,
     pub fire: bool,
@@ -52,14 +76,14 @@ pub const LUCIA: i64 = 0xD058_819F;
 impl Game {
     /// No game yet.
     pub const NONE: Self = Self {
-        paused: false, wanted: 0, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
+        paused: false, wanted: 0, info: -1, heat: -1, known: -1, alert: -1, screen: -1, count: -1, blink: false, arrest: 0, evasion: -1, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
+        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.
     pub const NOON: Self = Self { health: 100, max_health: 100, cash: 100, ..Self::NONE };
 
     pub fn radio_on(&self) -> bool {
-        self.vehicle && self.radio > 0
+        (self.vehicle || self.headphones) && self.radio > 0 && self.radio != crate::station::OFF
     }
 }

@@ -132,7 +132,18 @@ type Subscribe = extern "C" fn(windows::Win32::Foundation::HMODULE, PCSTR, Event
 /// ViceHook's list of its plugins: how many, the name of one, and the milliseconds of a frame it takes.
 type Plugins = (extern "C" fn() -> i32, extern "C" fn(i32, *mut u8, i32, *mut u32) -> i32, extern "C" fn(i32, *mut f32) -> f32);
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Nobody {
+    a: u64,
+    b: u64,
+}
+
+/// Reads one of the game's values that ViceHook knows by name. The first is the thing it belongs to: none here.
+type Field = extern "C" fn(Nobody, *const std::ffi::c_char, *mut f64) -> i32;
+
 pub struct ViceHook {
+    field: Option<Field>,
     plugins: Option<Plugins>,
     pad: Option<extern "C" fn(*mut Pad) -> i32>,
     block: Option<extern "C" fn(u32)>,
@@ -167,6 +178,7 @@ impl ViceHook {
                 _ => None,
             };
             let found = Self {
+                field: get(s!("gameFieldGet")).map(|f| std::mem::transmute(f)),
                 events,
                 plugins,
                 pad: get(s!("getPadState")).map(|f| std::mem::transmute(f)),
@@ -194,6 +206,19 @@ impl ViceHook {
         }).collect()
     }
 
+    /// The police's heat, 0 to 6, and what they know of the player (see `Game::known`). -1 where it does not
+    /// say: before ViceHook 0.29.2, or on another build of the game. Only on the game's script thread.
+    pub fn law(&self) -> (i64, i64) {
+        let ask = |name: &std::ffi::CStr| {
+            let mut value = 0.0;
+            (self.field?(Nobody { a: 0, b: 0 }, name.as_ptr(), &mut value) != 0).then_some(value as i64)
+        };
+        let Some(heat) = ask(c"police.heat_tier") else { return (-1, -1) };
+        let look = [c"police.known_look.appearance", c"police.known_look.clothing", c"police.known_look.vehicle"].map(ask);
+        let known = look.iter().enumerate().try_fold(0, |all, (i, part)| Some(all | i64::from((*part)? != 0) << i));
+        (heat.clamp(0, 6), known.unwrap_or(-1))
+    }
+
     /// Whether the controller used last is a PlayStation one.
     pub fn playstation(&self) -> bool {
         SAID.load(Ordering::SeqCst) == 2
@@ -211,7 +236,7 @@ impl ViceHook {
 
     /// What it can do, for the log.
     pub fn about(&self) -> String {
-        format!("ViceHook (controller: {}, keeps input from the game: {}, tells events: {})", self.pad.is_some(), self.block.is_some(), self.tells())
+        format!("ViceHook (controller: {}, keeps input from the game: {}, tells events: {}, game fields: {})", self.pad.is_some(), self.block.is_some(), self.tells(), self.field.is_some())
     }
 
     pub fn keys(&self) -> Vec<Down> {

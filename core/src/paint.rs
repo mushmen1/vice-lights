@@ -3,6 +3,8 @@ use std::f64::consts::PI;
 
 use crate::effects::{AMBER, BLACK, BLUE, GOLD, GREEN, Led, RED, Rgb, Rgba, hue, mix, solid, wave, whole};
 
+use crate::station::{Beat, Moves, Station};
+
 /// An effect of the game's world, with what it needs to know.
 pub enum Paint {
     /// Colour and brightness of the sky now and two hours later.
@@ -15,8 +17,9 @@ pub enum Paint {
     Wind(f64),
     Interior,
     Neon,
-    /// The station's colour.
+    /// The colour of a station that is not known.
     Radio(f64),
+    Station(&'static Station, Beat),
     /// 0 to 1, of the top speed.
     Speed(f64),
     /// Seconds since the bolt.
@@ -105,6 +108,37 @@ impl Paint {
                 full(hue(0.92 - 0.42 * (x + 0.08 * (t / 3.0).sin()).clamp(0.0, 1.0)), 0.08 + 0.8 * sign)
             }
             Self::Radio(h) => full(hue(h + 0.35 * x + 0.03 * (t / 2.0).sin()), 0.12 + 0.7 * turn(x * 1.5 + y * 0.3 - t / 2.5)),
+            Self::Station(station, beat) => {
+                // By the clock, or by what is heard
+                let by = |clock: f64, heard: f64| clock + (heard - clock) * beat.live;
+                let steady = 0.35 + 0.65 * beat.loud;
+                let moves = if beat.calm && station.moves != Moves::Rainbow { Moves::Wave } else { station.moves };
+                let pulse = by((1.0 - t.rem_euclid(1.0)).powf(1.6), beat.bass);
+                let (color, k) = match moves {
+                    Moves::Pulse => (turn(x * 0.5 + y * 0.2 - t / 8.0), 0.2 + 0.8 * pulse),
+                    Moves::Rainbow => return full(hue(x - t / 6.0), if beat.calm { 0.7 } else { 0.35 + 0.65 * pulse }),
+                    Moves::Bass => {
+                        let (out, since) = (far(led, tall), t.rem_euclid(1.2));
+                        let clock = (-since * 3.0).exp() + if since > 0.45 { 0.7 * (-(since - 0.45) * 4.0).exp() } else { 0.0 };
+                        (out, 0.08 + 0.92 * ((by(clock, beat.bass) * 1.2 - out) * 3.0).clamp(0.0, 1.0))
+                    }
+                    Moves::Shards => {
+                        // Each light has its own turns, and only some of them count: more when it is loud
+                        let own = (x * 22.0).floor() + (y * 6.0).floor() * 31.0;
+                        let turns = t * 2.5 + chance(own) * 3.0;
+                        let (n, since) = (turns.floor(), turns.fract());
+                        let lit = chance(own * 7.0 + n * 13.0) > by(0.62, 1.0 - 0.8 * beat.treble);
+                        (chance(own * 3.0 + n), 0.1 + if lit { 0.9 * (1.0 - since) * by(1.0, 0.4 + 0.6 * beat.treble) } else { 0.0 })
+                    }
+                    Moves::Sway => {
+                        let at = 0.5 + 0.42 * (2.0 * PI * t / 2.4).sin();
+                        (x, 0.15 + 0.85 * (1.0 - (x - at).abs() * 2.4).max(0.0) * by(1.0, steady))
+                    }
+                    Moves::Wave => (turn(x * 0.7 - t / 9.0), 0.2 + 0.8 * turn(x + y * 0.3 - t / 6.0) * by(1.0, steady)),
+                    Moves::Voice => (((x - 0.4) / 0.2).clamp(0.0, 1.0), by(0.45 + 0.35 * smooth_chance(t * 4.0) * turn(t / 3.1), 0.15 + 0.85 * beat.voice)),
+                };
+                full(station.color(color, t), k)
+            }
             Self::Speed(k) => {
                 // A gauge that fills up: along a strip, and in the lowest row of a keyboard
                 if tall && y < 0.8 {
@@ -223,6 +257,31 @@ pub fn dead(led: &Led, tall: bool, since: f64) -> Rgba {
     let way = if tall { led.y } else { 1.0 - (led.x - 0.5).abs() * 2.0 };
     let there = ((since / 1.6 - way) / 0.15 + 1.0).clamp(0.0, 1.0);
     solid(mix(BLACK, mix([200, 0, 0], [70, 0, 0], way), there * (0.75 + 0.25 * turn(led.x * 2.0 - since / 5.0))))
+}
+
+/// Once they have him, when the parts of `busted` begin: the bars close from both sides, all of them are there, and they
+/// go over into blue.
+pub const BUSTED: [f64; 3] = [0.8, 2.3, 3.0];
+/// The end of the last part. From then on it stays as it is.
+pub const BUSTED_BLUE: f64 = 5.5;
+
+/// Red on one side and blue on the other. They change sides twice a second, there and back, as fast as the police get.
+pub fn arrest(led: &Led, since: f64, calm: bool) -> Rgb {
+    if (led.x < 0.5) != (!calm && (since * 4.0) as i64 % 2 == 1) { RED } else { BLUE }
+}
+
+/// They have him: the police lights freeze, bars close in front of them, and all goes over into a cold blue.
+pub fn busted(led: &Led, since: f64) -> Rgb {
+    let [close, closed, melt] = BUSTED;
+    let lights = mix(arrest(led, 0.0, true), BLACK, 0.6 * (since / close).clamp(0.0, 1.0));
+    // from the edges, 0, to the middle, 1
+    let place = 1.0 - (led.x - 0.5).abs() * 2.0;
+    let there = (((since - close) / (closed - close) * 1.15 - place) / 0.15).clamp(0.0, 1.0);
+    let bar = (led.x * 6.0 + 0.2).rem_euclid(1.0) < 0.4;
+    let bars = mix(lights, if bar { [235, 235, 245] } else { BLACK }, there);
+    let cold = mix([10, 40, 150], [15, 70, 190], turn(led.x - since / 6.0));
+    let k = ((since - melt) / (BUSTED_BLUE - melt)).clamp(0.0, 1.0);
+    mix(bars, cold, k * k * (3.0 - 2.0 * k))
 }
 
 /// `done` 0 to 1: a green light sweeps across and takes the police colours with it.

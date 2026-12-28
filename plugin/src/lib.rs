@@ -3,6 +3,7 @@
 //! The game thread only reads a few values and one key. Everything slow happens on threads of the engine.
 #![allow(non_snake_case)] // the file is called ViceLights.asi
 mod bench;
+mod heat;
 mod hold;
 mod hud;
 mod keeper;
@@ -10,6 +11,7 @@ mod key;
 mod menu;
 mod mouse;
 mod read;
+mod stations;
 mod stats;
 mod vicehook;
 mod vise;
@@ -70,6 +72,12 @@ struct Plugin {
     slow: Option<Instant>,
     /// Measures the calls into the game while the menu's Debug page is open.
     bench: Option<bench::Bench>,
+    /// What the police know, as last noted.
+    law: ([i64; 14], heat::Notes, i64),
+    /// The heat, read out of the game.
+    heat: heat::Heat,
+    /// What of the radio was noted.
+    stations: stations::Stations,
     /// The effect and the shots last told to the log, and when.
     said: ((String, i64), Option<Instant>),
     /// The key of the menu was said once.
@@ -200,7 +208,21 @@ impl Plugin {
             self.reader = Some(reader);
         }
         let Some(reader) = self.reader.as_mut() else { return };
-        let game = reader.step(&host);
+        let mut game = reader.step(&host);
+        // With the stars on the keys and Busted both switched off nothing of it is read: the way out should the game not
+        // like it. The red stars are only a matter of what is shown
+        let wanted = data["effects"]["star_keys"] != false || data["effects"]["busted"] != false;
+        if wanted && game.is_some() {
+            self.heat.watch();
+        }
+        if matches!(reader.last.0, read::Part::Wanted) || game.is_none() || wanted && self.heat.hurry() {
+            let hook = self.hook.as_ref();
+            let law = game.filter(|_| wanted).map_or(heat::Law::UNKNOWN, |g| self.heat.read(&host, reader.figure(&host), (g.wanted, g.evasion), || hook.map_or((-1, -1), vicehook::ViceHook::law)));
+            let now = reader.law(law, self.heat.crimes.over(game.map_or(-1, |g| g.evasion)));
+            game = game.map(|_| now);
+        }
+        let now = reader.drawn(if wanted { self.heat.drawn } else { -1 }, self.heat.notes.count, wanted && self.heat.notes.blink == 1, if wanted { self.heat.crimes.hands() } else { 0 });
+        game = game.map(|_| now);
         let (read, slowest) = (reader.last, reader.slowest);
         // The progress, only for who wants it in Home Assistant. Not while a saved game is loaded
         let before = began.elapsed();
@@ -239,6 +261,17 @@ impl Plugin {
             host.say(vise::INFO, &format!("Vice Lights: shows {}, {} shots so far", said.0, said.1));
             self.said = (said, Some(Instant::now()));
         }
+        let logs = data["logs"] != false;
+        vice_lights_engine::radio::LOGS.store(logs, std::sync::atomic::Ordering::Relaxed);
+        if logs {
+            self.stations.watch(&game);
+        }
+        let c = self.heat.crimes;
+        let law = [game.wanted, game.info, game.evasion, self.heat.tier, game.known, self.heat.held, c.chase, c.reported, c.sighted, c.here, c.level, self.heat.answers.digits(), c.arrest, c.player];
+        if (law, self.heat.notes, self.heat.drawn) != self.law {
+            self.law = (law, self.heat.notes, self.heat.drawn);
+            logs.then(|| note_law(law, self.heat.notes, self.heat.drawn, self.heat.about()));
+        }
         if let Ok(mut now) = GAME.try_lock() {
             *now = Some((game, Instant::now()));
         }
@@ -248,6 +281,25 @@ impl Plugin {
             self.slow = Some(Instant::now());
             host.say(vise::WARN, &format!("Vice Lights: a slow tick of {all:?}: keys and menu {keys:?} (mostly {} {:?}; in the menu {} {:?}), notes {:?}, the game's values ({:?}) {:?}, of that {} {:?}, the progress {progress:?}", longest.0, longest.1, slowest_key.0, slowest_key.1, told - keys, read.0, read.1, slowest.0, slowest.1));
         }
+    }
+}
+
+/// A line in StarStates.log beside this file for every change, to find out what the game's states mean. It starts
+/// anew with every game and stops growing after some thousand lines.
+fn note_law([wanted, info, evasion, heat, known, held, chase, reported, sighted, here, level, asked, arrest, player]: [i64; 14], notes: heat::Notes, used: i64, source: &str) {
+    use std::io::Write;
+    static FILE: Mutex<Option<(Option<std::fs::File>, Instant, u32)>> = Mutex::new(None);
+    let Ok(mut slot) = FILE.try_lock() else { return };
+    let (file, since, lines) = slot.get_or_insert_with(|| {
+        let mut file = std::fs::File::create(heat::log_path()).ok();
+        if let Some(file) = &mut file {
+            let _ = writeln!(file, "Heat: {source}. unseen: 0 the police see you, 1 not. known: 1 face, 2 clothes, 4 vehicle, added up, as shown; held: as in their records. chase, reported: 1 there is one. sighted: 3 an officer watches you. here: 8 in it: in the area of the heat, 4: there is one somewhere. level: the stars, confirmed or not. evasion: 0 not started, 1 they know where you are, 2 paused, 3 they do not, 4 they guess, 5 off, 6 a report is on its way. asked: would they know your face, clothes and vehicle now, first by what the chase knows, then by what the heat knows: 3 yes, 1 no, 0 not asked. screen: the stars there as the game's scripts tell them, their colour, how many, 1 shown. phase: 0 none, 1 the law arrives, 2 pursuit, 3 to 5 evasion, 6 heat. used: the lights go by that, 0 none, 1 gray, 2 white, 3 red, 4 gray and flashing, 5 white between red, 6 white and hollow, -1 it does not go together and they go by the rest. weapon: in the hand, 0 none. partner: how far away in metres. arrest: 1 they arrest him. player: 0 plays, 1 dead, 2 arrested. blink: 1 the stars flash. -1: not known");
+        }
+        (file, Instant::now(), 0)
+    });
+    if let Some(file) = file.as_mut().filter(|_| *lines < 20000) {
+        *lines += 1;
+        let _ = writeln!(file, "{}  {:7.1} s  stars {wanted}  unseen {info}  evasion {evasion}  heat {heat}  known {known}  held {held}  chase {chase}  reported {reported}  sighted {sighted}  here {here}  level {level}  asked {asked:06}  screen {} {} {}  phase {}  used {}  weapon {}  partner {}  arrest {arrest}  player {player}  blink {}", heat::clock(), since.elapsed().as_secs_f64(), notes.colour(), notes.count, notes.active, notes.phase, used, if notes.weapon > 0 { format!("{:#x}", notes.weapon) } else { notes.weapon.to_string() }, notes.partner, notes.blink);
     }
 }
 
@@ -312,7 +364,7 @@ fn start(host: Host, hud: Option<hud::Hud>, slot: &mut Option<Plugin>) -> i32 {
     let share = Share::start(store.clone(), account, Box::new(now), Box::new(move |text| e2.note(text)));
     let data = store.get();
     let keys = key::Keys::watch(store.clone());
-    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, greeted: false, disable: None });
+    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), law: ([-2; 14], heat::Notes::NONE, -1), heat: heat::Heat::new(), stations: stations::Stations::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, greeted: false, disable: None });
     vise::OK
 }
 

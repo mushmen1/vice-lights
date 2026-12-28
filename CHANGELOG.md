@@ -1,5 +1,19 @@
 # Changelog
 
+## Unofficial variant v39, based on 0.9.35
+
+Used in the game so far: the stars on F1 to F6. Radio stations, "Busted" and the change to "Money" have only run in tests and with a stand-in for the game. Made for build 1.0.2.1.
+
+- Keyboard and mouse are places of their own, beside the other lights of the PC.
+- The wanted stars on F1 to F6: grey, white or red, hollow or flashing, as the game draws them.
+- New effect "Busted".
+- Every radio station and podcast has two colours and a way to move, with the radio's own sound. Also in headphones, and not while the radio of the vehicle is off.
+- The settings for music are in one place: what each light shows while the radio plays, and which lights take part in clubs.
+- French, on the settings page and in the menu in the game.
+- The settings page fits a small window.
+- "Money" plays only for a gain, not after loading or a change of character.
+- The log files can be switched off.
+
 ## 0.9.35
 
 - "Cash" in Home Assistant shows the money you carry. It was always 20000 ([#9](https://github.com/corgan2222/vice-lights/issues/9)).

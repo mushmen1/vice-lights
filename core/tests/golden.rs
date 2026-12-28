@@ -63,7 +63,7 @@ fn shows_what_the_first_version_showed() {
                 let s = &tour::TOUR[scenes];
                 let parts: Vec<&str> = rest.split('|').collect();
                 assert_eq!((s.seconds, s.title, s.music), (parts[0].parse().unwrap(), parts[1], parts[2] == "1"));
-                assert_eq!(Some(s.game), game(parts[3]), "{}", s.title);
+                assert_eq!(Some(Game { info: -1, ..s.game }), game(parts[3]), "{}", s.title);
                 scenes += 1;
             }
             "L" => {
@@ -88,12 +88,16 @@ fn shows_what_the_first_version_showed() {
                             }
                         }
                         "sound_pc" | "sound_room" | "ambilight_pc" | "ambilight_room" => {
-                            let at = if k.starts_with("sound") { &mut fx.sound_at } else { &mut fx.ambilight_at };
+                            let sound = k.starts_with("sound");
+                            let at = if sound { &mut fx.sound_radio_at } else { &mut fx.ambilight_at };
                             let left = if k.ends_with("_pc") { "sky, lamps, floor" } else if at.has(Places::PC) { "pc" } else { "" };
                             let both = off && k.ends_with("_pc") && !at.has(Places::ROOM);
                             if off {
-                                assert!(Settings::default().set("sound_at", left));
+                                assert!(Settings::default().set("sound_radio_at", left));
                                 *at = Value::read(if both { "" } else { left }).unwrap();
+                                if sound {
+                                    fx.sound_indoors_at = fx.sound_radio_at; // they were one
+                                }
                             }
                         }
                         _ => assert!(fx.set(k, v), "{k}={v}"),
@@ -270,13 +274,16 @@ fn each_brightness_has_its_own_part() {
 /// Every effect that has a switch can be tried, and trying it changes what the lights show.
 #[test]
 fn every_effect_can_be_tried() {
-    let effects = ["police", "low_health", "hit", "escaped", "dead", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning",
+    let effects = ["police", "low_health", "hit", "escaped", "dead", "busted", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning",
         "interior", "sound", "sound_radio", "sound_indoors"];
     for effect in effects {
         let scenes = tour::trial(effect);
         let play = |on: bool| {
             let mut fx = Settings::default();
             assert!(fx.set(effect, "false"));
+            if effect == "radio" {
+                fx.sound = false; // the equalizer would show in its place
+            }
             if on {
                 tour::trial_settings(effect, &mut fx);
             }
@@ -297,7 +304,7 @@ fn every_effect_can_be_tried() {
 /// Every effect shows at the places chosen for it, and only there.
 #[test]
 fn effects_play_where_they_are_wanted() {
-    let effects = ["police", "low_health", "hit", "escaped", "dead", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior", "sound"];
+    let effects = ["police", "low_health", "hit", "escaped", "dead", "busted", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior", "sound_radio", "sound_indoors"];
     for effect in effects {
         for (name, only) in [("pc", 0), ("ceiling", 1), ("lamps", 2), ("floor", 3)] {
             let play = |on: bool| {
@@ -539,4 +546,570 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(flying == after(8, drive, screen), screen.is_some());
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
+}
+
+#[test]
+fn music_only_needs_a_beat_unless_the_sound_is_the_radio_itself() {
+    use vice_lights_core::sound::{Levels, WINDOW};
+    let game = vice_lights_core::game::Game { vehicle: true, radio: 305, ..vice_lights_core::game::Game::NOON };
+    let mut fx = vice_lights_core::settings::Settings::default();
+    assert!(fx.set("sound_music_only", "true"));
+    let mut levels = Levels::default();
+    let tone: Vec<f64> = (0..WINDOW).map(|i| (i as f64 * 0.1).sin() * 0.5).collect();
+    for window in 0..100 {
+        levels.feed(&tone, &tone, 48000.0, f64::from(window) * 0.0213, false);
+    }
+    assert!(!vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
+    levels.pure = true;
+    assert!(vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
+}
+
+#[test]
+fn the_mouse_has_its_own_choice_of_effects() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::show::Show;
+    let leds = Leds::new(vec![Led { x: 0.0, y: 0.5, device: 0 }, Led { x: 0.0, y: 0.5, device: 1 }]).with_mice(vec![1]);
+    let game = vice_lights_core::game::Game { wanted: 2, ..vice_lights_core::game::Game::NOON };
+    let colors = |police_at: &str| {
+        let mut fx = vice_lights_core::settings::Settings::default();
+        assert!(fx.set("police_at", police_at));
+        Show::default().frame(1.0, Some(&game), &fx, &leds, None, None).colors
+    };
+    let (both, keyboard, mouse) = (colors("pc, mouse"), colors("pc"), colors("mouse"));
+    assert_eq!(keyboard[0], both[0]);
+    assert_ne!(keyboard[1], both[1]);
+    assert_eq!(mouse[1], both[1]);
+    assert_ne!(mouse[0], both[0]);
+}
+
+#[test]
+fn the_keyboard_has_its_own_choice_of_effects() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::show::Show;
+    let led = |device| Led { x: 0.0, y: 0.5, device };
+    let leds = Leds::new(vec![led(0), led(1), led(2)]).with_keyboards(vec![1]).with_mice(vec![2]);
+    let game = vice_lights_core::game::Game { wanted: 2, ..vice_lights_core::game::Game::NOON };
+    let colors = |police_at: &str| {
+        let mut fx = vice_lights_core::settings::Settings::default();
+        assert!(fx.set("police_at", police_at));
+        Show::default().frame(1.0, Some(&game), &fx, &leds, None, None).colors
+    };
+    let (all, only) = (colors("pc, keyboard, mouse"), colors("keyboard"));
+    assert_eq!(only[1], all[1]);
+    assert_ne!(only[0], all[0]);
+    assert_ne!(only[2], all[2]);
+}
+
+#[test]
+fn the_stars_on_f1_to_f6_follow_what_the_police_know() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    use vice_lights_core::show::Show;
+    let leds = Leds::new((0..8).map(|i| Led { x: f64::from(i) / 7.0, y: 0.0, device: 0 }).collect()).with_star_keys((1..7).collect());
+    let fx = vice_lights_core::settings::Settings::default();
+    let mut show = Show::default();
+    let mut at = |t: f64, wanted: i64, info: i64| {
+        let game = Game { wanted, info, ..Game::NOON };
+        show.frame(t, Some(&game), &fx, &leds, None, None).colors
+    };
+    let grey = |c: [u8; 4]| c == [90, 90, 90, 255];
+    let (white, dim, empty) = ([255, 255, 255, 255], [6, 6, 6, 255], [0, 0, 0, 255]);
+    let first = at(1.0, 2, 1);
+    assert!(grey(first[1]) && first[1] == first[2]);
+    assert_eq!((first[3], first[6]), (empty, empty));
+    assert_eq!(at(1.1, 2, 0)[1], white);
+    assert_eq!((at(2.0, 2, 1)[1], at(2.6, 2, 1)[1]), ([90, 90, 90, 255], dim)); // flashes after they saw the player
+    assert_eq!(at(3.0, 6, 0)[6], white);
+    assert_eq!(at(3.1, 6, -1)[1], white); // one failed reading changes nothing
+    assert_eq!(at(5.0, 6, -1)[1], [255, 190, 0, 255]);
+    assert_ne!(at(6.0, 0, -1)[3], empty);
+    assert!(grey(at(7.0, 1, -1)[1])); // the stars were told first
+    assert!((0..60).all(|i| grey(at(7.5 + f64::from(i) * 0.05, 1, 1)[1]))); // a new chase starts grey again, and still
+}
+
+#[test]
+fn a_keyboard_without_any_effect_is_left_alone() {
+    use vice_lights_core::effects::{CLEAR, Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new(vec![Led { x: 0.0, y: 0.5, device: 0 }, Led { x: 0.0, y: 0.5, device: 1 }]).with_keyboards(vec![1]);
+    let mut fx = Settings::default();
+    for effect in ["police", "low_health", "hit", "escaped", "dead", "busted", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior", "sound_radio", "sound_indoors", "ambilight"] {
+        assert!(fx.set(&format!("{effect}_at"), "pc, mouse"), "{effect}");
+    }
+    let night = Game { hour: 23, ..Game::NOON };
+    for game in [night, Game { black: true, ..night }, Game { wanted: 3, ..night }, Game { health: 0, ..night }, Game { wanted: 3, black: true, ..night }] {
+        let colors = Show::default().frame(1.0, Some(&game), &fx, &leds, None, None).colors;
+        assert_eq!(colors[1], CLEAR, "{game:?}");
+    }
+}
+
+#[test]
+fn red_and_hollow_stars_need_what_the_police_know() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let mut fx = Settings::default();
+    let star = |fx: &Settings, game: Game| Show::default().frame(1.0, Some(&game), fx, &leds, None, None).colors;
+    let (red, empty) = ([255, 0, 0, 255], [0, 0, 0, 255]);
+    let heat = Game { heat: 3, known: 3, ..Game::NOON };
+    let colors = star(&fx, heat);
+    assert_eq!((colors[0], colors[2], colors[3]), (red, red, empty));
+    let dark = star(&fx, Game { known: 0, ..heat })[0];
+    assert!((12..=90).contains(&dark[0]) && dark[1..] == [0, 0, 255], "{dark:?}"); // and breathes
+    assert_eq!(star(&fx, Game { known: -1, ..heat })[0], red);
+    let chase = Game { wanted: 2, info: 1, ..Game::NOON };
+    let c = star(&fx, Game { heat: 1, known: 0, ..chase })[0];
+    assert!((8..=44).contains(&c[0]) && c[0] == c[2], "{c:?}"); // and breathes
+    // where it cannot be read, and once they know something, it is grey
+    for game in [chase, Game { heat: 1, known: -1, ..chase }, Game { heat: 1, known: 2, ..chase }] {
+        assert_eq!(star(&fx, game)[0], [90, 90, 90, 255]);
+    }
+    assert_eq!(star(&fx, Game { heat: 6, info: 0, ..chase })[2], empty); // the stars count while there are some
+    assert!(fx.set("star_heat", "false"));
+    assert_eq!(star(&fx, heat), star(&fx, Game::NOON));
+}
+
+#[test]
+fn every_test_shows_its_own_effect_only() {
+    use vice_lights_core::effects::{CLEAR, Led, Leds, Rgba};
+    // six star keys and another one
+    let leds = Leds::new((0..7).map(|i| Led { x: f64::from(i) / 6.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let seen = |effect: &str| -> Vec<Vec<Rgba>> {
+        let scenes = tour::trial(effect);
+        let mut fx = Settings::default();
+        tour::trial_settings(effect, &mut fx);
+        let mut show = Show::trial();
+        let total: f64 = scenes.iter().map(|s| s.seconds).sum();
+        // twice round, for the second must look like the first
+        (0..(total * 40.0) as i32).map(|i| f64::from(i) / 20.0).map(|t| show.frame(t, Some(&tour::again(&scenes, t).unwrap().game), &fx, &leds, None, None).colors).collect()
+    };
+    let (off, white, red) = ([0, 0, 0, 255], [255; 4], [255, 0, 0, 255]);
+    let lit = |frame: &Vec<Rgba>, color: Rgba| (0..6).take_while(|&i| frame[i] == color).count();
+    let stars = seen("star_keys");
+    let (first, second) = stars.split_at(stars.len() / 2);
+    for half in [first, second] {
+        for count in 1..=6 {
+            assert!(half.iter().any(|f| lit(f, white) == count && f[count..6].iter().all(|c| *c == off)), "{count} stars");
+        }
+        for state in [[8, 8, 8, 255], [44, 44, 44, 255], [90, 90, 90, 255], [6, 6, 6, 255]] {
+            assert!(half.iter().any(|f| lit(f, state) == 6), "{state:?}");
+        }
+    }
+    assert!(stars.iter().all(|f| f[6] == CLEAR), "nothing behind the stars");
+    assert!(stars.iter().all(|f| f[0][0].abs_diff(f[0][2]) < 5), "no red among them");
+    let heat = seen("star_heat");
+    for count in 1..=6 {
+        assert!(heat.iter().any(|f| lit(f, red) == count));
+    }
+    assert!(heat.iter().any(|f| f[5][0] >= 88 && f[5][0] <= 90) && heat.iter().any(|f| f[5] != off && f[5][0] == 12));
+    assert!(heat.iter().all(|f| f[6] == CLEAR && f[..6].iter().all(|c| c[1] == 0 && c[2] == 0)));
+    // the others go over F1 to F6 as over every key, and so do the police without the stars
+    let frames = |effect: &str, stars: bool, heat: bool, keys: bool| {
+        let (mut fx, scenes) = (Settings::default(), tour::trial(effect));
+        (fx.star_keys, fx.star_heat) = (stars, heat);
+        tour::trial_settings(effect, &mut fx);
+        let plain = Leds::new((0..7).map(|i| Led { x: f64::from(i) / 6.0, y: 0.0, device: 0 }).collect());
+        let mut show = Show::trial();
+        let total: f64 = scenes.iter().map(|s| s.seconds).sum();
+        (0..(total * 40.0) as i32).map(|i| f64::from(i) / 20.0).map(|t| show.frame(t, Some(&tour::again(&scenes, t).unwrap().game), &fx, if keys { &leds } else { &plain }, None, None).colors).collect::<Vec<_>>()
+    };
+    assert_eq!(frames("escaped", true, true, true), frames("escaped", true, true, false));
+    assert_eq!(frames("police", false, true, true), frames("police", true, true, false));
+    // with them: the whole chase, twice the same
+    let chase = frames("police", true, true, true);
+    let (first, second) = chase.split_at(chase.len() / 2);
+    for half in [first, second] {
+        assert!((8..=44).contains(&half[10][0][0]) && half[10][0][0] == half[10][0][2]);
+        assert!((65..115).all(|i| half[i][0] == [90, 90, 90, 255]), "grey");
+        for count in 1..=6 {
+            assert!(half.iter().any(|f| lit(f, white) == count && f[count..6].iter().all(|c| *c == off)), "{count} stars");
+        }
+        assert!(half.iter().any(|f| lit(f, [6, 6, 6, 255]) == 6) && half.iter().any(|f| lit(f, red) == 6));
+        assert!(half[half.len() - 100..].iter().all(|f| (12..=90).contains(&f[5][0]) && f[5][1] == 0 && f[5][2] == 0));
+    }
+    let blue = |f: &Vec<Rgba>| f[6][2] > 100 && f[6][0] < 60;
+    let reddish = |f: &Vec<Rgba>| f[6][0] > 100 && f[6][2] < 60;
+    assert!(first[..380].iter().any(blue) && first[..380].iter().any(reddish), "the police behind them");
+    // no red ones without their switch
+    assert!(frames("police", true, false, true)[390..].iter().take(150).all(|f| f[5] == f[6] || lit(f, red) == 0));
+    // the green wave once the police are lost, under the red stars, and only with its own switch
+    let wave = |on: bool| {
+        let (mut fx, scenes) = (Settings::default(), tour::trial("police"));
+        fx.escaped = on;
+        tour::trial_settings("police", &mut fx);
+        let mut show = Show::trial();
+        let frames: Vec<_> = (0..460).map(|i| f64::from(i) / 20.0).map(|t| show.frame(t, Some(&tour::again(&scenes, t).unwrap().game), &fx, &leds, None, None).colors).collect();
+        assert!(frames[385..455].iter().all(|f| lit(f, red) == 6));
+        frames.iter().any(|f| f[6][1] > 100 && f[6][0] < 60)
+    };
+    assert!(wave(true) && !wave(false));
+}
+
+#[test]
+fn the_first_star_shows_before_the_game_counts_one() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let star = |game: Game| Show::default().frame(1.5, Some(&game), &Settings::default(), &leds, None, None).colors;
+    let off = [0, 0, 0, 255];
+    // an officer watches and has not called it in: one star flashes, or is steady without flashes
+    let fx = Settings::default();
+    let show_at = |fx: &Settings, game: Game, t: f64| Show::default().frame(t, Some(&game), fx, &leds, None, None).colors;
+    let flashes: Vec<_> = (0..12).map(|i| show_at(&fx, Game { alert: 1, ..Game::NOON }, f64::from(i) / 6.0 + 0.01)).collect();
+    assert!(flashes.iter().all(|c| c[1] == off && [[255; 4], [12, 12, 14, 255]].contains(&c[0])));
+    assert!(flashes.iter().any(|c| c[0][0] == 255) && flashes.iter().any(|c| c[0][0] == 12));
+    assert_eq!(show_at(&Settings { calm: true, ..fx.clone() }, Game { alert: 1, ..Game::NOON }, 1.0)[0], [150, 150, 165, 255]);
+    // hollow and grey have as many as there are, and stars that are left without a chase show nothing
+    assert_eq!(star(Game { alert: 3, known: 0, ..Game::NOON })[..3], [[44, 44, 44, 255], [44, 44, 44, 255], off]);
+    let left = |alert: i64| show_at(&Settings { police: false, ..fx.clone() }, Game { wanted: 1, info: 0, alert, heat: 0, ..Game::NOON }, 1.5);
+    assert_eq!((left(-1)[0], left(2)[0], left(-1)[1]), ([255; 4], [255; 4], off));
+    assert_ne!(left(0)[1], off);
+    assert_eq!(star(Game { wanted: 1, info: 0, alert: 0, heat: 2, known: 1, ..Game::NOON })[..3], [[255, 0, 0, 255], [255, 0, 0, 255], off]);
+    let called = star(Game { alert: 2, ..Game::NOON });
+    assert_eq!((called[0], called[1]), ([90, 90, 90, 255], off));
+    assert_eq!(star(Game { alert: 2, known: 0, ..Game::NOON })[..2], [[44, 44, 44, 255], off]);
+    // grey as long as they look for him, red only afterwards
+    assert_eq!(star(Game { alert: 2, heat: 2, known: 1, ..Game::NOON })[..2], [[90, 90, 90, 255], off]);
+    assert_eq!(star(Game { alert: 0, heat: 2, known: 1, ..Game::NOON })[..3], [[255, 0, 0, 255], [255, 0, 0, 255], off]);
+    assert_eq!(star(Game { alert: 2, wanted: 3, info: 0, ..Game::NOON })[2], [255; 4]);
+    assert_eq!(star(Game { alert: 0, heat: 0, ..Game::NOON }), star(Game::NOON));
+}
+
+#[test]
+fn who_was_seen_flashes_and_is_never_hollow_again() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let (mut show, fx) = (Show::default(), Settings::default());
+    let mut star = |t: f64, info: i64| show.frame(t, Some(&Game { wanted: 2, info, heat: 2, known: 0, ..Game::NOON }), &fx, &leds, None, None).colors[0];
+    assert_eq!((star(1.5, 1), star(1.6, 0)), ([44, 44, 44, 255], [255; 4]));
+    assert_eq!((star(2.0, 1), star(2.6, 1)), ([90, 90, 90, 255], [6, 6, 6, 255]));
+}
+
+#[test]
+fn the_stars_are_those_the_game_draws_where_it_says_so() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let fx = Settings::default();
+    let mut show = Show::default();
+    let mut t = 0.0;
+    // two seconds of it: every colour the first key had after the first moment, and how many keys were lit
+    let mut star = |game: Game| {
+        let (mut all, mut lit) = (vec![], 0);
+        for i in 0..40 {
+            t += 0.05;
+            let colors = show.frame(t, Some(&game), &fx, &leds, None, None).colors;
+            if i > 2 && !all.contains(&colors[0]) {
+                all.push(colors[0]);
+            }
+            lit = colors.iter().filter(|c| c[..3] != [0, 0, 0]).count();
+        }
+        (all, lit)
+    };
+    let (white, grey, red) = ([255; 4], [90, 90, 90, 255], [255, 0, 0, 255]);
+    let game = |screen: i64, count: i64| Game { screen, count, ..Game::NOON };
+    let breathes = |(all, lit): (Vec<[u8; 4]>, usize), low: u8, high: u8| all.len() > 10 && all.iter().all(|c| (low..=high).contains(&c[0])) && lit == 2;
+    // whatever the rest says, which comes later or is wrong, and in the order of a chase
+    assert_eq!(star(Game { alert: 2, known: 2, ..game(1, 2) }), (vec![grey], 2));
+    assert_eq!(star(Game { alert: 2, known: 0, ..game(1, 2) }), (vec![grey], 2)); // for an icon that is not read
+    assert!(breathes(star(Game { alert: 2, wanted: 1, info: 1, known: 0, ..game(6, 2) }), 8, 44));
+    assert_eq!(star(Game { wanted: 1, info: 1, alert: 2, ..game(2, 3) }), (vec![white], 3));
+    assert_eq!(star(Game { wanted: 2, info: 0, known: 3, alert: 3, ..game(1, 2) }), (vec![grey], 2)); // out of sight
+    let (mut away, _) = star(Game { wanted: 2, info: 1, known: 3, alert: 3, ..game(4, 2) });
+    away.sort();
+    assert_eq!(away, [[6, 6, 6, 255], grey]);
+    assert_eq!(star(Game { wanted: 1, info: 0, alert: 0, heat: 3, known: 1, ..game(3, 2) }), (vec![red], 2));
+    assert_eq!(star(Game { heat: 2, known: 2, ..game(5, 2) }), (vec![white], 2));
+    assert!(breathes(star(Game { heat: 3, known: 0, ..game(3, 2) }), 12, 90));
+    let nothing = star(Game { wanted: 1, info: 0, alert: 0, heat: 3, ..game(0, -1) }).0;
+    assert!(!nothing.contains(&white) && !nothing.contains(&red));
+    assert_eq!(star(Game { alert: 1, ..game(0, -1) }).0.len(), 2); // an officer watches
+    // where it does not say how many, by the rest
+    assert_eq!(star(Game { alert: 3, ..game(1, -1) }).1, 2);
+    // shortly before the heat ends the red ones flash, full or hollow
+    let mut full = star(Game { known: 2, blink: true, ..game(3, 1) }).0;
+    let mut faint = star(Game { known: 0, blink: true, ..game(3, 1) }).0;
+    full.sort();
+    faint.sort();
+    assert_eq!((full, faint), (vec![[14, 0, 0, 255], red], vec![[3, 0, 0, 255], [80, 0, 0, 255]]));
+    // and so do white ones
+    let mut full = star(Game { info: 0, blink: true, ..game(2, 2) }).0;
+    let mut faint = star(Game { known: 0, blink: true, ..game(6, 2) }).0;
+    full.sort();
+    faint.sort();
+    assert_eq!((full, faint), (vec![[12, 12, 14, 255], white], vec![[2, 2, 2, 255], [44, 44, 44, 255]]));
+    // without flashes
+    let calm = Settings { calm: true, ..Settings::default() };
+    let still = |game: Game| (0..20).map(|i| Show::default().frame(f64::from(i) / 10.0, Some(&game), &calm, &leds, None, None).colors[0]).all(|c| c == grey || c == red);
+    assert!((0..20).all(|i| Show::default().frame(f64::from(i) / 10.0, Some(&Game { blink: true, ..game(2, 1) }), &calm, &leds, None, None).colors[0] == white));
+    assert!(still(Game { known: 3, blink: true, ..game(3, 1) }) && still(Game { known: 3, ..game(4, 1) }) && still(Game { known: 3, ..game(5, 1) }));
+}
+
+#[test]
+fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = || Leds::new((0..24).map(|i| Led { x: f64::from(i) / 23.0, y: 0.5, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let fx = Settings::default();
+    let chase = Game { health: 200, max_health: 200, screen: 2, count: 3, wanted: 3, info: 0, alert: 4, ..Game::NOON };
+    let (hands, caught) = (Game { arrest: 1, ..chase }, Game { arrest: 2, ..chase });
+    let free = Game { screen: 0, count: -1, wanted: 0, info: -1, alert: 0, ..chase };
+    type Seen = Vec<(f64, String, Vec<[u8; 4]>)>;
+    let play = |fx: &Settings, scenes: &[(f64, Game)]| -> Seen {
+        let (mut show, mut t, mut all) = (Show::default(), 0.0, vec![]);
+        for (seconds, game) in scenes {
+            for _ in 0..(seconds * 20.0) as i32 {
+                let f = show.frame(t, Some(game), fx, &leds(), None, None);
+                all.push((t, f.name, f.colors));
+                t += 0.05;
+            }
+        }
+        all
+    };
+    let names = |seen: &Seen| {
+        let mut all: Vec<String> = seen.iter().map(|s| s.1.clone()).collect();
+        all.dedup();
+        all
+    };
+    let seen = play(&fx, &[(5.0, chase), (4.0, hands), (9.0, caught), (8.0, free)]);
+    assert_eq!(names(&seen), ["police x3", "arrest", "busted", "normal"]); // and no green wave
+    let at = |since: f64| &seen[((9.0 + since) * 20.0).round() as usize].2;
+    let is = |c: [u8; 4]| match c {
+        [r, 0..=20, 0..=20, _] if r > 25 => 'r',
+        [0..=20, 0..=60, b, _] if b > 15 => 'b',
+        [200..=255, 200..=255, 200..=255, _] => 'w',
+        [0..=5, 0..=5, 0..=5, _] => '-',
+        _ => '?',
+    };
+    let line = |since: f64| at(since).iter().map(|c| is(*c)).collect::<String>();
+    // as long as they arrest him: fast, four changes a second
+    let (rb, br) = ("rrrrrrrrrrrrbbbbbbbbbbbb", "bbbbbbbbbbbbrrrrrrrrrrrr");
+    for from in [0.0, 1.5, 3.0] {
+        assert_eq!([0.1, 0.35, 0.6, 0.85].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
+    }
+    // they have him: still at once, and then the bars
+    assert_eq!([line(0.0), line(0.35), line(0.7)], [rb; 3]);
+    let (half, all) = (line(1.5), line(2.6));
+    assert!(half.starts_with("w") && half.contains("rr") && half.contains("bb"), "{half}");
+    assert!(all.chars().all(|c| c == 'w' || c == '-') && all.matches("w-").count() >= 5, "{all}");
+    assert_eq!([line(6.0), line(8.9)], ["b".repeat(24), "b".repeat(24)]);
+    let long = |seen: &Seen, name: &str| seen.iter().filter(|s| s.1 == name).count() as f64 / 20.0;
+    // said for a moment only, all of it plays; also without the first part, and if the game never says that they have him
+    for scenes in [vec![(5.0, chase), (2.0, hands), (0.3, caught), (20.0, free)], vec![(5.0, chase), (0.3, caught), (20.0, free)], vec![(5.0, chase), (2.0, hands), (20.0, free)]] {
+        let short = play(&fx, &scenes);
+        assert_eq!(names(&short).last().unwrap(), "normal");
+        assert!(!names(&short).contains(&"escaped".to_string()));
+        assert!((6.0..8.0).contains(&long(&short, "busted")), "{}", long(&short, "busted"));
+    }
+    // said for ever, it ends, and not again
+    let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 2, ..free })]);
+    assert_eq!(names(&ever), ["police x3", "busted", "normal"]);
+    let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 1, ..free })]);
+    assert_eq!(names(&ever), ["police x3", "arrest", "normal"]);
+    // he runs: the chase is back at once, without bars, and getting away counts again
+    let runs = play(&fx, &[(5.0, chase), (2.0, hands), (3.0, chase), (8.0, free)]);
+    assert_eq!(names(&runs), ["police x3", "arrest", "police x3", "escaped", "normal"]);
+    assert_eq!(long(&runs, "arrest"), 2.0);
+    // a second arrest later on
+    let twice = play(&fx, &[(5.0, chase), (2.0, hands), (2.0, chase), (2.0, hands), (8.0, caught), (4.0, free), (3.0, chase), (2.0, hands), (3.0, caught)]);
+    assert_eq!(names(&twice), ["police x3", "arrest", "police x3", "arrest", "busted", "normal", "police x3", "arrest", "busted"]);
+    // stars that are left for a while after it are no new chase, and the next one is not touched by it
+    let left = Game { arrest: 0, ..chase };
+    let stale = play(&fx, &[(5.0, chase), (2.0, hands), (7.0, caught), (0.4, free), (2.0, left), (10.0, free), (4.0, chase), (6.0, free)]);
+    assert_eq!(names(&stale).iter().filter(|n| *n == "escaped").count(), 1, "{:?}", names(&stale));
+    assert!(stale.iter().all(|s| s.1 != "escaped" || s.0 > 30.0));
+    let next = play(&fx, &[(5.0, chase), (3.0, free), (8.0, Game { arrest: 2, ..free }), (4.0, free), (4.0, chase), (6.0, free)]);
+    assert_eq!(names(&next).iter().filter(|n| *n == "escaped").count(), 2, "{:?}", names(&next)); // said too late: only the wave of that one plays
+    // the wave began before the game said it
+    let late = play(&fx, &[(5.0, chase), (1.5, free), (9.0, Game { arrest: 2, ..free })]);
+    assert_eq!(names(&late), ["police x3", "escaped", "busted"]);
+    // switched off: neither, and dead is dead
+    let off = Settings { busted: false, ..Settings::default() };
+    assert_eq!(names(&play(&off, &[(5.0, chase), (3.0, hands), (9.0, caught), (8.0, free)])), ["police x3", "normal"]);
+    assert_eq!(names(&play(&fx, &[(5.0, chase), (2.0, hands), (9.0, Game { health: 0, ..hands })])), ["police x3", "arrest", "dead"]);
+    // without flashes nothing changes sides
+    let calm = play(&Settings { calm: true, ..Settings::default() }, &[(2.0, hands), (0.7, caught)]);
+    assert!(calm.iter().all(|s| is(s.2[0]) == 'r' && is(s.2[23]) == 'b'));
+}
+
+fn names_dead(show: &mut Show, leds: &vice_lights_core::effects::Leds, fx: &Settings) -> Vec<String> {
+    use vice_lights_core::game::Game;
+    let alive = Game { health: 200, max_health: 200, screen: 2, count: 2, wanted: 2, ..Game::NOON };
+    let scenes = [alive, Game { health: 0, screen: 0, count: -1, ..alive }, Game { screen: 0, count: -1, wanted: 0, ..alive }];
+    (0..180).map(|i| show.frame(f64::from(i) / 20.0, Some(&scenes[i as usize / 60]), fx, leds, None, None).name).collect()
+}
+
+#[test]
+fn the_police_lights_end_with_the_chase() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..4).map(|i| Led { x: f64::from(i) / 3.0, y: 0.5, device: 0 }).collect());
+    let mut fx = Settings::default();
+    fx.star_keys = false;
+    let mut show = Show::default();
+    let mut names = |from: f64, to: f64, game: Game| {
+        let game = Game { health: 200, max_health: 200, ..game };
+        let mut all: Vec<String> = vec![];
+        for i in (from * 20.0) as i32..(to * 20.0) as i32 {
+            let name = show.frame(f64::from(i) / 20.0, Some(&game), &fx, &leds, None, None).name;
+            if all.last() != Some(&name) {
+                all.push(name);
+            }
+        }
+        all
+    };
+    let left = Game { wanted: 1, info: 1, alert: 0, ..Game::NOON };
+    assert_eq!(names(0.0, 5.0, Game { wanted: 1, info: 0, alert: 2, ..Game::NOON }), ["police x1"]);
+    assert_eq!(names(5.0, 5.8, left), ["police x1"]); // a gap does not end it
+    assert_eq!(names(5.8, 7.0, Game { alert: 2, ..left }), ["police x1"]);
+    assert_eq!(names(7.0, 20.0, left), ["police x1", "escaped", "normal"]);
+    assert_eq!(names(20.0, 25.0, Game::NOON), ["normal"]); // no second wave once the count is gone, too
+    // where the chase is not read, all is as before
+    assert_eq!(names(25.0, 40.0, Game { alert: -1, ..left }), ["police x1"]);
+    assert_eq!(names(40.0, 45.0, Game::NOON), ["escaped", "normal"]);
+    // what the game draws says it as well
+    assert_eq!(names(45.0, 50.0, Game { alert: 2, screen: 1, ..left }), ["police x1"]);
+    assert_eq!(names(50.0, 56.0, Game { alert: 2, screen: 3, heat: 1, ..left }), ["police x1", "escaped", "normal"]);
+    // and it begins with them, before the game counts one
+    let drawn = |screen: i64, count: i64| Game { screen, count, ..Game::NOON };
+    assert_eq!(names(56.0, 60.0, drawn(2, 1)), ["police x1"]);
+    assert_eq!(names(60.0, 64.0, Game { wanted: 1, info: 1, ..drawn(1, 2) }), ["police x2"]);
+    assert_eq!(names(64.0, 68.0, Game { wanted: 2, info: 1, ..drawn(4, 2) }), ["police x2"]);
+    assert_eq!(names(68.0, 68.5, Game { wanted: 2, ..drawn(0, -1) }), ["police x2"]); // a gap
+    assert_eq!(names(68.5, 70.0, Game { wanted: 2, ..drawn(2, 2) }), ["police x2"]);
+    assert_eq!(names(70.0, 80.0, Game { wanted: 2, ..drawn(0, -1) }), ["police x2", "escaped", "normal"]);
+    assert_eq!(names(80.0, 84.0, Game { heat: 2, ..drawn(5, 2) }), ["normal"]); // not for the heat, also not while an officer looks
+    assert_eq!(names(84.0, 86.0, Game { wanted: 2, ..drawn(3, 2) }), ["normal"]);
+    assert_eq!(names(86.0, 88.0, drawn(1, 0)), ["police x1"]);
+    assert_eq!(names(88.0, 90.0, drawn(6, 0)), ["police x1"]);
+    // who dies did not get away
+    assert!(!names_dead(&mut Show::default(), &leds, &fx).contains(&"escaped".to_string()));
+}
+
+/// Every station that is known has its colours and moves, by the clock or with what it plays.
+#[test]
+fn stations_move_with_what_they_play() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{Moves, STATIONS}};
+    use vice_lights_core::effects::radio_wanted as effects_radio;
+    let leds = Leds::new((0..60).map(|i| Led { x: f64::from(i % 20) / 19.0, y: f64::from(i / 20) / 2.0, device: 0 }).collect());
+    let mut fx = Settings { sound: false, sound_music_only: true, sky: false, speed: false, neon: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "pc, lamps"));
+    let play = |fx: &Settings, radio: i64, levels: &dyn Fn(f64) -> Levels| {
+        let mut show = Show::default();
+        (0..200).map(|i| {
+            let t = f64::from(i) / 25.0;
+            let f = show.frame(t, Some(&Game { vehicle: true, radio, ..Game::NOON }), fx, &leds, Some(&levels(t)), None);
+            (f.colors, f.listen, f.looks.unwrap())
+        }).collect::<Vec<_>>()
+    };
+    let (silent, music) = (|_: f64| Levels::default(), Levels::synthetic);
+    let quiet = |t: f64| { let mut l = Levels::synthetic(t); l.bands = [0.0; 8]; (l.left, l.right) = (0.0, 0.0); l };
+    let noise = |t: f64| { let mut l = Levels::synthetic(t); l.pure = false; l }; // all the PC plays
+    let still = Settings { radio_live: false, ..fx.clone() };
+    let mut seen = vec![];
+    for s in &STATIONS {
+        let (clock, live) = (play(&fx, s.hash(), &silent), play(&fx, s.hash(), &music));
+        assert!(clock.iter().all(|f| f.1) && !clock.iter().all(|f| f.0 == clock[0].0), "{}", s.name);
+        assert!(clock[60..].iter().zip(&live[60..]).any(|(a, b)| a.0 != b.0), "{}", s.name);
+        // switched off, and where the radio itself is not to be had, nothing is followed
+        let off = play(&still, s.hash(), &music);
+        assert!(off.iter().all(|f| !f.1) && off.iter().zip(&clock).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        assert!(play(&fx, s.hash(), &noise).iter().zip(&clock).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        // to all the PC plays only if that is wanted
+        assert!(play(&Settings { sound_music_only: false, ..fx.clone() }, s.hash(), &noise).iter().zip(&live).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        // the lamps keep their level by the clock, and with the music they go up and down between the same colours
+        let level = |all: &[(Vec<[u8; 4]>, bool, vice_lights_core::effects::Looks)]| { let mut l: Vec<i64> = all[60..].iter().map(|f| f.2.left.unwrap().level as i64).collect(); l.sort(); l.dedup(); l };
+        assert_eq!(level(&clock), [190], "{}", s.name);
+        assert!((2..=6).contains(&level(&live).len()) && level(&live).iter().all(|l| (38..=190).contains(l)), "{} {:?}", s.name, level(&live));
+        assert!(clock.iter().zip(&live).all(|(a, b)| a.2.left.unwrap().color == b.2.left.unwrap().color), "{}", s.name);
+        // quiet music, little light
+        let sum = |all: &[(Vec<[u8; 4]>, bool, vice_lights_core::effects::Looks)]| all.iter().flat_map(|f| &f.0).map(|c| c[..3].iter().map(|v| f64::from(*v)).sum::<f64>()).sum::<f64>();
+        assert!(sum(&play(&fx, s.hash(), &quiet)[100..]) < sum(&live[100..]), "{}", s.name);
+        // without flashes a slow wave for all: no light jumps
+        let calm = play(&Settings { calm: true, ..fx.clone() }, s.hash(), &music);
+        let jump = calm.windows(2).flat_map(|w| w[0].0.iter().zip(&w[1].0)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
+        assert!(jump < if s.moves == Moves::Rainbow { 40 } else { 25 }, "{} {jump}", s.name);
+        assert!(!seen.contains(&clock[30].0), "{}", s.name);
+        seen.push(clock[30].0.clone());
+    }
+    // on foot only with headphones
+    for (headphones, on) in [(true, true), (false, false)] {
+        let game = Game { headphones, radio: STATIONS[0].hash(), ..Game::NOON };
+        assert_eq!((game.radio_on(), effects_radio(&game, &fx)), (on, on));
+    }
+    // who dances to all the PC plays still hears all of it; the radio alone is for the rest
+    use vice_lights_core::effects::only_radio;
+    let drive = Game { vehicle: true, radio: STATIONS[0].hash(), ..Game::NOON };
+    let with = |sound: bool, music_only: bool, live: bool| only_radio(&drive, &Settings { sound, sound_music_only: music_only, radio_live: live, ..Settings::default() });
+    assert_eq!([with(true, false, true), with(true, true, false), with(false, true, true), with(false, false, true), with(false, true, false)], [false, true, true, false, false]);
+    assert!(!only_radio(&Game { radio: 0x077E_9145, ..drive }, &fx)); // off
+}
+
+/// One light shows the station and another the equalizer, clubs have places of their own, and nothing gets in the way of
+/// anything else.
+#[test]
+fn each_light_shows_what_was_chosen_for_it() {
+    use vice_lights_core::{effects::{Led, Leds, equalizer_at}, game::Game, station::STATIONS};
+    let leds = Leds::new((0..30).map(|i| Led { x: f64::from(i % 10) / 9.0, y: f64::from(i / 10) / 2.0, device: 0 }).chain([Led { x: 0.0, y: 0.5, device: 1 }, Led { x: 1.0, y: 0.5, device: 1 }]).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let drive = Game { vehicle: true, radio: STATIONS[0].hash(), ..Game::NOON };
+    let club = Game { interior: 5, ..Game::NOON };
+    let quiet = Settings { sky: false, interior: false, speed: false, neon: false, sound_music_only: true, ..Settings::default() };
+    let with = |station: &str, equalizer: &str, clubs: &str| {
+        let mut fx = quiet.clone();
+        assert!(fx.set("radio_at", station) && fx.set("sound_radio_at", equalizer) && fx.set("sound_indoors_at", clubs));
+        fx
+    };
+    let frame = |fx: &Settings, game: &Game| {
+        let mut show = Show::default();
+        (0..=150).map(|i| show.frame(f64::from(i) / 25.0, Some(game), fx, &leds, Some(&Levels::synthetic(f64::from(i) / 25.0)), None)).last().unwrap()
+    };
+    let (all_station, all_equalizer) = (frame(&with("keyboard, mouse, lamps", "", ""), &drive), frame(&with("", "keyboard, mouse, lamps", ""), &drive));
+    let mixed = frame(&with("keyboard, floor", "mouse, lamps", ""), &drive);
+    assert_eq!((&mixed.colors[..30], &mixed.colors[30..]), (&all_station.colors[..30], &all_equalizer.colors[30..]));
+    let (a, b) = (mixed.looks.unwrap(), all_equalizer.looks.unwrap());
+    assert!(a.left == b.left && a.floor.is_some() && b.floor.is_none());
+    // in a club only what was chosen for clubs
+    let clubs = frame(&with("keyboard", "", "mouse, sky"), &club);
+    let looks = clubs.looks.unwrap();
+    assert!(clubs.colors[..30].iter().all(|c| c[3] == 0) && clubs.colors[30..].iter().all(|c| c[3] > 0) && looks.sky.is_some() && looks.left.is_none());
+    // the radio in headphones goes before the club
+    let both = Game { headphones: true, radio: drive.radio, ..club };
+    assert_eq!(frame(&with("keyboard", "", "mouse, keyboard"), &both).colors[..30], all_station.colors[..30]);
+    assert_eq!(equalizer_at(&drive, &Settings { sound: false, ..Settings::default() }), Places::NONE);
+}
+
+#[test]
+fn only_a_gain_of_ones_own_is_money() {
+    use vice_lights_core::{effects::Alerts, game::Game, settings::Settings};
+    let fx = Settings::default();
+    let shows = |steps: &[(f64, Game)]| {
+        let (mut alerts, mut t, mut seen) = (Alerts::default(), 0.0, false);
+        for (seconds, game) in steps {
+            let end = t + seconds;
+            while t < end {
+                seen |= alerts.update(game, t, &fx) == "money";
+                t += 0.05;
+            }
+        }
+        seen
+    };
+    let has = |character, cash| Game { character, cash, ..Game::NOON };
+    const JASON: i64 = 0x072B_3FF4;
+    const LUCIA: i64 = 0xD058_819F;
+    // loaded: nothing at first, or not known, then what is in the wallet
+    assert!(!shows(&[(3.0, has(JASON, 0)), (3.0, has(JASON, 3128))]));
+    assert!(!shows(&[(3.0, has(JASON, -1)), (3.0, has(JASON, 3128))]));
+    assert!(!shows(&[(20.0, Game { black: true, ..has(JASON, 0) }), (3.0, has(JASON, 3128))]));
+    // Lucia's wallet comes late
+    for late in [0.4, 2.0, 4.0] {
+        assert!(!shows(&[(3.0, has(JASON, 500)), (late, has(LUCIA, 500)), (4.0, has(LUCIA, 9000))]));
+        assert!(!shows(&[(3.0, has(JASON, 500)), (late, has(LUCIA, 0)), (4.0, has(LUCIA, 9000))]));
+    }
+    // gains: soon after the start, from nothing, after a switch, and when a mission ends in black
+    assert!(shows(&[(1.0, has(JASON, 500)), (1.0, has(JASON, 510))]));
+    assert!(shows(&[(6.0, has(JASON, 0)), (1.0, has(JASON, 10))]));
+    assert!(shows(&[(3.0, has(JASON, 500)), (7.0, has(LUCIA, 9000)), (1.0, has(LUCIA, 9001))]));
+    assert!(shows(&[(3.0, has(JASON, 500)), (2.0, Game { black: true, ..has(JASON, 500) }), (1.0, has(JASON, 900))]));
+    assert!(!shows(&[(3.0, has(JASON, 500)), (3.0, has(JASON, 400))]));
 }

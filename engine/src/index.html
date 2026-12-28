@@ -62,6 +62,7 @@
   .group small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
   .effect { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
   .effect small { display: block; color: var(--soft); font-size: 13px; }
+  .effect select { max-width: 100%; } .effect label { min-width: 0; } .music .effect { grid-template-columns: minmax(0, 1fr) minmax(0, 290px); } #fx-music > .effect { grid-template-columns: minmax(0, 1fr) auto; } .music .effect small { grid-column: 1 / -1; min-height: 1.5em; } #fx-music > .where { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 0 11px; } #fx-music > .effect:first-child { border-top: 0; }
   .effect .where { grid-column: 1 / -1; display: flex; gap: 5px; flex-wrap: wrap; }
   .grid > :first-child, .grid > :nth-child(2):not(.single) { border-top: 0; }
   .at { font: inherit; font-size: 12px; line-height: 1.5; padding: 2px 10px; border-radius: 99px; border: 1px solid transparent; background: #3d2f4d; color: var(--text); transition: background .25s, color .25s; }
@@ -102,6 +103,13 @@
   .lamp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; background: #120d18cc; border-radius: 4px; padding: 0 3px; }
   #plan .lamp { position: absolute; translate: -50% -50%; }
   .lamp.drag { position: fixed; translate: -50% -50%; z-index: 8; cursor: grabbing; pointer-events: none; }
+  @media (max-width: 720px) {
+    .bar { padding: 10px 12px 8px; gap: 6px 12px; justify-content: space-between; } nav { order: 3; flex: 1 0 100%; gap: 0 2px; } nav a { padding: 4px 8px; }
+    #now { padding: 0 12px 8px; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; } section { padding: 16px; }
+    .row { flex-wrap: wrap; } .row > .grow { flex-basis: 250px; } .row > select { max-width: 100%; }
+    #fx-music > .effect:has(.source) { grid-template-columns: minmax(0, 1fr); } #fx-music .source { justify-self: start; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -112,7 +120,7 @@
     <a href="#game" data-t>Game</a><a href="#pc" data-t>PC lights</a><a href="#room" data-t>Room</a>
     <a href="#effects" data-t>Effects</a><a href="#more" data-t>More</a>
   </nav>
-  <select id="language" aria-label="Language"><option value="auto">Auto</option><option value="en">English</option><option value="de">Deutsch</option></select>
+  <select id="language" aria-label="Language"><option value="auto">Auto</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select>
 </div>
 <div id="now" hidden><span class="dot good"></span><b id="now-title"></b><span class="chips" id="now-places"></span><button id="now-stop" data-t>Stop</button></div></header>
 <main>
@@ -152,8 +160,8 @@
     <div id="tools"></div>
     <div id="devices"></div>
     <h3 class="group"><span data-t>How they look</span></h3>
-    <div class="row" id="ambient-row"><div class="grow"><b data-t>While nothing happens, the PC's lights show</b><small data-t>This sets "PC" for all effects under "The world around you" at once. You can choose each one there as well.</small></div><select id="ambient" aria-label="PC lights"><option value="" data-t>their own colours, as set in iCUE or OpenRGB</option><option value="1" data-t>the mood of the game: time of day, radio, speed, rain</option><option value="mixed" data-t hidden>only some effects, as chosen below</option></select></div>
-    <div class="row"><div class="grow"><b data-t>Use every single light</b><small data-t>Patterns that move across the keyboard and the strips. Off: plain, full colours.</small></div><input type="checkbox" class="switch" data-fx="gradient"></div>
+    <div class="row" id="ambient-row"><div class="grow"><b data-t>PC lights when nothing special happens</b><small data-t>Switches all effects under "The world around you" on or off for the PC's lights at once. That replaces what you chose there one by one.</small></div><select id="ambient" aria-label="PC lights"><option value="" data-t>their own colours, as set in iCUE or OpenRGB</option><option value="1" data-t>the mood of the game: time of day, speed, rain</option><option value="mixed" data-t hidden>only some effects, as chosen below</option></select></div>
+    <div class="row"><div class="grow"><b data-t>Moving patterns on the PC lights</b><small data-t>Off: plain, full colours, also for the animations of the radio stations.</small></div><input type="checkbox" class="switch" data-fx="gradient"></div>
     <div class="row"><div class="grow"></div><button id="scan" data-t>Look again</button></div>
   </section>
 
@@ -204,12 +212,12 @@
     <p class="soft" data-t>The fields under an effect are where it plays. Click one to add or remove that place. "Test" plays the effect over and over, until you stop it or test another one.</p>
     <p class="legend"><span><span class="at" data-t>Ceiling</span> <span data-t>plays here</span></span><span><span class="at off" data-t>Ceiling</span> <span data-t>does not play here</span></span><span><span class="at none" data-t>Ceiling</span> <span data-t>chosen, but you have no light there</span></span></p>
     <p class="note calm" id="only" hidden></p>
-    <div class="row"><div class="grow"><b data-t>Say in the game what the lights follow</b><small data-t>A short word on the screen when the lights turn to the music, to the screen or back to the game's world.</small></div><input type="checkbox" class="switch" data-fx="announce"></div>
-    <div class="row"><div class="grow"><b data-t>No flashes</b><small data-t>Slow fades instead of flashes: no lightning, no hit flash, police lights fade slowly.</small></div><input type="checkbox" class="switch" data-fx="calm"></div>
+    <div class="row"><div class="grow"><b data-t>Show a message when the lights change mode</b><small data-t>A short word on the screen of the game when the lights turn to the equalizer, to the ambilight or back to the game's world.</small></div><input type="checkbox" class="switch" data-fx="announce"></div>
+    <div class="row"><div class="grow"><b data-t>No flashes</b><small data-t>Slow fades instead of flashes: no lightning, no flash when you shoot or get hurt, and the police lights fade slowly. The stars do not flash, and the radio stations do not follow the sound.</small></div><input type="checkbox" class="switch" data-fx="calm"></div>
     <h3 class="group"><span data-t>Brightness</span></h3>
-    <div class="row" data-needs="room"><div class="grow"><b data-t>Room, everything</b></div><input type="range" min="10" max="100" step="5" data-fx="room_brightness" aria-label="Room, everything"><span class="tag" data-show="room_brightness" data-unit="%"></span></div>
-    <div class="row" data-needs="pc"><div class="grow"><b data-t>PC, everything</b></div><input type="range" min="5" max="100" step="5" data-fx="pc_brightness" aria-label="PC, everything"><span class="tag" data-show="pc_brightness" data-unit="%"></span></div>
-    <div class="row"><div class="grow"><b data-t>While nothing happens</b><small data-t>Time of day, radio, speed, water and the like. Police, hits and the other events stay bright.</small></div><input type="range" min="5" max="100" step="5" data-fx="normal_brightness" aria-label="While nothing happens"><span class="tag" data-show="normal_brightness" data-unit="%"></span></div>
+    <div class="row" data-needs="room"><div class="grow"><b data-t>All room lights</b></div><input type="range" min="10" max="100" step="5" data-fx="room_brightness" aria-label="Room, everything"><span class="tag" data-show="room_brightness" data-unit="%"></span></div>
+    <div class="row" data-needs="pc"><div class="grow"><b data-t>All PC lights</b></div><input type="range" min="5" max="100" step="5" data-fx="pc_brightness" aria-label="PC, everything"><span class="tag" data-show="pc_brightness" data-unit="%"></span></div>
+    <div class="row"><div class="grow"><b data-t>Game mood and radio stations</b><small data-t>Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.</small></div><input type="range" min="5" max="100" step="5" data-fx="normal_brightness" aria-label="While nothing happens"><span class="tag" data-show="normal_brightness" data-unit="%"></span></div>
     <div class="row"><div class="grow"><b data-t>Ambilight</b></div><input type="range" min="5" max="100" step="5" data-fx="ambilight_brightness" aria-label="Ambilight"><span class="tag" data-show="ambilight_brightness" data-unit="%"></span></div>
     <h3 class="group"><span data-t>What happens to you</span></h3>
     <div class="grid" id="fx-alerts"></div>
@@ -220,8 +228,8 @@
     <h3 class="group"><span data-t>The world around you</span></h3>
     <div class="grid" id="fx-world"></div>
     <div class="row"><div class="grow"><b data-t>Speedometer is red at</b></div><input type="range" min="80" max="320" step="10" data-fx="top_speed" aria-label="Speedometer is red at"><span class="tag" data-show="top_speed" data-unit=" km/h"></span></div>
-    <h3 class="group"><span data-t>Music</span><small data-t>Music turns your lights into an equalizer. In the game the menu switches it on and off.</small></h3>
-    <div class="grid" id="fx-sound"></div>
+    <h3 class="group"><span data-t>Music</span><small data-t>What your lights show when music plays in the game. The menu in the game has the same choices.</small></h3>
+    <div id="fx-music"></div>
     <div class="row"><div class="grow"><b data-t>Try it with your own music</b><small data-t data-game="A minute with whatever this PC plays right now, instead of what happens in the game. Play some music first.">A minute with whatever this PC plays right now, without the game. Play some music first.</small></div><button id="try-sound"></button></div>
     <p class="note" id="sound-problem" hidden></p>
     <h3 class="group"><span data-t>Screen</span><small data-t>The lights show the colours at the edges of your screen. In the game the menu switches it on and off.</small></h3>
@@ -242,12 +250,18 @@
     <p class="soft" data-t>Click the key below and press the new one, also together with Ctrl, Shift or Alt, such as Alt+F1. Esc leaves it as it is.</p>
     <div class="row"><div class="grow"><b data-t>Key of the menu</b><small data-t>Opens a menu over the game where every effect can be switched. The arrow keys choose and change, Enter switches, Backspace closes it.</small></div><button class="keycap" data-key="menu_key" aria-label="Menu"></button><button class="try" data-nokey="menu_key" data-t>No key</button></div>
     <div class="row"><div class="grow"><b data-t>Menu with the controller</b><small data-t>The buttons that open and close the menu when pressed together. In the menu the D-pad chooses and changes, A switches, B closes.</small></div><select id="menu-pad" aria-label="Controller"><option value="ls+rs" data-t>Both sticks pressed (L3 + R3)</option><option value="rb+ls">RB + L3</option><option value="lb+rb+down" data-t>LB + RB + D-pad down</option><option value="none" data-t>No button</option></select></div>
+    <h3 class="group"><span data-t>Logs</span></h3>
+    <div class="row"><div class="grow"><b data-t>Write logs</b><small data-t>Three .log files beside the mod, about stars, radio stations and sound. They help to find mistakes and stay on this PC. Off: nothing is written.</small></div><input type="checkbox" class="switch" id="logs-on" aria-label="Logs"></div>
   </section>
 </main>
 <div id="toast" role="alert"></div>
 <script>
 const KEY = "__KEY__";
 const DE = {
+  "Logs": "Protokolle", "Write logs": "Protokolle schreiben", "Three .log files beside the mod, about stars, radio stations and sound. They help to find mistakes and stay on this PC. Off: nothing is written.": "Drei .log-Dateien neben dem Mod, über Sterne, Radiosender und Ton. Sie helfen, Fehler zu finden, und bleiben auf diesem PC. Aus: Es wird nichts geschrieben.",
+  "Neon": "Neon", "police": "Polizei", "low health": "wenig Gesundheit", "hit": "Treffer", "shot": "Schuss", "explosion": "Explosion", "dead": "tot", "busted": "verhaftet", "arrest": "Verhaftung", "character": "Figurenwechsel", "escaped": "entkommen", "money": "Geld", "jump": "Sprung", "music": "Equalizer", "normal": "normal", "black": "schwarzes Bild", "waiting": "wartet", "off": "aus", "Stars on F1-F6": "Sterne auf F1-F6", "Your wanted stars, grey, white or flashing as in the game": "Deine Fahndungssterne, grau, weiß oder blinkend wie im Spiel", "Red stars": "Rote Sterne",
+  "You are on fire": "Du brennst", "\"No flashes\" is on, so the stations keep a slow pace of their own.": "„Ohne Blitze“ ist an, deshalb bewegen sich die Sender langsam in ihrem eigenen Tempo.",
+  "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away": "Auch auf F1 bis F6, solange die Polizei die Gegend überwacht. Aus: Nur die roten fehlen",
   "Game": "Spiel", "PC lights": "PC-Beleuchtung", "Room": "Raum", "Effects": "Effekte", "More": "Mehr", "Lights on": "Lichter an",
   "Vice Lights runs inside the game, as a mod for VISE or ViceHook. One click puts it into your runner.": "Vice Lights läuft im Spiel, als Mod für VISE oder ViceHook. Ein Klick legt ihn in deinen Runner.",
   "Vice Lights is running in your game, and this page comes from there. What you change here counts at once and is kept. The page ends with the game.": "Vice Lights läuft in deinem Spiel, und diese Seite kommt von dort. Was du hier änderst, gilt sofort und bleibt gespeichert. Mit dem Spiel endet auch die Seite.",
@@ -280,8 +294,8 @@ const DE = {
   "Signed in": "Angemeldet", "Reload lights": "Lichter neu laden", "Sign out": "Abmelden",
   "Drag each light to where it is in your room, seen from your chair. A place can have several lights, and a place may stay empty.": "Zieh jedes Licht dorthin, wo es in deinem Raum ist, von deinem Stuhl aus gesehen. Ein Platz kann mehrere Lichter haben, und ein Platz darf leer bleiben.",
   "Also list lights without colour": "Auch Lichter ohne Farbe anzeigen",
-  "No flashes": "Ohne Blitze", "Say in the game what the lights follow": "Im Spiel melden, wem die Lichter folgen", "A short word on the screen when the lights turn to the music, to the screen or back to the game's world.": "Eine kurze Meldung auf dem Bildschirm, wenn die Lichter zur Musik, zum Bildschirm oder zurück zur Spielwelt wechseln.",
-  "Slow fades instead of flashes: no lightning, no hit flash, police lights fade slowly.": "Langsame Übergänge statt Blitzen: keine Gewitterblitze, kein Trefferblitz, das Polizeilicht wechselt weich.",
+  "No flashes": "Ohne Blitze", "Show a message when the lights change mode": "Meldung zeigen, wenn die Lichter den Modus wechseln", "A short word on the screen of the game when the lights turn to the equalizer, to the ambilight or back to the game's world.": "Ein kurzes Wort auf dem Bildschirm des Spiels, wenn die Lichter zum Equalizer, zum Ambilight oder zurück zur Spielwelt wechseln.",
+  "Slow fades instead of flashes: no lightning, no flash when you shoot or get hurt, and the police lights fade slowly. The stars do not flash, and the radio stations do not follow the sound.": "Sanfte Übergänge statt Blitze: kein Gewitter, kein Blitz beim Schießen oder bei Treffern, und das Polizeilicht blendet langsam. Die Sterne blinken nicht, und die Radiosender folgen nicht dem Ton.",
   "Low health starts below": "Wenig Gesundheit beginnt unter",
   "Police lights in the room change every": "Polizeilicht im Raum wechselt alle", "Never faster than 0.4 seconds.": "Nie schneller als 0,4 Sekunden.",
   "Speedometer is red at": "Tacho ist rot bei",
@@ -303,22 +317,25 @@ const DE = {
   "Not used": "Nicht benutzt", "Show": "Zeigen", "no colour": "ohne Farbe", "group": "Gruppe", "empty": "leer",
   "No lights found.": "Keine Lichter gefunden.",
   "Police": "Polizei", "Red and blue, faster with more stars": "Rot und Blau, schneller mit mehr Sternen",
-  "Low health": "Wenig Gesundheit", "A red heartbeat": "Ein roter Herzschlag", "Hit": "Treffer", "A short amber flash": "Ein kurzer bernsteinfarbener Blitz", "Shots": "Schüsse", "A short pale flash when you shoot": "Ein kurzer heller Blitz, wenn du schießt", "Explosions": "Explosionen", "A ball of fire when something explodes nearby": "Ein Feuerball, wenn in der Nähe etwas explodiert", "Shots: strength": "Schüsse: Stärke", "Explosions: strength": "Explosionen: Stärke",
+  "Low health": "Wenig Gesundheit", "A red heartbeat": "Ein roter Herzschlag", "You get hurt": "Du wirst verletzt", "A short amber flash": "Ein kurzer bernsteinfarbener Blitz", "Shots": "Schüsse", "A short pale flash when you shoot": "Ein kurzer heller Blitz, wenn du schießt", "Explosions": "Explosionen", "A ball of fire when something explodes nearby": "Ein Feuerball, wenn in der Nähe etwas explodiert", "Shots: strength": "Schüsse: Stärke", "Explosions: strength": "Explosionen: Stärke",
   "Character switch": "Figurenwechsel", "Teal and pink circle around each other, then Jason's teal or Lucia's pink fills the room": "Türkis und Pink umkreisen sich, dann füllt Jasons Türkis oder Lucias Pink den Raum",
-  "Cops lost": "Polizei abgehängt", "A green wave from the floor to the ceiling": "Eine grüne Welle vom Boden zur Decke",
-  "Wasted": "Wasted", "The room goes dark red": "Der Raum wird dunkelrot", "Money": "Geld", "Gold when your wallet grows": "Gold, wenn dein Geld mehr wird",
+  "You escaped the police": "Du bist der Polizei entkommen", "A green wave, in the room from the floor to the ceiling": "Eine grüne Welle, im Raum vom Boden zur Decke",
+  "One station after the other, each with its own animation. Every light shows what you chose for it.": "Ein Sender nach dem anderen, jeder mit eigener Animation. Jedes Licht zeigt, was du dafür gewählt hast.", "The equalizer, as it plays in a club.": "Der Equalizer, wie er in einem Club spielt.",
+  "Music only": "Nur Musik", "When the radio plays": "Wenn das Radio läuft", "In a vehicle or in your headphones. Each light shows one thing": "Im Fahrzeug oder im Kopfhörer. Jedes Licht zeigt eine Sache", "When a club plays music": "Wenn in einem Club Musik läuft", "The equalizer on these lights": "Der Equalizer auf diesen Lichtern", "Other PC lights": "Andere PC-Lichter", "Station colours and animation": "Senderfarben und Animation", "Equalizer bars": "Equalizer: Balken", "Equalizer brightness": "Equalizer: Helligkeit", "No radio effect": "Kein Radioeffekt", "Station animation": "Animation des Senders", "Follows the sound": "Folgt dem Ton", "Fixed rhythm": "Fester Rhythmus", "The colours move with the music or the voice of the station": "Die Farben bewegen sich mit der Musik oder der Stimme des Senders", "The same movement, always at the same speed": "Dieselbe Bewegung, immer gleich schnell", "The lights listen to": "Die Lichter hören auf", "All PC sounds": "Alle Töne des PCs", "Only the game's radio. In clubs: waits for a regular beat": "Nur das Radio des Spiels. In Clubs: wartet auf einen Takt", "Engines, shots and other programs count as well": "Motoren, Schüsse und andere Programme zählen auch", "Each part follows one part of the sound: bass on the left, treble on the right": "Jeder Teil folgt einem Teil des Tons: Bass links, Höhen rechts", "8 bars: bass on the left, treble on the right": "8 Balken: Bass links, Höhen rechts", "Gets brighter and darker with the sound": "Wird mit dem Ton heller und dunkler", "Follows the treble": "Folgt den Höhen", "Left and right side of the music": "Linke und rechte Seite der Musik", "Follows the bass": "Folgt dem Bass", "You have no light here yet": "Hier hast du noch kein Licht", "The station's two colours, brighter and darker with the sound": "Die zwei Farben des Senders, mit dem Ton heller und dunkler", "The station's two colours, which change slowly": "Die zwei Farben des Senders, die langsam wechseln", "The station's two colours, moving in its own style": "Die zwei Farben des Senders, auf seine Art bewegt", "Shows the rest of the game: time of day, speed, rain": "Zeigt den Rest des Spiels: Tageszeit, Tempo, Regen",
+  "Busted": "Busted", "Fast police lights while they arrest you, then bars close and everything goes cold blue": "Schnelles Polizeilicht bei der Verhaftung, dann schließen sich Gitter, und alles wird kaltblau",
+  "Wasted": "Wasted", "Everything goes dark red and sinks away": "Alles wird dunkelrot und verlischt langsam", "Money": "Geld", "Gold when your wallet grows": "Gold, wenn dein Geld mehr wird",
   "Time of day": "Tageszeit", "The sky over Leonida on your ceiling": "Der Himmel über Leonida an deiner Decke",
   "Neon nights": "Neonnächte", "Pink on the left, cyan on the right": "Pink links, Cyan rechts",
-  "Radio colours": "Radiofarben", "Every station has its own colours": "Jeder Sender hat eigene Farben",
-  "Speedometer": "Tacho", "The floor goes from teal to red as you speed up": "Der Boden wechselt beim Beschleunigen von Türkis zu Rot",
+  "Radio colours": "Radiofarben", "Every station has its own colours and its own way to move": "Jeder Sender hat eigene Farben und bewegt sich auf seine Art", "Radio colours: with the music": "Radiofarben: mit der Musik", "They move with what the station plays. Off: at a pace of their own": "Sie bewegen sich mit dem, was der Sender spielt. Aus: in ihrem eigenen Tempo",
+  "Speedometer": "Tacho", "On the PC a bar that fills up, in the lowest row of a keyboard. In the room from teal to red": "Am PC ein Balken, der sich füllt, auf der Tastatur in der untersten Reihe. Im Raum von Türkis zu Rot",
   "Engine damage": "Motorschaden", "Amber, then deep red, the more your engine gives up. On the PC at both ends of every device": "Orange, dann tiefrot, je mehr der Motor aufgibt. Am PC an beiden Enden jedes Geräts",
   "In the air": "In der Luft", "Sky blue with a parachute, or high up in a helicopter or a plane": "Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug",
   "Big jump": "Großer Sprung", "Light rushes up while your car flies": "Licht schießt nach oben, solange dein Auto fliegt",
   "Water": "Wasser", "Slow waves when you swim or dive": "Langsame Wellen beim Schwimmen und Tauchen",
   "Focus": "Fokus", "Violet and gold while time slows down": "Violett und Gold, während die Zeit langsamer läuft",
-  "Fire": "Feuer", "Flickering when you burn": "Flackern, wenn du brennst",
+  "Fire": "Feuer", "Flickering flames": "Flackernde Flammen",
   "Rain": "Regen", "Rain, wind, snow": "Regen, Wind, Schnee", "Cooler and darker in the rain. Gusts in a storm, pale light and flakes in the snow": "Kühler und dunkler bei Regen. Böen bei Sturm, helles Licht und Flocken bei Schnee",
-  "Lightning": "Blitze", "Single flashes of the ceiling in heavy rain": "Einzelne Blitze an der Decke bei starkem Regen",
+  "Lightning": "Blitze", "Single flashes in heavy rain": "Einzelne Blitze bei starkem Regen",
   "Indoors": "Drinnen", "Warm light instead of the sky": "Warmes Licht statt Himmel",
   "No Home Assistant found by itself. Type its address.": "Home Assistant wurde nicht von selbst gefunden. Gib die Adresse ein.",
   "Language": "Sprache",
@@ -331,11 +348,11 @@ const DE = {
   "PS5 controller": "PS5-Controller", "The light bar and the five small lights of a DualSense, on USB or Bluetooth.": "Die Lichtleiste und die fünf kleinen Lichter eines DualSense, per USB oder Bluetooth.",
   "Which screen": "Welcher Bildschirm", "The screen the game runs on.": "Der Bildschirm, auf dem das Spiel läuft.",
   "Brightness": "Helligkeit", "What happens to you": "Was dir passiert", "The world around you": "Die Welt um dich herum", "Screen": "Bildschirm",
-  "While nothing happens, the PC's lights show": "Solange nichts passiert, zeigt die PC-Beleuchtung",
+  "PC lights when nothing special happens": "PC-Beleuchtung, wenn nichts Besonderes passiert",
   "their own colours, as set in iCUE or OpenRGB": "ihre eigenen Farben, wie in iCUE oder OpenRGB eingestellt",
-  "This sets \"PC\" for all effects under \"The world around you\" at once. You can choose each one there as well.": "Das setzt „PC“ bei allen Effekten unter „Die Welt um dich herum“ auf einmal. Dort kannst du es auch einzeln wählen.",
+  "Switches all effects under \"The world around you\" on or off for the PC's lights at once. That replaces what you chose there one by one.": "Schaltet alle Effekte unter „Die Welt um dich herum“ für die PC-Beleuchtung auf einmal ein oder aus. Das ersetzt, was du dort einzeln gewählt hast.",
   "only some effects, as chosen below": "nur manche Effekte, wie unten gewählt",
-  "Use every single light": "Jedes Licht einzeln nutzen", "Patterns that move across the keyboard and the strips. Off: plain, full colours.": "Muster, die über Tastatur und Streifen wandern. Aus: einfache, volle Farben.",
+  "Moving patterns on the PC lights": "Bewegte Muster auf der PC-Beleuchtung", "Off: plain, full colours, also for the animations of the radio stations.": "Aus: einfache, volle Farben, auch bei den Animationen der Radiosender.",
   "How they look": "Wie sie aussehen", "both": "beide", "Control the lights through": "Lichter steuern über",
   "iCUE: Corsair devices. OpenRGB: most brands, it must run with its SDK server switched on. With both, a device they share is left to iCUE.": "iCUE: Corsair-Geräte. OpenRGB: die meisten Marken, es muss mit eingeschaltetem SDK-Server laufen. Bei „beide“ bleibt ein Gerät, das beide kennen, bei iCUE.",
   "found twice, another way has it already": "doppelt gefunden, läuft schon über einen anderen Weg", "controlled by OpenRGB although another way has it too": "läuft über OpenRGB, obwohl ein anderer Weg es auch kennt",
@@ -347,17 +364,17 @@ const DE = {
   "plays here": "ist hier zu sehen", "does not play here": "ist hier nicht zu sehen", "chosen, but you have no light there": "gewählt, du hast dort aber kein Licht",
   "Equalizer": "Equalizer", "Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars": "Bass am Boden, die beiden Seiten auf den Lampen, Höhen an der Decke. Der PC zeigt Balken",
   "Each place shows the edge of the screen it is next to, the PC shows the whole picture": "Jeder Ort zeigt den Bildschirmrand, der ihm am nächsten ist, der PC das ganze Bild",
-  "Pink on the left, cyan on the right. At night in the game, from 19:30 to 6:30, while no radio plays": "Pink links, Cyan rechts. Nachts im Spiel, von 19:30 bis 6:30 Uhr, solange kein Radio läuft",
+  "Pink on the left, cyan on the right. At night in the game, from 19:30 to 6:30. The radio shows over it": "Pink links, Cyan rechts. Nachts im Spiel, von 19:30 bis 6:30 Uhr. Das Radio geht vor",
   "The colour of the sky over Leonida, whenever nothing else plays": "Die Farbe des Himmels über Leonida, immer wenn nichts anderes läuft",
   "When: with the radio": "Wann: beim Radio", "When: in clubs": "Wann: in Clubs",
   "The connection was lost. Looking again.": "Die Verbindung ist abgerissen. Ich suche neu.", "iCUE does not answer. Is it open, with SDK control allowed in its settings?": "iCUE antwortet nicht. Ist es offen, und ist in seinen Einstellungen die SDK-Steuerung erlaubt?", "iCUE has no device with lights": "iCUE kennt kein Gerät mit Lichtern",
   "No OpenRGB SDK server. Start OpenRGB and switch on its SDK server.": "Kein OpenRGB-SDK-Server gefunden. Starte OpenRGB und schalte seinen SDK-Server ein.",
-  "the mood of the game: time of day, radio, speed, rain": "die Stimmung im Spiel: Tageszeit, Radio, Tempo, Regen",
+  "the mood of the game: time of day, speed, rain": "die Stimmung im Spiel: Tageszeit, Tempo, Regen",
   "Use the lights of the room": "Lichter im Raum benutzen", "Off: only the PC's lights take part. Your choice of lights is kept.": "Aus: Nur die PC-Beleuchtung macht mit. Deine Auswahl der Lichter bleibt erhalten.",
-  "Ceiling": "Decke", "Lamps": "Lampen", "Floor": "Boden", "PC": "PC", "Test": "Testen",
-  "Room, everything": "Raum, alles", "PC, everything": "PC, alles", "While nothing happens": "Solange nichts passiert",
-  "Time of day, radio, speed, water and the like. Police, hits and the other events stay bright.": "Tageszeit, Radio, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.",
-  "Music turns your lights into an equalizer. In the game the menu switches it on and off.": "Musik macht deine Lichter zum Equalizer. Im Spiel schaltet ihn das Menü ein und aus.",
+  "Mouse": "Maus", "Keyboard": "Tastatur", "Ceiling": "Decke", "Beside the screen": "Neben dem Bildschirm", "Lamps": "Lampen", "Floor": "Boden", "PC": "PC", "Test": "Testen",
+  "All room lights": "Alle Lichter im Raum", "All PC lights": "Alle PC-Lichter", "Game mood and radio stations": "Stimmung im Spiel und Radiosender",
+  "Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.": "Tageszeit, Sender, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.",
+  "What your lights show when music plays in the game. The menu in the game has the same choices.": "Was deine Lichter zeigen, wenn im Spiel Musik läuft. Im Menü im Spiel stehen dieselben Möglichkeiten.",
   "The lights show the colours at the edges of your screen. In the game the menu switches it on and off.": "Die Lichter zeigen die Farben an den Rändern deines Bildschirms. Im Spiel schaltet es das Menü ein und aus.",
   "Try it with your own music": "Mit eigener Musik ausprobieren", "A minute with whatever this PC plays right now, without the game. Play some music first.": "Eine Minute mit dem, was dieser PC gerade abspielt, ohne das Spiel. Mach vorher Musik an.",
   "Key of the menu": "Taste für das Menü",
@@ -449,24 +466,474 @@ const DE = {
   "Everything gets cooler and darker. In heavy rain the ceiling flashes now and then.": "Alles wird kühler und dunkler. Bei starkem Regen blitzt die Decke ab und zu.",
   "Warm lamp light instead of the sky.": "Warmes Lampenlicht statt Himmel.",
   "WASTED": "WASTED", "The room goes dark red and the ceiling sinks away.": "Der Raum wird dunkelrot, und die Decke versinkt.",
-  "With the radio": "Beim Radio", "While the radio plays in a vehicle": "Solange im Fahrzeug das Radio läuft",
+  "With the radio": "Beim Radio", "While the radio plays, in a vehicle or in headphones": "Solange das Radio läuft, im Fahrzeug oder im Kopfhörer",
   "In clubs": "In Clubs", "Indoors, where music with a steady bass plays": "Drinnen, wo Musik mit durchgehendem Bass läuft",
 };
+const FR = {
+  "Logs": "Journaux", "Write logs": "Écrire les journaux", "Three .log files beside the mod, about stars, radio stations and sound. They help to find mistakes and stay on this PC. Off: nothing is written.": "Trois fichiers .log à côté du mod, sur les étoiles, les stations de radio et le son. Ils aident à trouver les erreurs et restent sur ce PC. Éteint : rien n'est écrit.",
+  "Game": "Jeu",
+  "PC lights": "Lumières du PC",
+  "Room": "Pièce",
+  "Effects": "Effets",
+  "More": "Plus",
+  "Lights on": "Lumières allumées",
+  "Vice Lights runs inside the game, as a mod for VISE or ViceHook. One click puts it into your runner.": "Vice Lights tourne dans le jeu, comme mod pour VISE ou ViceHook. Un clic l'installe dans ton lanceur.",
+  "Vice Lights is running in your game, and this page comes from there. What you change here counts at once and is kept. The page ends with the game.": "Vice Lights tourne dans ton jeu, et cette page vient de là. Ce que tu changes ici compte tout de suite et reste enregistré. La page se termine avec le jeu.",
+  "The game does not answer. If it was closed, this page is over: open it again from the menu in the game.": "Le jeu ne répond pas. S'il a été fermé, cette page est finie : rouvre-la à partir du menu dans le jeu.",
+  "Plays every effect once, about two minutes, instead of what happens in the game. Your lights follow the game again after it, or soon after you close this page.": "Joue chaque effet une fois, environ deux minutes, à la place de ce qui se passe dans le jeu. Tes lumières suivent de nouveau le jeu après, ou peu après la fermeture de cette page.",
+  "A minute with whatever this PC plays right now, instead of what happens in the game. Play some music first.": "Une minute avec ce que ce PC joue en ce moment, à la place de ce qui se passe dans le jeu. Mets d'abord de la musique.",
+  "Only the program ViceLights.exe can do this.": "Seul le programme ViceLights.exe peut faire ça.",
+  "My runner is not listed": "Mon lanceur n'est pas dans la liste",
+  "Add": "Ajouter",
+  "Folder with vodka.exe or larp.exe": "Dossier avec vodka.exe ou larp.exe",
+  "Keyboard, mouse, memory, fans, strips and a PS5 controller. Found by themselves.": "Clavier, souris, mémoire, ventilateurs, bandes lumineuses et manette PS5. Trouvés automatiquement.",
+  "Corsair devices. iCUE must run, with SDK control allowed in its settings.": "Appareils Corsair. iCUE doit être ouvert, avec le contrôle SDK permis dans ses réglages.",
+  "Most other brands. OpenRGB must run with its SDK server switched on.": "La plupart des autres marques. OpenRGB doit être ouvert, avec son serveur SDK allumé.",
+  "Look again": "Chercher de nouveau",
+  "Address of Home Assistant, e.g. http://homeassistant.local:8123": "Adresse de Home Assistant, p. ex. http://homeassistant.local:8123",
+  "Sign in with Home Assistant": "Se connecter avec Home Assistant",
+  "Find it": "Le trouver",
+  "You sign in on Home Assistant's own page. This mod never sees your password.": "Tu te connectes sur la page de Home Assistant lui-même. Ce mod ne voit jamais ton mot de passe.",
+  "Shall your game values appear in Home Assistant?": "Veux-tu voir les valeurs de ton jeu dans Home Assistant ?",
+  "Sent while you play, and only to your own Home Assistant: your progress in the 100 % list, play time and money, wanted level, health, who you play, speed, height and engine of the vehicle, weather and time in the game. Of the PC: its processor and graphics card, load, temperature, power, fan, frame rate, free space and how long it has been on. They become sensors for dashboards and automations. If you also play on a PS5, both fill the same ones.": "Envoyé pendant que tu joues, et seulement à ton propre Home Assistant : ta progression dans la liste du 100 %, le temps de jeu et l'argent, le niveau de recherche, la santé, le personnage, la vitesse, la hauteur et le moteur du véhicule, la météo et l'heure du jeu. Du PC : le processeur et la carte graphique, leur charge, température, puissance, ventilateur, les images par seconde, l'espace libre et depuis quand il est allumé. Ça devient des capteurs pour tes tableaux de bord et automatisations. Si tu joues aussi sur PS5, les deux remplissent les mêmes.",
+  "Vice Lights sets up GTA VI there by itself.": "Vice Lights y configure GTA VI tout seul.",
+  "Yes": "Oui",
+  "No": "Non",
+  "No, thanks": "Non merci",
+  "Take a look": "Voir",
+  "Your GTA VI progress in Home Assistant": "Ta progression de GTA VI dans Home Assistant",
+  "GTA VI in Home Assistant": "GTA VI dans Home Assistant",
+  "With the integration PS Export Bridge your progress and what happens in the game can be sensors in Home Assistant. It is free, also works without a PS5, and is not installed there yet.": "Avec l'intégration PS Export Bridge, ta progression et ce qui se passe dans le jeu peuvent devenir des capteurs dans Home Assistant. Elle est gratuite, marche aussi sans PS5, et n'y est pas encore installée.",
+  "PS Export Bridge in your Home Assistant is too old for this. Update it there first.": "PS Export Bridge est trop ancien dans ton Home Assistant. Mets-le d'abord à jour.",
+  "PS Export Bridge is not there yet. Home Assistant has to be restarted once after installing it.": "PS Export Bridge n'est pas encore là. Home Assistant doit être redémarré une fois après l'installation.",
+  "PS Export Bridge is not installed in your Home Assistant.": "PS Export Bridge n'est pas installé dans ton Home Assistant.",
+  "Your game values do not reach Home Assistant": "Les valeurs de ton jeu n'arrivent pas à Home Assistant",
+  "PS Export Bridge is not installed there any more.": "PS Export Bridge n'y est plus installé.",
+  "Send nothing any more": "Ne plus rien envoyer",
+  "Home Assistant did not answer. Try again.": "Home Assistant n'a pas répondu. Essaie encore.",
+  "Home Assistant did not add the integration.": "Home Assistant n'a pas ajouté l'intégration.",
+  "Your account in Home Assistant may not add integrations. Someone who may adds PS Export Bridge there and chooses GTA VI on a PC.": "Ton compte Home Assistant ne peut pas ajouter d'intégrations. Quelqu'un qui le peut doit y ajouter PS Export Bridge et choisir GTA VI sur PC.",
+  "Use a long-lived access token instead": "Utiliser plutôt un jeton d'accès de longue durée",
+  "Token from your Home Assistant profile, under Security": "Jeton de ton profil Home Assistant, sous Sécurité",
+  "Connect": "Connecter",
+  "Signed in": "Connecté",
+  "Reload lights": "Recharger les lumières",
+  "Sign out": "Se déconnecter",
+  "Drag each light to where it is in your room, seen from your chair. A place can have several lights, and a place may stay empty.": "Fais glisser chaque lumière là où elle est dans ta pièce, vue de ta chaise. Un endroit peut avoir plusieurs lumières, ou rester vide.",
+  "Also list lights without colour": "Montrer aussi les lumières sans couleur",
+  "No flashes": "Sans flashs",
+  "Low health starts below": "La santé basse commence sous",
+  "Police lights in the room change every": "Dans la pièce, la police change de couleur toutes les",
+  "Never faster than 0.4 seconds.": "Jamais plus vite que 0,4 seconde.",
+  "Speedometer is red at": "Le compteur est rouge à",
+  "Tour": "Visite guidée",
+  "Plays every effect once, about two minutes, without the game. Good for trying your lights.": "Joue chaque effet une fois, environ deux minutes, sans le jeu. Pratique pour essayer tes lumières.",
+  "The game is running and has the lights. Close it first.": "Le jeu est ouvert et contrôle les lumières. Ferme-le d'abord.",
+  "The game is running and uses the plugin. Close the game first.": "Le jeu est ouvert et utilise le mod. Ferme d'abord le jeu.",
+  "Start the tour": "Démarrer la visite",
+  "Stop the tour": "Arrêter la visite",
+  "Waiting for the game": "En attente du jeu",
+  "The game is running": "Le jeu est ouvert",
+  "Paused in the game": "Le jeu est en pause",
+  "Lights are off": "Les lumières sont éteintes",
+  "Tour:": "Visite :",
+  "The mod is not installed yet": "Le mod n'est pas encore installé",
+  "Install": "Installer",
+  "Update": "Mettre à jour",
+  "Installed": "Installé",
+  "Remove": "Enlever",
+  "replaces {0}, which is kept in a backup folder": "remplace {0}, qui est gardé dans un dossier de sauvegarde",
+  "No runner with VISE or ViceHook found. Install one of them first.": "Aucun lanceur avec VISE ou ViceHook trouvé. Installes-en un d'abord.",
+  "{0} lights": "{0} lumières",
+  "1 light": "1 lumière",
+  "controlled through {0}": "contrôlé par {0}",
+  "Looking for devices…": "Recherche des appareils…",
+  "found, but not controllable yet": "trouvé, mais pas encore contrôlable",
+  "Start iCUE and allow SDK control in its settings.": "Ouvre iCUE et permets le contrôle SDK dans ses réglages.",
+  "Install OpenRGB and switch on its SDK server.": "Installe OpenRGB et allume son serveur SDK.",
+  "No controllable lights found on this PC.": "Aucune lumière contrôlable trouvée sur ce PC.",
+  "Ceiling (sky)": "Plafond (ciel)",
+  "Left of the screen": "À gauche de l'écran",
+  "Right of the screen": "À droite de l'écran",
+  "Floor or desk": "Plancher ou bureau",
+  "Not used": "Pas utilisée",
+  "Show": "Montrer",
+  "no colour": "sans couleur",
+  "group": "groupe",
+  "empty": "vide",
+  "No lights found.": "Aucune lumière trouvée.",
+  "Police": "Police",
+  "Red and blue, faster with more stars": "Rouge et bleu, plus vite avec plus d'étoiles",
+  "Low health": "Santé basse",
+  "A red heartbeat": "Un battement de cœur rouge",
+  "A short amber flash": "Un court flash ambré",
+  "Shots": "Tirs",
+  "A short pale flash when you shoot": "Un court flash pâle quand tu tires",
+  "Explosions": "Explosions",
+  "A ball of fire when something explodes nearby": "Une boule de feu quand quelque chose explose près de toi",
+  "Shots: strength": "Tirs : force",
+  "Explosions: strength": "Explosions : force",
+  "Character switch": "Changement de personnage",
+  "Teal and pink circle around each other, then Jason's teal or Lucia's pink fills the room": "Turquoise et rose tournent l'un autour de l'autre, puis le turquoise de Jason ou le rose de Lucia remplit la pièce",
+  "One station after the other, each with its own animation. Every light shows what you chose for it.": "Une station après l'autre, chacune avec sa propre animation. Chaque lumière montre ce que tu as choisi pour elle.",
+  "The equalizer, as it plays in a club.": "L'égaliseur, comme il joue dans un club.",
+  "Music only": "Musique seulement",
+  "When the radio plays": "Quand la radio joue",
+  "In a vehicle or in your headphones. Each light shows one thing": "En véhicule ou dans tes écouteurs. Chaque lumière montre une seule chose",
+  "When a club plays music": "Quand un club joue de la musique",
+  "The equalizer on these lights": "L'égaliseur sur ces lumières",
+  "Other PC lights": "Autres lumières du PC",
+  "Station colours and animation": "Couleurs et animation de la station",
+  "Equalizer bars": "Barres de l'égaliseur",
+  "Equalizer brightness": "Intensité de l'égaliseur",
+  "No radio effect": "Aucun effet de radio",
+  "Station animation": "Animation de la station",
+  "Follows the sound": "Suit le son",
+  "Fixed rhythm": "Rythme fixe",
+  "The colours move with the music or the voice of the station": "Les couleurs bougent avec la musique ou la voix de la station",
+  "The same movement, always at the same speed": "Le même mouvement, toujours à la même vitesse",
+  "The lights listen to": "Les lumières écoutent",
+  "All PC sounds": "Tous les sons du PC",
+  "Only the game's radio. In clubs: waits for a regular beat": "Seulement la radio du jeu. Dans les clubs : attend un rythme régulier",
+  "Engines, shots and other programs count as well": "Les moteurs, les tirs et les autres programmes comptent aussi",
+  "Each part follows one part of the sound: bass on the left, treble on the right": "Chaque partie suit une partie du son : basses à gauche, aigus à droite",
+  "8 bars: bass on the left, treble on the right": "8 barres : basses à gauche, aigus à droite",
+  "Gets brighter and darker with the sound": "Devient plus vive et plus sombre avec le son",
+  "Follows the treble": "Suit les aigus",
+  "Left and right side of the music": "Côté gauche et côté droit de la musique",
+  "Follows the bass": "Suit les basses",
+  "You have no light here yet": "Tu n'as pas encore de lumière ici",
+  "The station's two colours, brighter and darker with the sound": "Les deux couleurs de la station, plus vives et plus sombres avec le son",
+  "The station's two colours, which change slowly": "Les deux couleurs de la station, qui changent lentement",
+  "The station's two colours, moving in its own style": "Les deux couleurs de la station, qui bougent dans son style",
+  "Shows the rest of the game: time of day, speed, rain": "Montre le reste du jeu : heure du jour, vitesse, pluie",
+  "Busted": "Busted",
+  "Fast police lights while they arrest you, then bars close and everything goes cold blue": "Gyrophares rapides pendant qu'on t'arrête, puis des barreaux se ferment et tout devient bleu froid",
+  "Wasted": "Wasted",
+  "Money": "Argent",
+  "Gold when your wallet grows": "Doré quand ton argent augmente",
+  "Time of day": "Heure du jour",
+  "Neon nights": "Nuits néon",
+  "Speedometer": "Compteur de vitesse",
+  "Engine damage": "Dommages au moteur",
+  "Amber, then deep red, the more your engine gives up. On the PC at both ends of every device": "Ambré, puis rouge foncé, plus ton moteur lâche. Sur le PC, aux deux bouts de chaque appareil",
+  "In the air": "Dans les airs",
+  "Sky blue with a parachute, or high up in a helicopter or a plane": "Bleu ciel en parachute, ou très haut en hélicoptère ou en avion",
+  "Big jump": "Grand saut",
+  "Light rushes up while your car flies": "La lumière monte d'un coup pendant que ton auto vole",
+  "Water": "Eau",
+  "Slow waves when you swim or dive": "Des vagues lentes quand tu nages ou plonges",
+  "Focus": "Concentration",
+  "Violet and gold while time slows down": "Violet et doré pendant que le temps ralentit",
+  "Fire": "Feu",
+  "Rain": "Pluie",
+  "Rain, wind, snow": "Pluie, vent, neige",
+  "Cooler and darker in the rain. Gusts in a storm, pale light and flakes in the snow": "Plus froid et plus sombre sous la pluie. Rafales dans la tempête, lumière pâle et flocons dans la neige",
+  "Lightning": "Éclairs",
+  "Indoors": "À l'intérieur",
+  "Warm light instead of the sky": "Une lumière chaude à la place du ciel",
+  "No Home Assistant found by itself. Type its address.": "Aucun Home Assistant trouvé automatiquement. Écris son adresse.",
+  "Language": "Langue",
+  "Choose lights": "Choisir les lumières",
+  "Done": "Terminé",
+  "Search by name or room": "Chercher par nom ou par pièce",
+  "Tick the lights Vice Lights may use. It never touches or lists any other.": "Coche les lumières que Vice Lights peut utiliser. Il ne touche et ne liste jamais les autres.",
+  "{0} lights chosen": "{0} lumières choisies",
+  "Music": "Musique",
+  "PS5 controller": "Manette PS5",
+  "The light bar and the five small lights of a DualSense, on USB or Bluetooth.": "La barre lumineuse et les cinq petites lumières d'une DualSense, par USB ou Bluetooth.",
+  "Which screen": "Quel écran",
+  "The screen the game runs on.": "L'écran où le jeu est affiché.",
+  "Brightness": "Luminosité",
+  "What happens to you": "Ce qui t'arrive",
+  "The world around you": "Le monde autour de toi",
+  "Screen": "Écran",
+  "their own colours, as set in iCUE or OpenRGB": "leurs propres couleurs, réglées dans iCUE ou OpenRGB",
+  "only some effects, as chosen below": "seulement certains effets, choisis plus bas",
+  "How they look": "Leur apparence",
+  "both": "les deux",
+  "Control the lights through": "Contrôler les lumières avec",
+  "iCUE: Corsair devices. OpenRGB: most brands, it must run with its SDK server switched on. With both, a device they share is left to iCUE.": "iCUE : appareils Corsair. OpenRGB : la plupart des marques, il doit être ouvert avec son serveur SDK allumé. Avec les deux, un appareil en commun est laissé à iCUE.",
+  "found twice, another way has it already": "trouvé deux fois, un autre programme l'a déjà",
+  "controlled by OpenRGB although another way has it too": "contrôlé par OpenRGB même si un autre programme l'a aussi",
+  "Razer Chroma (experimental)": "Razer Chroma (expérimental)",
+  "Razer keyboards, mice, mousepads, headsets and keypads through Razer Synapse, which stays open. Synapse does not say which devices you have, so all kinds are listed. Not tried on real Razer devices yet: if something looks wrong, switch it off and use OpenRGB.": "Claviers, souris, tapis, casques et pavés Razer par Razer Synapse, qui reste ouvert. Synapse ne dit pas quels appareils tu as, donc tous les types sont listés. Pas encore essayé sur de vrais appareils Razer : si quelque chose paraît bizarre, éteins-le et utilise OpenRGB.",
+  "Razer Synapse does not answer. Is it open, with Chroma apps allowed in its settings?": "Razer Synapse ne répond pas. Est-il ouvert, avec les applications Chroma permises dans ses réglages ?",
+  "Found, but not controllable yet": "Trouvé, mais pas encore contrôlable",
+  "The fields under an effect are where it plays. Click one to add or remove that place. \"Test\" plays the effect over and over, until you stop it or test another one.": "Les cases sous un effet disent où il joue. Clique sur une case pour ajouter ou enlever cet endroit. « Tester » joue l'effet en boucle, jusqu'à ce que tu l'arrêtes ou en testes un autre.",
+  "plays here": "joue ici",
+  "does not play here": "ne joue pas ici",
+  "chosen, but you have no light there": "choisi, mais tu n'as pas de lumière là",
+  "Equalizer": "Égaliseur",
+  "Each place shows the edge of the screen it is next to, the PC shows the whole picture": "Chaque endroit montre le bord de l'écran à côté de lui, le PC montre toute l'image",
+  "The colour of the sky over Leonida, whenever nothing else plays": "La couleur du ciel de Leonida, quand rien d'autre ne joue",
+  "The connection was lost. Looking again.": "La connexion a été perdue. Nouvelle recherche.",
+  "iCUE does not answer. Is it open, with SDK control allowed in its settings?": "iCUE ne répond pas. Est-il ouvert, avec le contrôle SDK permis dans ses réglages ?",
+  "iCUE has no device with lights": "iCUE n'a aucun appareil avec des lumières",
+  "No OpenRGB SDK server. Start OpenRGB and switch on its SDK server.": "Aucun serveur SDK d'OpenRGB. Ouvre OpenRGB et allume son serveur SDK.",
+  "the mood of the game: time of day, speed, rain": "l'ambiance du jeu : heure du jour, vitesse, pluie",
+  "Use the lights of the room": "Utiliser les lumières de la pièce",
+  "Off: only the PC's lights take part. Your choice of lights is kept.": "Éteint : seulement les lumières du PC participent. Ton choix de lumières est gardé.",
+  "Mouse": "Souris",
+  "Keyboard": "Clavier",
+  "Ceiling": "Plafond",
+  "Lamps": "Lampes",
+  "Floor": "Plancher",
+  "PC": "PC",
+  "Test": "Tester",
+  "What your lights show when music plays in the game. The menu in the game has the same choices.": "Ce que tes lumières montrent quand de la musique joue dans le jeu. Le menu dans le jeu a les mêmes choix.",
+  "The lights show the colours at the edges of your screen. In the game the menu switches it on and off.": "Les lumières montrent les couleurs des bords de ton écran. Dans le jeu, le menu l'allume et l'éteint.",
+  "Try it with your own music": "Essayer avec ta propre musique",
+  "A minute with whatever this PC plays right now, without the game. Play some music first.": "Une minute avec ce que ce PC joue en ce moment, sans le jeu. Mets d'abord de la musique.",
+  "Key of the menu": "Touche du menu",
+  "No key": "Aucune touche",
+  "Pause": "Pause",
+  "Scroll Lock": "Arrêt défil",
+  "Page Up": "Page précédente",
+  "Page Down": "Page suivante",
+  "Home": "Début",
+  "End": "Fin",
+  "Insert": "Insérer",
+  "\"No flashes\" is on, so this effect does not play.": "« Sans flashs » est allumé, donc cet effet ne joue pas.",
+  "None of your lights shows this effect.": "Aucune de tes lumières ne montre cet effet.",
+  "Only your PC's lights take part. Effects that only play in the room are not shown. You can add the room under \"Room\".": "Seulement les lumières de ton PC participent. Les effets qui jouent seulement dans la pièce ne sont pas montrés. Tu peux ajouter la pièce sous « Pièce ».",
+  "Only the lights of your room take part. No light of the PC was found or switched on.": "Seulement les lumières de ta pièce participent. Aucune lumière du PC n'a été trouvée ou allumée.",
+  "No light takes part yet. Set up the PC's lights or the room first.": "Aucune lumière ne participe encore. Configure d'abord les lumières du PC ou de la pièce.",
+  "Lights in your room. Vice Lights remembers how they were and puts them back when you stop playing.": "Les lumières de ta pièce. Vice Lights retient comment elles étaient et les remet quand tu arrêtes de jouer.",
+  "Only one way is used at a time, so that two never control the same lamp. Your choice of lights is kept for each.": "Un seul moyen est utilisé à la fois, pour que deux ne contrôlent jamais la même lampe. Ton choix de lumières est gardé pour chacun.",
+  "1. Find your Hue bridge": "1. Trouve ton pont Hue",
+  "The bridge must be in the same network as this PC.": "Le pont doit être sur le même réseau que ce PC.",
+  "Search": "Chercher",
+  "Searching…": "Recherche…",
+  "Use this address": "Utiliser cette adresse",
+  "or type its address, e.g. 192.168.1.20": "ou écris son adresse, p. ex. 192.168.1.20",
+  "2. Press the round button on the bridge": "2. Appuie sur le bouton rond du pont",
+  "That allows Vice Lights to control your lights. It connects by itself as soon as you pressed it.": "Ça permet à Vice Lights de contrôler tes lumières. Il se connecte tout seul dès que tu as appuyé.",
+  "Waiting for the button, {0} seconds left…": "En attente du bouton, encore {0} secondes…",
+  "Cancel": "Annuler",
+  "The button was not pressed in time. Try again.": "Le bouton n'a pas été appuyé à temps. Essaie encore.",
+  "No bridge answered. Is it switched on and in the same network? You find its address in the Hue app under Settings, My Hue System.": "Aucun pont n'a répondu. Est-il allumé et sur le même réseau ? Son adresse est dans l'application Hue, sous Réglages, Mon système Hue.",
+  "Connected to the bridge": "Connecté au pont",
+  "Disconnect": "Déconnecter",
+  "Connect the bridge": "Connecte le pont",
+  "Sign in": "Connecte-toi",
+  "Place them in your room": "Place-les dans ta pièce",
+  "Lights on each socket": "Lumières sur chaque prise",
+  "OpenRGB cannot tell how many lights are connected here. Only needed if you use OpenRGB without iCUE.": "OpenRGB ne peut pas dire combien de lumières sont branchées ici. Nécessaire seulement si tu utilises OpenRGB sans iCUE.",
+  "Start OpenRGB by itself": "Ouvrir OpenRGB automatiquement",
+  "Do not start it": "Ne pas l'ouvrir",
+  "Choose another": "En choisir un autre",
+  "Choose OpenRGB.exe": "Choisir OpenRGB.exe",
+  "is started in the background when it does not run": "s'ouvre en arrière-plan quand il n'est pas ouvert",
+  "Show where OpenRGB.exe is, and it is started in the background, with its SDK server on, when it does not run.": "Montre où est OpenRGB.exe, et il s'ouvrira en arrière-plan, avec son serveur SDK allumé, quand il n'est pas ouvert.",
+  "Download OpenRGB": "Télécharger OpenRGB",
+  "Downloading…": "Téléchargement…",
+  "Do you not have it yet? The download takes the newest release from the OpenRGB project on codeberg.org, about 22 MB, unpacks it and starts it.": "Tu ne l'as pas encore ? Le téléchargement prend la version la plus récente du projet OpenRGB sur codeberg.org, environ 22 Mo, la décompresse et l'ouvre.",
+  "iCUE is starting…": "iCUE s'ouvre…",
+  "iCUE could not be started. Open it yourself.": "iCUE n'a pas pu s'ouvrir. Ouvre-le toi-même.",
+  "OpenRGB is starting…": "OpenRGB s'ouvre…",
+  "OpenRGB could not be started. Is it still installed?": "OpenRGB n'a pas pu s'ouvrir. Est-il encore installé ?",
+  "Look for it": "Le chercher",
+  "It is not started.": "Il ne s'ouvre pas.",
+  "OpenRGB was not found on this PC. Install it from its own site, then look for it again: it is started in the background, with its SDK server on.": "OpenRGB n'a pas été trouvé sur ce PC. Installe-le à partir de son propre site, puis cherche-le de nouveau : il s'ouvrira en arrière-plan, avec son serveur SDK allumé.",
+  "This is not OpenRGB. Its program is called OpenRGB.exe.": "Ce n'est pas OpenRGB. Son programme s'appelle OpenRGB.exe.",
+  "Try it with pictures": "Essayer avec des images",
+  "Moving pictures in place of your screen, with a preview at the top of this page. \"Orbit\" and \"Sides\" show whether every lamp sits at the right edge. \"Test\" above takes your real screen.": "Des images animées à la place de ton écran, avec un aperçu en haut de cette page. « Orbite » et « Côtés » montrent si chaque lampe est au bon bord. « Tester » au-dessus prend ton vrai écran.",
+  "Show: all in turn": "Tout, à tour de rôle",
+  "Orbit": "Orbite",
+  "Sides": "Côtés",
+  "Rainbow": "Arc-en-ciel",
+  "Sunset": "Coucher de soleil",
+  "Night drive": "Route de nuit",
+  "Ocean": "Océan",
+  "One light circles the screen: top, right, bottom, left. Your lamps should light up in that order.": "Une lumière fait le tour de l'écran : haut, droite, bas, gauche. Tes lampes devraient s'allumer dans cet ordre.",
+  "Left is red, right is blue, the top is green, the bottom is yellow. Every lamp should show the colour of its side.": "La gauche est rouge, la droite bleue, le haut vert, le bas jaune. Chaque lampe devrait montrer la couleur de son côté.",
+  "A rainbow turns around the screen.": "Un arc-en-ciel tourne autour de l'écran.",
+  "Vice City in the evening: pink and orange sky over the water, and the sun wanders.": "Vice City le soir : un ciel rose et orange au-dessus de l'eau, et le soleil se déplace.",
+  "Pink and turquoise run across the screen.": "Du rose et du turquoise traversent l'écran.",
+  "Street lamps come out of the middle and pass on both sides.": "Des lampadaires sortent du milieu et passent des deux côtés.",
+  "Blue and turquoise waves, brighter at the top.": "Des vagues bleues et turquoise, plus claires en haut.",
+  "Flames rise from the bottom of the screen.": "Des flammes montent du bas de l'écran.",
+  "Show the menu in the game": "Montrer le menu dans le jeu",
+  "Off: its key does nothing.": "Éteint : sa touche ne fait rien.",
+  "Press a key…": "Appuie sur une touche…",
+  "Click the key below and press the new one, also together with Ctrl, Shift or Alt, such as Alt+F1. Esc leaves it as it is.": "Clique sur la touche ci-dessous et appuie sur la nouvelle, aussi avec Ctrl, Maj ou Alt, comme Alt+F1. Échap la laisse comme elle est.",
+  "This key cannot be used. Take a letter, a number, F1 to F24, the number pad or one of Pause, Insert, Delete, Home, End, Page Up, Page Down, Scroll Lock.": "Cette touche ne peut pas être utilisée. Prends une lettre, un chiffre, F1 à F24, le pavé numérique ou une de celles-ci : Pause, Insérer, Supprimer, Début, Fin, Page précédente, Page suivante, Arrêt défil.",
+  "Measurements from the game": "Mesures prises dans le jeu",
+  "longest": "maximum",
+  "frames": "images",
+  "again": "encore",
+  "usually": "d'habitude",
+  "below": "sous",
+  "yes": "oui",
+  "no": "non",
+  "every call in every frame": "chaque appel à chaque image",
+  "without PLAYER_PED_ID": "sans PLAYER_PED_ID",
+  "no call at all": "aucun appel",
+  "What ViceHook counts for its plugins, in a frame": "Ce que ViceHook compte pour ses plugins, dans une image",
+  "The other way to the player gives the same figure": "L'autre chemin vers le joueur donne le même personnage",
+  "From the menu's Debug page. Each one names the mods that were loaded, so two can be compared: switch a mod off, play, measure again.": "De la page Debug du menu. Chacune nomme les mods chargés, pour pouvoir en comparer deux : éteins un mod, joue, mesure de nouveau.",
+  "Menu in the game": "Menu dans le jeu",
+  "Opens a menu over the game where every effect can be switched. The arrow keys choose and change, Enter switches, Backspace closes it.": "Ouvre un menu par-dessus le jeu où chaque effet peut être allumé ou éteint. Les flèches choisissent et changent, Entrée allume et éteint, Retour arrière le ferme.",
+  "Menu with the controller": "Menu avec la manette",
+  "The buttons that open and close the menu when pressed together. In the menu the D-pad chooses and changes, A switches, B closes.": "Les boutons qui ouvrent et ferment le menu quand on les appuie ensemble. Dans le menu, la croix choisit et change, A allume et éteint, B ferme.",
+  "Both sticks pressed (L3 + R3)": "Les deux sticks enfoncés (L3 + R3)",
+  "LB + RB + D-pad down": "LB + RB + bas de la croix",
+  "No button": "Aucun bouton",
+  "Find a device": "Trouver un appareil",
+  "\"Test\" at a device lights only that one, all others go dark. With \"All off\" it stays dark between the tests as well.": "« Tester » à côté d'un appareil allume seulement celui-là, tous les autres s'éteignent. Avec « Tout éteindre », ils restent éteints entre les tests aussi.",
+  "All off": "Tout éteindre",
+  "Lights back on": "Rallumer",
+  "all lights of the PC are off": "toutes les lumières du PC sont éteintes",
+  "iCUE counted {0}.": "iCUE en a compté {0}.",
+  "Use {0}": "Utiliser {0}",
+  "Only this device shows a rainbow, and a white light runs from its first to its last light.": "Seul cet appareil montre un arc-en-ciel, et une lumière blanche va de sa première à sa dernière lumière.",
+  "{0} is running and controls lights as well.": "{0} est ouvert et contrôle aussi des lumières.",
+  "Its devices then do not show what Vice Lights sends. May it be closed while the game or this window is open, and started again after that? Its other functions, such as macros, rest meanwhile.": "Ses appareils ne montrent alors pas ce que Vice Lights envoie. Est-ce qu'on peut le fermer pendant que le jeu ou cette fenêtre est ouvert, et le rouvrir après ? Ses autres fonctions, comme les macros, s'arrêtent pendant ce temps.",
+  "Its devices then do not show what Vice Lights sends. May it be closed while the game runs, and started again after that? Its other functions, such as macros, rest meanwhile.": "Ses appareils ne montrent alors pas ce que Vice Lights envoie. Est-ce qu'on peut le fermer pendant que le jeu est ouvert, et le rouvrir après ? Ses autres fonctions, comme les macros, s'arrêtent pendant ce temps.",
+  "Closed. It is started again when the game is closed.": "Fermé. Il se rouvre quand le jeu est fermé.",
+  "Yes, close and start it again": "Oui, le fermer et le rouvrir",
+  "No, leave it running": "Non, le laisser ouvert",
+  "Other programs that control lights": "Autres programmes qui contrôlent des lumières",
+  "Close while playing": "Fermer pendant le jeu",
+  "Closed. It is started again when the game and this window are closed.": "Fermé. Il se rouvre quand le jeu et cette fenêtre sont fermés.",
+  "Is running and keeps its devices to itself.": "Est ouvert et garde ses appareils pour lui.",
+  "Is running.": "Est ouvert.",
+  "Is not running.": "N'est pas ouvert.",
+  "{0} could not be closed. If it runs as administrator, close it yourself.": "{0} n'a pas pu être fermé. S'il tourne en administrateur, ferme-le toi-même.",
+  "Main screen": "Écran principal",
+  "Screen {0}": "Écran {0}",
+  "left of the main screen": "à gauche de l'écran principal",
+  "right of the main screen": "à droite de l'écran principal",
+  "above the main screen": "au-dessus de l'écran principal",
+  "below the main screen": "sous l'écran principal",
+  "Try it now": "Essayer",
+  "Stop": "Arrêter",
+  "Test:": "Test :",
+  "Ambilight": "Ambilight",
+  "The lights show the colours at the edges of your screen": "Les lumières montrent les couleurs des bords de ton écran",
+  "Equalizer test": "Test de l'égaliseur",
+  "Ambilight test": "Test de l'ambilight",
+  "Bass on the floor, the two stereo sides on the lamps, treble on the ceiling. The PC shows the bands from low to high. Stops by itself after a minute.": "Basses au plancher, les deux côtés de la musique sur les lampes, aigus au plafond. Le PC montre les bandes, des graves aux aigus. S'arrête tout seul après une minute.",
+  "Every place shows the edge of the screen it sits at. Stops by itself after a minute.": "Chaque endroit montre le bord de l'écran où il est. S'arrête tout seul après une minute.",
+  "Your screen": "Ton écran",
+  "no light here": "pas de lumière ici",
+  "its own light": "sa propre lumière",
+  "Drag lights here that Vice Lights should leave alone.": "Fais glisser ici les lumières que Vice Lights doit laisser tranquilles.",
+  "Midday": "Midi",
+  "Ceiling and floor show the sky at noon, the lamps a touch of pink and cyan.": "Le plafond et le plancher montrent le ciel de midi, les lampes une touche de rose et de cyan.",
+  "Sunset in Vice City": "Coucher de soleil à Vice City",
+  "The ceiling turns orange, then pink.": "Le plafond devient orange, puis rose.",
+  "Neon night": "Nuit néon",
+  "Dark blue ceiling, pink on the left, cyan on the right.": "Plafond bleu foncé, rose à gauche, cyan à droite.",
+  "Driving, radio on": "Au volant, radio allumée",
+  "The lamps take the station's two colours. The floor is the speedometer: teal means slow.": "Les lampes prennent les deux couleurs de la station. Le plancher est le compteur : turquoise veut dire lent.",
+  "Faster": "Plus vite",
+  "The floor goes from teal over yellow towards red.": "Le plancher passe du turquoise au jaune, vers le rouge.",
+  "Sound mode: the lights dance to the radio": "Mode son : les lumières dansent avec la radio",
+  "Bass on the floor, the two stereo sides on the lamps, treble on the ceiling. The PC shows the bands from low to high.": "Basses au plancher, les deux côtés de la musique sur les lampes, aigus au plafond. Le PC montre les bandes, des graves aux aigus.",
+  "Top speed, another station": "Vitesse maximale, autre station",
+  "The floor is red. A new station brings new colours on the lamps.": "Le plancher est rouge. Une nouvelle station amène de nouvelles couleurs sur les lampes.",
+  "One star": "Une étoile",
+  "The two lamps and the PC swap red and blue, slowly.": "Les deux lampes et le PC échangent le rouge et le bleu, lentement.",
+  "Three stars: the ceiling joins in": "Trois étoiles : le plafond s'y met",
+  "Faster now, and the ceiling flashes along.": "Plus vite, et le plafond clignote avec.",
+  "Five stars: the whole room": "Cinq étoiles : toute la pièce",
+  "Every place in the room is red or blue, the floor included.": "Chaque endroit de la pièce est rouge ou bleu, même le plancher.",
+  "Cops lost: green wave": "Police semée : vague verte",
+  "Green runs from the floor over the lamps to the ceiling.": "Le vert monte du plancher au plafond en passant par les lampes.",
+  "Taking a hit": "Tu es touché",
+  "A short amber flash on the lamps and the PC.": "Un court flash ambré sur les lampes et le PC.",
+  "Low health: heartbeat": "Santé basse : battement de cœur",
+  "The lamps and the PC beat red like a heart. Ceiling and floor go dark red.": "Les lampes et le PC battent en rouge comme un cœur. Le plafond et le plancher deviennent rouge foncé.",
+  "Better again": "Ça va mieux",
+  "Back to daylight.": "Retour à la lumière du jour.",
+  "Gold on the lamps and the floor when your wallet grows.": "Doré sur les lampes et le plancher quand ton argent augmente.",
+  "Swimming": "Tu nages",
+  "Slow turquoise waves through the whole room.": "Des vagues turquoise lentes dans toute la pièce.",
+  "Under water": "Sous l'eau",
+  "The waves get darker and deeper blue.": "Les vagues deviennent plus sombres et d'un bleu plus profond.",
+  "Violet on ceiling and floor, gold on the lamps, while time slows down.": "Violet au plafond et au plancher, doré sur les lampes, pendant que le temps ralentit.",
+  "On fire": "En feu",
+  "Orange on ceiling and floor, the lamps flicker.": "Orange au plafond et au plancher, les lampes vacillent.",
+  "Everything gets cooler and darker. In heavy rain the ceiling flashes now and then.": "Tout devient plus froid et plus sombre. Sous une forte pluie, le plafond clignote de temps en temps.",
+  "Warm lamp light instead of the sky.": "Une lumière de lampe chaude à la place du ciel.",
+  "WASTED": "WASTED",
+  "The room goes dark red and the ceiling sinks away.": "La pièce devient rouge foncé et le plafond s'éteint lentement.",
+  "PC lights when nothing special happens": "Lumières du PC quand rien de spécial n'arrive",
+  "Switches all effects under \"The world around you\" on or off for the PC's lights at once. That replaces what you chose there one by one.": "Allume ou éteint d'un coup tous les effets de « Le monde autour de toi » sur les lumières du PC. Ça remplace ce que tu y as choisi un par un.",
+  "Moving patterns on the PC lights": "Motifs animés sur les lumières du PC",
+  "Off: plain, full colours, also for the animations of the radio stations.": "Éteint : des couleurs unies, même pour les animations des stations de radio.",
+  "Show a message when the lights change mode": "Afficher un message quand les lumières changent de mode",
+  "A short word on the screen of the game when the lights turn to the equalizer, to the ambilight or back to the game's world.": "Un mot à l'écran du jeu quand les lumières passent à l'égaliseur, à l'ambilight ou reviennent au monde du jeu.",
+  "Slow fades instead of flashes: no lightning, no flash when you shoot or get hurt, and the police lights fade slowly. The stars do not flash, and the radio stations do not follow the sound.": "Des fondus lents à la place des flashs : pas d'éclairs, pas de flash quand tu tires ou que tu es blessé, et les gyrophares changent lentement. Les étoiles ne clignotent pas, et les stations de radio ne suivent pas le son.",
+  "All room lights": "Toutes les lumières de la pièce",
+  "All PC lights": "Toutes les lumières du PC",
+  "Game mood and radio stations": "Ambiance du jeu et stations de radio",
+  "Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.": "Heure du jour, stations, vitesse, eau, etc. La police, les blessures et les autres événements restent vifs.",
+  "Stars on F1-F6": "Étoiles sur F1 à F6",
+  "Your wanted stars, grey, white or flashing as in the game": "Tes étoiles de recherche, grises, blanches ou clignotantes comme dans le jeu",
+  "Red stars": "Étoiles rouges",
+  "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away": "Aussi sur F1 à F6, pendant que la police surveille encore le secteur. Éteint : seules les rouges disparaissent",
+  "You get hurt": "Tu es blessé",
+  "You are on fire": "Tu es en feu",
+  "You escaped the police": "Tu as semé la police",
+  "A green wave, in the room from the floor to the ceiling": "Une vague verte, dans la pièce du plancher au plafond",
+  "Everything goes dark red and sinks away": "Tout devient rouge foncé et s'éteint lentement",
+  "Pink on the left, cyan on the right. At night in the game, from 19:30 to 6:30. The radio shows over it": "Rose à gauche, cyan à droite. La nuit dans le jeu, de 19 h 30 à 6 h 30. La radio passe par-dessus",
+  "On the PC a bar that fills up, in the lowest row of a keyboard. In the room from teal to red": "Sur le PC, une barre qui se remplit, dans la rangée du bas d'un clavier. Dans la pièce, du turquoise au rouge",
+  "Flickering flames": "Des flammes qui vacillent",
+  "Single flashes in heavy rain": "Des flashs isolés sous une forte pluie",
+  "Beside the screen": "À côté de l'écran",
+  "\"No flashes\" is on, so the stations keep a slow pace of their own.": "« Sans flashs » est allumé, donc les stations bougent lentement, à leur propre rythme.",
+  "Neon": "Néon",
+  "police": "police",
+  "low health": "santé basse",
+  "hit": "blessé",
+  "shot": "tir",
+  "explosion": "explosion",
+  "dead": "mort",
+  "busted": "arrêté",
+  "arrest": "arrestation",
+  "character": "changement de personnage",
+  "escaped": "police semée",
+  "money": "argent",
+  "jump": "saut",
+  "music": "égaliseur",
+  "normal": "normal",
+  "black": "écran noir",
+  "waiting": "en attente",
+  "off": "éteint",
+  "Home Assistant refused the sign-in. Sign in again.": "Home Assistant a refusé la connexion. Connecte-toi de nouveau.",
+  "Not signed in to Home Assistant.": "Pas connecté à Home Assistant.",
+  "The Hue bridge does not know this program any more. Connect it again.": "Le pont Hue ne connaît plus ce programme. Connecte-le de nouveau.",
+  "The Hue bridge is busy.": "Le pont Hue est occupé.",
+  "Not connected to a Hue bridge.": "Pas connecté à un pont Hue.",
+  "The sound device mixes in a format this mod does not read.": "L'appareil audio utilise un format que ce mod ne lit pas.",
+  "OpenRGB could not be downloaded (the file is not complete).": "OpenRGB n'a pas pu être téléchargé (le fichier est incomplet).",
+  "Unknown light.": "Lumière inconnue.",
+  "Unknown action.": "Action inconnue.",
+  "Unknown folder.": "Dossier inconnu.",
+  "Error": "Erreur",
+};
+// What comes with a name or a reason in it
+const FR_WITH = [[/^The settings could not be saved \((.*)\)\.$/, "Les réglages n'ont pas pu être enregistrés ({0})."], [/^Home Assistant cannot be reached at (.*) \((.*)\)\.$/, "Impossible de joindre Home Assistant à {0} ({1})."],
+  [/^Home Assistant answered with error (.*)\.$/, "Home Assistant a répondu avec l'erreur {0}."], [/^No Home Assistant answers at (.*)\.$/, "Aucun Home Assistant ne répond à {0}."], [/^The Hue bridge cannot be reached \((.*)\)\.$/, "Impossible de joindre le pont Hue ({0})."],
+  [/^The Hue bridge answered with error (.*)\.$/, "Le pont Hue a répondu avec l'erreur {0}."], [/^The Hue bridge says: (.*)\.$/, "Le pont Hue dit : {0}."], [/^OpenRGB could not be (downloaded|unpacked) \((.*)\)\.$/, "OpenRGB n'a pas pu être installé ({1})."],
+  [/^OpenRGB answered in a way this mod does not understand \((.*)\)\.$/, "OpenRGB a répondu d'une façon que ce mod ne comprend pas ({0})."], [/^No sound output to listen to \((.*)\)\.$/, "Aucune sortie audio à écouter ({0})."], [/^The sound device is gone \((.*)\)\.$/, "L'appareil audio a disparu ({0})."]];
 const FX = {
-  "fx-alerts": [["police", "Police", "Red and blue, faster with more stars"], ["low_health", "Low health", "A red heartbeat"],
-    ["hit", "Hit", "A short amber flash"], ["shots", "Shots", "A short pale flash when you shoot"], ["blasts", "Explosions", "A ball of fire when something explodes nearby"], ["escaped", "Cops lost", "A green wave from the floor to the ceiling"],
-    ["dead", "Wasted", "The room goes dark red"], ["cash", "Money", "Gold when your wallet grows"],
+  "fx-alerts": [["police", "Police", "Red and blue, faster with more stars"], ["star_keys", "Stars on F1-F6", "Your wanted stars, grey, white or flashing as in the game"], ["star_heat", "Red stars", "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away"], ["low_health", "Low health", "A red heartbeat"],
+    ["hit", "You get hurt", "A short amber flash"], ["shots", "Shots", "A short pale flash when you shoot"], ["blasts", "Explosions", "A ball of fire when something explodes nearby"], ["escaped", "You escaped the police", "A green wave, in the room from the floor to the ceiling"],
+    ["dead", "Wasted", "Everything goes dark red and sinks away"], ["busted", "Busted", "Fast police lights while they arrest you, then bars close and everything goes cold blue"], ["cash", "Money", "Gold when your wallet grows"],
     ["character", "Character switch", "Teal and pink circle around each other, then Jason's teal or Lucia's pink fills the room"]],
-  "fx-world": [["sky", "Time of day", "The colour of the sky over Leonida, whenever nothing else plays"], ["neon", "Neon nights", "Pink on the left, cyan on the right. At night in the game, from 19:30 to 6:30, while no radio plays"],
-    ["radio", "Radio colours", "Every station has its own colours"], ["speed", "Speedometer", "The floor goes from teal to red as you speed up"],
+  "fx-world": [["sky", "Time of day", "The colour of the sky over Leonida, whenever nothing else plays"], ["neon", "Neon nights", "Pink on the left, cyan on the right. At night in the game, from 19:30 to 6:30. The radio shows over it"],
+    ["speed", "Speedometer", "On the PC a bar that fills up, in the lowest row of a keyboard. In the room from teal to red"],
     ["damage", "Engine damage", "Amber, then deep red, the more your engine gives up. On the PC at both ends of every device"],
     ["flying", "In the air", "Sky blue with a parachute, or high up in a helicopter or a plane"], ["jump", "Big jump", "Light rushes up while your car flies"],
     ["water", "Water", "Slow waves when you swim or dive"], ["focus", "Focus", "Violet and gold while time slows down"],
-    ["fire", "Fire", "Flickering when you burn"],
+    ["fire", "You are on fire", "Flickering flames"],
     ["rain", "Rain, wind, snow", "Cooler and darker in the rain. Gusts in a storm, pale light and flakes in the snow"],
-    ["lightning", "Lightning", "Single flashes of the ceiling in heavy rain"], ["interior", "Indoors", "Warm light instead of the sky"]],
-  "fx-sound": [["sound", "Equalizer", "Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars"],
-    ["sound_radio", "When: with the radio", "While the radio plays in a vehicle"], ["sound_indoors", "When: in clubs", "Indoors, where music with a steady bass plays"]],
+    ["lightning", "Lightning", "Single flashes in heavy rain"], ["interior", "Indoors", "Warm light instead of the sky"]],
   "fx-screen": [["ambilight", "Ambilight", "Each place shows the edge of the screen it is next to, the PC shows the whole picture"]],
 };
 // What each scene of the tour does, by its title
@@ -501,10 +968,16 @@ const PICTURES = {
   neon: ["Neon", "Pink and turquoise run across the screen."], drive: ["Night drive", "Street lamps come out of the middle and pass on both sides."],
   ocean: ["Ocean", "Blue and turquoise waves, brighter at the top."], fire: ["Fire", "Flames rise from the bottom of the screen."],
 };
-const ALL_PLACES = ["pc", "sky", "lamps", "floor"];
+const ALL_PLACES = ["pc", "keyboard", "mouse", "sky", "lamps", "floor"];
 // What the PC can show of the game's world
-const MOOD = ["sky", "neon", "radio", "speed", "water", "focus", "fire", "rain", "lightning", "interior", "cash"];
-const SPOTS = { pc: "PC", sky: "Ceiling", lamps: "Lamps", floor: "Floor" };
+const MOOD = ["sky", "neon", "speed", "water", "focus", "fire", "rain", "lightning", "interior", "cash"];
+const SPOTS = { pc: "Other PC lights", keyboard: "Keyboard", mouse: "Mouse", sky: "Ceiling", lamps: "Beside the screen", floor: "Floor" };
+// What a light shows while the radio plays: one thing. The keyboard has rows for bars, the others get brighter and darker
+const SHOWS = { station: "Station colours and animation", bars: "Equalizer bars", bright: "Equalizer brightness", none: "No radio effect" };
+const HEARS = { pc: "Each part follows one part of the sound: bass on the left, treble on the right", keyboard: "8 bars: bass on the left, treble on the right", mouse: "Gets brighter and darker with the sound", sky: "Follows the treble", lamps: "Left and right side of the music", floor: "Follows the bass" };
+const MUSIC = [["radio", "When the radio plays", "One station after the other, each with its own animation. Every light shows what you chose for it."], ["sound_indoors", "When a club plays music", "The equalizer, as it plays in a club."]];
+const CHOICES = { radio_live: [["Follows the sound", "The colours move with the music or the voice of the station"], ["Fixed rhythm", "The same movement, always at the same speed"]],
+  sound_music_only: [["Music only", "Only the game's radio. In clubs: waits for a regular beat"], ["All PC sounds", "Engines, shots and other programs count as well"]] };
 const FLASHES = ["hit", "shots", "lightning"];
 const ICONS = {
   lamp: '<path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z" fill="currentColor"/><path d="M9.5 18.2h5M10.5 20.6h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
@@ -528,9 +1001,14 @@ const glow = (rgb) => { if (!rgb) return null; const top = Math.max(...rgb); ret
 const ink = (rgb) => (0.3 * rgb[0] + 0.6 * rgb[1] + 0.1 * rgb[2] > 140 ? "#150d1c" : "#fff");
 const PLACES = [["sky", "Ceiling (sky)"], ["left", "Left of the screen"], ["right", "Right of the screen"], ["floor", "Floor or desk"]];
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
-let S = null, german = false, busy = false, ALL = null, picking = false, asked = false, dragging = null, loading = false;
+let S = null, language = "en", busy = false, ALL = null, picking = false, asked = false, dragging = null, loading = false;
 
-const t = (text, ...values) => ((german && DE[text]) || text).replace(/\{(\d)\}/g, (_, i) => values[i]);
+const fill = (text, values) => text.replace(/\{(\d)\}/g, (_, i) => values[i]);
+const t = (text, ...values) => { const known = language === "de" ? DE[text] : language === "fr" ? FR[text] : text;
+  if (known === undefined && language === "fr") for (const [like, french] of FR_WITH) { const m = like.exec(text); if (m) return fill(french, m.slice(1)); }
+  return fill(known || text, values); };
+// What the lights show now, as the game's side names it: "police x3 + low health"
+const showing = (effect) => (effect || "").split(" + ").map((part) => { const [, name, stars] = /^(.*?)( x\d)?$/.exec(part); return t(name) + (stars || ""); }).join(" + ");
 let recording = null;
 // A key of the keyboard by the name the game's side knows. Where it lies on the keyboard counts; without
 // that, what it types
@@ -543,7 +1021,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function words() {
   $$("[data-t]").forEach((e) => { e.dataset.en ??= e.textContent.trim(); e.textContent = t(e.dataset.en); });
   $$("[data-p]").forEach((e) => (e.placeholder = t(e.dataset.p)));
-  document.documentElement.lang = german ? "de" : "en";
+  document.documentElement.lang = language;
 }
 function toast(text) { const e = $("#toast"); e.textContent = text; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = "none"), 7000); }
 async function post(name, body = {}) {
@@ -560,14 +1038,19 @@ let saving = 0, last = Promise.resolve();
 const save = (changes) => {
   for (const part of ["effects", "devices"]) if (S && changes[part]) Object.assign(S.config[part], changes[part]);
   if (S && changes.tools) S.config.tools = changes.tools;
-  for (const k of ["menu", "menu_pad", "menu_key"]) if (S && k in changes) S.config[k] = changes[k];
+  for (const k of ["menu", "menu_pad", "menu_key", "logs"]) if (S && k in changes) S.config[k] = changes[k];
   saving++;
   return (last = last.then(() => post("config", changes)).catch(() => null).finally(() => saving--));
 };
 
 function build() {
   for (const [id, list] of Object.entries(FX))
-    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^sound_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}</div>`).join("");
+    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^star_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}</div>`).join("");
+  const both = (k, name) => `<div class="effect"><div><b data-t>${name}</b><small id="says-${k}" aria-live="polite"></small></div><div class="source" role="group" aria-label="${name}">${CHOICES[k].map(([word], i) => `<button data-choice="${k} ${i ? 0 : 1}" data-t>${word}</button>`).join("")}</div></div>`;
+  const head = ([k, name], about) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${about}</small></div><button class="try" data-test="${k}"></button></div>`;
+  $("#fx-music").innerHTML = head(MUSIC[0], "In a vehicle or in your headphones. Each light shows one thing")
+    + `<div class="grid music">${["keyboard", "mouse", "pc", "sky", "lamps", "floor"].map((p) => `<div class="effect"><label for="music-${p}"><b data-t>${SPOTS[p]}</b></label><select id="music-${p}" data-music="${p}" aria-describedby="says-${p}">${["station", p === "keyboard" ? "bars" : "bright", "none"].map((v) => `<option value="${v}" data-t>${SHOWS[v]}</option>`).join("")}</select><small id="says-${p}" aria-live="polite"></small></div>`).join("")}</div>`
+    + both("radio_live", "Station animation") + head(MUSIC[1], "The equalizer on these lights") + `<div class="where" data-where="sound_indoors"></div>` + both("sound_music_only", "The lights listen to");
   // Dragging a light in the picture of the room. Dropped outside the picture, the light is no longer used.
   document.addEventListener("pointerdown", (e) => {
     const lamp = e.target.closest(".lamp"); if (!lamp) return;
@@ -584,8 +1067,10 @@ function build() {
     const x = e.target;
     if (x.dataset.fx) save({ effects: { [x.dataset.fx]: x.type === "checkbox" ? x.checked : Number(x.value) } });
     else if (x.dataset.dev) save({ devices: { [x.dataset.dev]: x.checked } });
+    else if (x.dataset.music) shows(x.dataset.music, x.value);
     else if (x.dataset.light) put(x.dataset.light, null, x.value); else if (x.id === "language") save({ language: x.value });
     else if (x.id === "menu-on") save({ menu: x.checked });
+    else if (x.id === "logs-on") save({ logs: x.checked });
     else if (x.id === "menu-pad") save({ menu_pad: x.value });
     else if (x.dataset.device) { const list = S.devices.controlled.find((d) => d.id === x.dataset.device)?.twin ? "also" : "off", want = (list === "also") === x.checked, now = S.config.devices[list].filter((d) => d !== x.dataset.device);
       const other = list === "also" ? { off: S.config.devices.off.filter((d) => d !== x.dataset.device) } : {};
@@ -593,7 +1078,7 @@ function build() {
     else if (x.dataset.socket) { const [id, n] = JSON.parse(x.dataset.socket), all = S.config.devices.sockets; x.blur(); save({ devices: { sockets: { ...all, [id]: { ...all[id], [n]: Number(x.value) } } } }); }
     else if (x.id === "values-on") post("ha_values", { answer: x.checked ? "on" : "off" }).then((j) => { if (!j) x.checked = !x.checked; });
     else if (x.dataset.toolClose) save({ tools: { ...S.config.tools, [x.dataset.toolClose]: x.checked ? "close" : "leave" } });
-    else if (x.id === "ambient") save({ effects: Object.fromEntries(MOOD.map((k) => [k + "_at", places(k, "pc", !!x.value)])) });
+    else if (x.id === "ambient") save({ effects: Object.fromEntries(MOOD.map((k) => [k + "_at", ALL_PLACES.filter((p) => (["pc", "keyboard", "mouse"].includes(p) ? !!x.value : S.config.effects[k + "_at"].includes(p)))])) });
     else if (x.dataset.pick) save({ lights: x.checked ? [...S.config.lights, x.dataset.pick] : S.config.lights.filter((l) => l !== x.dataset.pick) });
     else if (x.id === "all-lights") draw();
   });
@@ -618,6 +1103,8 @@ function build() {
     else if (b.dataset.remove) post("uninstall", { folder: b.dataset.remove });
     else if (b.dataset.blink) post("blink", { light: b.dataset.blink });
     else if (b.id === "scan") post("scan");
+    else if (b.dataset.choice) { const [k, on] = b.dataset.choice.split(" "); save({ effects: { [k]: on === "1" } }); }
+    else if (b.dataset.place?.startsWith("sound_indoors ")) { const p = b.dataset.place.split(" ")[1], m = music(), own = m.clubs.includes(p) ? m.clubs.filter((x) => x !== p) : [...m.clubs, p]; equalizer(m.bars, own, m.station); }
     else if (b.dataset.place) { const [k, p] = b.dataset.place.split(" "); save({ effects: { [k + "_at"]: places(k, p, !S.config.effects[k + "_at"].includes(p)) } }); }
     else if (b.dataset.source) save({ devices: { icue: b.dataset.source !== "openrgb", openrgb: b.dataset.source !== "icue" } });
     else if (b.dataset.key) { recording = recording === b.dataset.key ? null : b.dataset.key; draw(); }
@@ -668,10 +1155,18 @@ async function pair(ip) {
 }
 // The places of an effect with one more, or one less, in their usual order
 const places = (k, p, on) => ALL_PLACES.filter((x) => (x === p ? on : S.config.effects[k + "_at"].includes(x)));
+// Where the station, the equalizer with the radio and the one in clubs show. The equalizer goes before the station, and
+// "equalizer = false" in the .ini switches it off for both
+const music = () => { const fx = S.config.effects, bars = fx.sound && fx.sound_radio ? fx.sound_radio_at : [];
+  return { bars, clubs: fx.sound && fx.sound_indoors ? fx.sound_indoors_at : [], station: fx.radio ? fx.radio_at.filter((p) => !bars.includes(p)) : [] }; };
+const order = (list) => ALL_PLACES.filter((p) => list.includes(p));
+const equalizer = (bars, clubs, station) => save({ effects: { sound: true, sound_radio: true, sound_indoors: true, radio: true, sound_radio_at: order(bars), sound_indoors_at: order(clubs), radio_at: order(station) } });
+function shows(p, what) { const m = music(), but = (list) => list.filter((x) => x !== p);
+  equalizer(what === "bars" || what === "bright" ? [...but(m.bars), p] : but(m.bars), m.clubs, what === "station" ? [...but(m.station), p] : but(m.station)); }
 // To the picture at the top that shows what the lights do
 const up = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 async function pick() { picking = true; const j = await post("lights"); if (j) { ALL = j.all_lights; draw(); } }
-function show(k, v) { const e = document.querySelector(`[data-show="${k}"]`); if (e) e.textContent = String(v).replace(".", german ? "," : ".") + e.dataset.unit; }
+function show(k, v) { const e = document.querySelector(`[data-show="${k}"]`); if (e) e.textContent = String(v).replace(".", language === "en" ? "." : ",") + e.dataset.unit; }
 
 // Where a light sits in the picture: where it was dropped, or a spot of its own in its place.
 function spot(id, place) {
@@ -690,7 +1185,7 @@ function put(id, at, place = "") {
 }
 function draw() {
   const c = S.config, fx = c.effects, st = S.status, d = S.devices;
-  german = c.language === "de" || (c.language === "auto" && navigator.language.startsWith("de"));
+  { const own = c.language === "auto" ? navigator.language.slice(0, 2) : c.language; language = ["de", "fr"].includes(own) ? own : "en"; }
   $("#version").textContent = S.version;
   if (document.activeElement.id !== "language") $("#language").value = c.language;
   for (const e of $$("[data-fx]")) { if (e === document.activeElement || e.id === "which-screen") continue; if (e.type === "checkbox") e.checked = fx[e.dataset.fx]; else { e.value = fx[e.dataset.fx]; show(e.dataset.fx, fx[e.dataset.fx]); } }
@@ -705,11 +1200,12 @@ function draw() {
   if (!$("#bench details[open]")) $("#bench").innerHTML = runs.map((r, i) => { const was = loaded(runs[i + 1]), now = loaded(r), call = (n) => r.parts[0].calls.find((c) => c.name === n)?.times;
     const more = now.filter((m) => !was.includes(m)), less = was.filter((m) => !now.includes(m)), other = runs[i + 1] ? [...more.map((m) => "+ " + m), ...less.map((m) => "− " + m)] : [];
     const ped = call("PLAYER::PLAYER_PED_ID"), again = call("PLAYER_PED_ID, again");
-    return `<details class="row" style="display:block"><summary><b>${new Date(r.time * 1000).toLocaleString(german ? "de" : "en")}</b> · ${t("frames")}: ${r.parts.map((p) => ms(p.frames.usual_ms) + " / " + ms(p.frames.longest_ms, 0)).join(" · ")}${ped ? ` · PLAYER_PED_ID ${ms(ped.usual_ms, 2)}, ${t("again")} ${ms(again?.usual_ms ?? 0, 3)}` : ""} · ${now.length} Mods${other.length ? ` · <span style="color:var(--warn)">${esc(other.join(", "))}</span>` : ""}</summary>
+    return `<details class="row" style="display:block"><summary><b>${new Date(r.time * 1000).toLocaleString(language)}</b> · ${t("frames")}: ${r.parts.map((p) => ms(p.frames.usual_ms) + " / " + ms(p.frames.longest_ms, 0)).join(" · ")}${ped ? ` · PLAYER_PED_ID ${ms(ped.usual_ms, 2)}, ${t("again")} ${ms(again?.usual_ms ?? 0, 3)}` : ""} · ${now.length} Mods${other.length ? ` · <span style="color:var(--warn)">${esc(other.join(", "))}</span>` : ""}</summary>
       <small>${r.parts.map((p) => `<b>${t(PARTS[p.part] || p.part)}</b> · ${t("frames")}: ${t("usually")} ${ms(p.frames.usual_ms)}, 99 % ${t("below")} ${ms(p.frames.most_ms)}, ${t("longest")} ${ms(p.frames.longest_ms)}<br>${p.calls.map((c) => `${esc(c.name)}: ${ms(c.times.usual_ms, 3)}, ${t("longest")} ${ms(c.times.longest_ms, 2)}`).join("<br>")}`).join("<br><br>")}
       ${r.vicehook_plugins.length ? `<br><br><b>${t("What ViceHook counts for its plugins, in a frame")}</b><br>` + r.vicehook_plugins.map((p) => `${esc(p.name)}: ${t("usually")} ${ms(p.usual_ms, 2)}, ${t("longest")} ${ms(p.longest_ms)}`).join("<br>") : ""}
       <br><br>${t("The other way to the player gives the same figure")}: ${r.other_way_gives_same_player === true ? t("yes") : r.other_way_gives_same_player === false ? t("no") : "?"}<br><br>${esc(now.join(", "))}</small></details>`; }).join("");
   if ($("#menu-on") !== document.activeElement) $("#menu-on").checked = c.menu;
+  if ($("#logs-on") !== document.activeElement) $("#logs-on").checked = c.logs;
   if ($("#menu-pad") !== document.activeElement) $("#menu-pad").value = c.menu_pad;
   const mood = MOOD.filter((k) => fx[k + "_at"].includes("pc")).length;
   if ($("#ambient") !== document.activeElement) $("#ambient").value = mood === MOOD.length ? "1" : mood ? "mixed" : "";
@@ -718,10 +1214,10 @@ function draw() {
   const [dot, text] = st.device || st.dark || st.trial || st.test ? ["good", "Test:"] : !fx.enabled ? ["", "Lights are off"] : S.tour ? ["good", "Tour:"] : st.paused && st.alive ? ["warn", "Paused in the game"]
     : st.alive ? ["good", "The game is running"] : installed ? ["", "Waiting for the game"] : ["warn", "The mod is not installed yet"];
   $("#status-dot").className = "dot " + dot; $("#status-text").textContent = t(text);
-  const tested = st.test && Object.values(FX).flat().find(([k]) => k === st.test);
+  const tested = st.test && [...Object.values(FX).flat(), ...MUSIC].find(([k]) => k === st.test);
   const single = st.device && S.devices.controlled.find((x) => x.id === st.device);
   const title = single ? single.name : st.dark ? "all lights of the PC are off" : st.trial ? { sound: "Equalizer test", screen: "Ambilight test" }[st.trial] : tested ? tested[1] : S.tour ? st.title : "";
-  $("#status-more").textContent = title ? t(title) : st.alive && fx.enabled && !st.paused ? st.effect : "";
+  $("#status-more").textContent = title ? t(title) : st.alive && fx.enabled && !st.paused ? showing(st.effect) : "";
   { const b = $("#try-sound"); b.textContent = t(st.trial === "sound" ? "Stop" : "Try it now"); b.className = st.trial === "sound" ? "" : "main"; }
   $("#tour").textContent = t(S.tour ? "Stop the tour" : "Start the tour");
 
@@ -750,13 +1246,20 @@ function draw() {
   const names = Object.fromEntries(S.lights.map((l) => [l.id, l.name]));
   // What takes part: with only Home Assistant or only the PC, the page says so and leaves the rest out
   const hasRoom = S.room_ready && fx.room && PLACES.some(([k]) => c.roles[k].length), hasPc = d.controlled.some((x) => x.on);
-  const there = { pc: hasPc, sky: hasRoom && c.roles.sky.length, lamps: hasRoom && (c.roles.left.length || c.roles.right.length), floor: hasRoom && c.roles.floor.length };
+  const there = { pc: hasPc, keyboard: hasPc, mouse: hasPc, sky: hasRoom && c.roles.sky.length, lamps: hasRoom && (c.roles.left.length || c.roles.right.length), floor: hasRoom && c.roles.floor.length };
   const half = (st.pc_halves || []).map(glow);
   const lit = { sky: shade(looks.sky), lamps: shade(looks.left || looks.right), floor: shade(looks.floor) };
-  const placesOf = (k) => fx[(k.startsWith("sound") ? "sound" : k) + "_at"];
+  // The stars have no places of their own: they are on the keyboard
+  const m = music(), placesOf = (k) => k.startsWith("star_") ? ["keyboard"] : k === "radio" ? [...m.bars, ...m.station] : k === "sound_indoors" ? m.clubs : fx[k + "_at"] || [];
   // A place in the colour it has right now
   const tint = (p) => { if (!there[p]) return ""; if (p === "pc" && half.some(Boolean)) { const [a, b] = half.map((h) => `rgb(${(h || [42, 33, 53]).join(",")})`); return ` style="background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 3px #000"`; }
     const rgb = lit[p]; return rgb ? ` style="background:rgb(${rgb.join(",")});color:${ink(rgb)}"` : ""; };
+  for (const e of $$("[data-music]")) {
+    const p = e.dataset.music, now = m.bars.includes(p) ? (p === "keyboard" ? "bars" : "bright") : m.station.includes(p) ? "station" : "none";
+    if (e !== document.activeElement || e.value !== now && !saving) e.value = now;
+    $("#says-" + p).textContent = t(!there[p] ? "You have no light here yet" : now === "station" ? (["sky", "lamps", "floor"].includes(p) ? fx.radio_live ? "The station's two colours, brighter and darker with the sound" : "The station's two colours, which change slowly" : "The station's two colours, moving in its own style") : now === "none" ? "Shows the rest of the game: time of day, speed, rain" : HEARS[p]);
+  }
+  for (const b of $$("[data-choice]")) { const [k, on] = b.dataset.choice.split(" "), chosen = fx[k] === (on === "1"); b.setAttribute("aria-pressed", chosen); if (chosen) $("#says-" + k).textContent = t(k === "radio_live" && fx.calm && on === "1" ? '"No flashes" is on, so the stations keep a slow pace of their own.' : CHOICES[k][on === "1" ? 0 : 1][1]); }
   for (const e of $$("[data-where]")) {
     const k = e.dataset.where, own = placesOf(k), focus = document.activeElement?.dataset?.place;
     e.innerHTML = ALL_PLACES.map((p) => { const on = own.includes(p); return `<button class="at${on ? "" : " off"}${there[p] ? "" : " none"}" data-place="${k} ${p}" aria-pressed="${on}"${on && st.test === k ? tint(p) : ""}>${t(SPOTS[p])}</button>`; }).join("");
@@ -788,7 +1291,7 @@ function draw() {
   if (playing) { $("#now-title").textContent = t(S.tour ? "Tour:" : "Test:") + " " + t(title); $("#now-places").innerHTML = (st.dark && !st.device ? [] : st.device ? ["pc"] : st.test ? placesOf(st.test) : ALL_PLACES).filter((p) => there[p]).map((p) => `<span class="at"${tint(p)}>${t(SPOTS[p])}</span>`).join(""); }
   $("#live").hidden = !live;
   if (live) {
-    $("#live-title").textContent = title ? t(title) : t("The game is running") + " · " + st.effect;
+    $("#live-title").textContent = title ? t(title) : t("The game is running") + " · " + showing(st.effect);
     $("#live-note").textContent = st.dark && !single ? "" : single ? t("Only this device shows a rainbow, and a white light runs from its first to its last light.") : pic ? t(PICTURES[pic[1]][1]) : tested ? t(tested[2]) : t(NOTES[st.trial || st.title] || "");
     $("#stage").hidden = !hasRoom || !!st.device || !!st.dark;
     $("#stage").innerHTML = PLACES.map(([k, name]) => { const rgb = c.roles[k].length ? shade(looks[k]) : null;

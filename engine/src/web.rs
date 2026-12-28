@@ -204,7 +204,7 @@ impl Page {
         // Only the chosen lights are passed on; the full list is read for the picker alone.
         let chosen: Vec<&Value> = lights.iter().filter(|l| data["lights"].as_array().is_some_and(|c| c.contains(&l["id"]))).collect();
         json!({
-            "version": env!("CARGO_PKG_VERSION"), "in_game": self.program.is_none(), "config": shown, "runners": self.program.as_ref().map(|p| p.runners()).unwrap_or_default(),
+            "version": crate::VERSION, "in_game": self.program.is_none(), "config": shown, "runners": self.program.as_ref().map(|p| p.runners()).unwrap_or_default(),
             "devices": report["devices"], "status": report["status"], "tour": report["tour"], "lights": chosen, "lights_error": error, "room_ready": bridge.ready(),
             "guess": *lock(&self.guess), "screens": screen::screens(),
             // what the menu's Debug page measured in the game
@@ -248,7 +248,7 @@ impl Page {
         let game = self.program.is_some() && Claim::held(&Names::default().game);
         match name {
             "config" => {
-                let open = ["language", "menu_key", "menu_pad", "menu", "lights", "roles", "positions", "devices", "effects", "tools"];
+                let open = ["language", "logs", "menu_key", "menu_pad", "menu", "lights", "roles", "positions", "devices", "effects", "tools"];
                 let changes: serde_json::Map<String, Value> = body.as_object().into_iter().flatten().filter(|(k, _)| open.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
                 let mut changes = Value::from(changes);
                 self.keep_other_lights(&mut changes);

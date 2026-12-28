@@ -6,12 +6,19 @@ use crate::game::{Game, JASON, LUCIA};
 use crate::paint::{self, Paint};
 use crate::settings::{Places, Settings};
 use crate::sound::{BANDS, Levels};
+use crate::station::{self, Beat};
 
 /// Frames per second the lights are meant to run at.
 pub const FPS: u32 = 20;
 /// Losing this much health in one sample counts as a hit.
 const HIT_FRACTION: f64 = 0.03;
 /// Red/blue cycles per second on the PC at 6 stars; never 3 or more (seizure risk).
+/// How long the wallet must have been the player's before more in it is a gain.
+const COUNTED_AFTER: f64 = 4.0;
+
+/// How long the arrest shows at most, and how long it stays blue after it.
+const ARREST_MAX: f64 = 60.0;
+const BUSTED_MAX: f64 = 20.0;
 pub const POLICE_MAX_HZ: f64 = 2.0;
 
 pub type Rgb = [u8; 3];
@@ -65,6 +72,12 @@ pub struct Leds {
     all: Vec<Led>,
     /// By device: whether its lights lie in rows above each other, like a keyboard. Those can show a picture.
     tall: Vec<bool>,
+    /// The devices that are a mouse.
+    mice: Vec<usize>,
+    /// The devices that are a keyboard.
+    keyboards: Vec<usize>,
+    /// The lights of the keys F1 to F6, where they are known.
+    stars: Vec<usize>,
 }
 
 impl Leds {
@@ -77,7 +90,43 @@ impl Leds {
             }
         }
         let count = rows.keys().max().map_or(0, |d| d + 1);
-        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect() }
+        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![], stars: vec![] }
+    }
+
+    pub fn with_mice(mut self, mice: Vec<usize>) -> Self {
+        self.mice = mice;
+        self
+    }
+
+    pub fn with_keyboards(mut self, keyboards: Vec<usize>) -> Self {
+        self.keyboards = keyboards;
+        self
+    }
+
+    pub fn with_star_keys(mut self, stars: Vec<usize>) -> Self {
+        self.stars = stars;
+        self
+    }
+
+    pub fn star_keys(&self) -> &[usize] {
+        &self.stars
+    }
+
+    pub fn mice(&self) -> &[usize] {
+        &self.mice
+    }
+
+    pub fn keyboards(&self) -> &[usize] {
+        &self.keyboards
+    }
+
+    /// Takes the colours of these devices from `from`.
+    pub(crate) fn lay(&self, devices: &[usize], colors: &mut [Rgba], from: &[Rgba]) {
+        for ((led, color), new) in self.all.iter().zip(colors).zip(from) {
+            if devices.contains(&led.device) {
+                *color = *new;
+            }
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -254,12 +303,24 @@ pub struct Alerts {
     peak: i64,
     hit_at: f64,
     escaped_at: f64,
+    /// The stars of a chase that runs, and since when none does although there still are some.
+    chased: i64,
+    over_from: Option<f64>,
     dead_at: f64,
     cash_at: f64,
     money: Option<i64>,
     phase: f64,
     last_t: Option<f64>,
     dead: bool,
+    /// Since when they are arresting him, and since when they have him. Neither: they are not after his hands.
+    cuffed_at: Option<f64>,
+    busted_at: Option<f64>,
+    /// This chase ended with him caught: that is no escape.
+    caught: bool,
+    /// Since when he is free again.
+    freed_at: Option<f64>,
+    /// How much of it is left, 1 to 0.
+    busted: f64,
     low: bool,
     stars: i64,
     hit: bool,
@@ -284,6 +345,8 @@ pub struct Alerts {
     blast: bool,
     who: i64,
     changed_at: f64,
+    /// Until then the wallet may show more without a gain: it is somebody else's, or was not there yet.
+    counted_from: f64,
     /// Since when the change is under way.
     switch_from: Option<f64>,
     switching: bool,
@@ -298,9 +361,9 @@ impl Default for Alerts {
     fn default() -> Self {
         let never = f64::NEG_INFINITY;
         Self {
-            prev: Game::NONE, peak: 0, hit_at: never, escaped_at: never, dead_at: never, cash_at: never, money: None,
-            phase: 0.0, last_t: None, dead: false, low: false, stars: 0, hit: false, hit_room: false, escaped: false, got_cash: false,
-            flashed: never, shot_at: never, fired_at: never, firing: false, shot: false, muzzle: (0.0, 0.0), shooting: false, shot_room: false, blast_at: never, blast: false, who: -1, changed_at: never, switch_from: None, switching: false, arrived: false, air_from: None, jump: None,
+            prev: Game::NONE, peak: 0, hit_at: never, escaped_at: never, chased: 0, over_from: None, dead_at: never, cash_at: never, money: None,
+            phase: 0.0, last_t: None, dead: false, cuffed_at: None, busted_at: None, caught: false, freed_at: None, busted: 0.0, low: false, stars: 0, hit: false, hit_room: false, escaped: false, got_cash: false,
+            flashed: never, shot_at: never, fired_at: never, firing: false, shot: false, muzzle: (0.0, 0.0), shooting: false, shot_room: false, blast_at: never, blast: false, who: -1, changed_at: never, counted_from: never, switch_from: None, switching: false, arrived: false, air_from: None, jump: None,
         }
     }
 }
@@ -314,6 +377,37 @@ impl Alerts {
         self.peak = self.peak.max(g.health);
         let full = if g.max_health > 0 { g.max_health } else { self.peak };
         (full > 0).then(|| (g.health as f64 / full as f64).clamp(0.0, 1.0))
+    }
+
+    /// Red and blue as long as they are arresting him. The rest begins once they have him, and plays to its end also if the
+    /// game says so only for a moment. Then it stays blue until he is free, but not for ever. Who gets away from them has
+    /// the chase back at once.
+    fn arrest(&mut self, g: &Game, before: i64, t: f64) {
+        let chase = matches!(g.screen, 1 | 2 | 4 | 6) || g.screen < 0 && g.wanted > 0 && g.alert != 0;
+        // Let go without a chase and without a word that they have him: they do
+        let quiet = g.arrest == 0 && before == 1 && !chase && self.busted_at.is_none() && self.cuffed_at.is_some_and(|at| (1.0..ARREST_MAX).contains(&(t - at)));
+        if (g.arrest == 2 && before != 2 || quiet) && self.busted_at.is_none_or(|at| t - at > BUSTED_MAX) {
+            (self.busted_at, self.freed_at, self.escaped_at, self.caught) = (Some(t), None, f64::NEG_INFINITY, true);
+        } else if g.arrest == 1 && before == 0 && self.busted_at.is_none() {
+            (self.cuffed_at, self.freed_at, self.escaped_at) = (Some(t), None, f64::NEG_INFINITY);
+        }
+        let runs = g.arrest == 0 && chase && self.busted_at.is_none_or(|at| t - at > 0.5);
+        let over = match (self.busted_at, self.cuffed_at) {
+            (Some(at), _) => g.arrest == 0 && t - at > paint::BUSTED_BLUE + 0.5 || t - at > BUSTED_MAX,
+            (None, Some(at)) => g.arrest == 0 || t - at > ARREST_MAX,
+            _ => return,
+        };
+        if over && self.freed_at.is_none() {
+            self.freed_at = Some(t);
+        }
+        if runs || self.freed_at.is_some_and(|at| t - at >= 1.0) {
+            (self.cuffed_at, self.busted_at) = (None, None);
+        }
+    }
+
+    /// Whether the arrest plays on the PC, or on the devices these settings are for.
+    pub fn is_busted(&self) -> bool {
+        self.busted > 0.0
     }
 
     /// The name of what is going on, for the status line. Call once a frame.
@@ -357,14 +451,44 @@ impl Alerts {
             }
             self.fired_at = t;
         }
-        if prev.wanted > 0 && g.wanted == 0 && ratio.is_some_and(|r| r > 0.0) {
-            self.escaped_at = t;
+        // The stars it draws come up to half a minute before its count of them, which then can stay for most of a minute
+        // after the chase. A second until it ends, for a gap must not end it
+        let (stars, over) = match g.screen {
+            1 | 2 | 4 | 6 => ([g.count, g.wanted].into_iter().find(|n| *n > 0).unwrap_or(1).min(6), false),
+            0 | 3 | 5 => (self.chased, self.chased > 0),
+            _ => (g.wanted, g.wanted > 0 && g.alert == 0),
+        };
+        self.over_from = over.then(|| self.over_from.unwrap_or(t));
+        let chased = if self.over_from.is_some_and(|from| t - from >= 1.0) { 0 } else { stars };
+        self.arrest(g, prev.arrest, t);
+        // The arrest belongs to its chase: it counts for one end of a chase, and nothing of it for the next one
+        match (std::mem::replace(&mut self.chased, chased), chased) {
+            (1.., 0) => {
+                if ratio.is_some_and(|r| r > 0.0) && g.arrest == 0 && !self.caught {
+                    self.escaped_at = t;
+                }
+                self.caught = false;
+            }
+            (0, 1..) => self.caught = false,
+            _ => {}
         }
+        if ratio == Some(0.0) {
+            (self.cuffed_at, self.busted_at) = (None, None);
+        }
+        self.busted = match self.freed_at {
+            _ if !fx.busted || self.cuffed_at.or(self.busted_at).is_none() => 0.0,
+            Some(at) => 1.0 - (t - at),
+            None => 1.0,
+        };
         if ratio == Some(0.0) && self.health(&prev) != Some(0.0) {
             self.dead_at = t;
         }
+        // The game counts nothing, or still the other one's, for a moment after loading and after a switch
+        if g.switching || other || g.cash == 0 && (self.money != Some(0) || g.black) {
+            self.counted_from = t + COUNTED_AFTER;
+        }
         if g.cash >= 0 {
-            if !other && self.money.is_some_and(|had| g.cash > had) {
+            if t >= self.counted_from && self.money.is_some_and(|had| g.cash > had) {
                 self.cash_at = t;
             }
             self.money = Some(g.cash);
@@ -372,7 +496,7 @@ impl Alerts {
         self.prev = *g;
         self.dead = fx.dead && ratio == Some(0.0);
         self.low = fx.low_health && ratio.is_some_and(|r| 0.0 < r && r < fx.low_health_percent / 100.0);
-        self.stars = if fx.police { g.wanted } else { 0 };
+        self.stars = if fx.police { chased } else { 0 };
         let flash = |on: bool, at: f64, seconds: f64| on && !fx.calm && (0.0..seconds).contains(&(t - at));
         (self.hit, self.hit_room) = (flash(fx.hit, self.hit_at, 0.5), flash(fx.hit, self.hit_at, 0.6));
         let steady = if self.firing { ((RAPID_FIRE + 0.1 - (t - self.fired_at)) / 0.1).clamp(0.0, 1.0) } else { 0.0 };
@@ -396,6 +520,7 @@ impl Alerts {
         }
         match self {
             Self { dead: true, .. } => "dead".into(),
+            _ if self.is_busted() => if self.busted_at.is_some() { "busted" } else { "arrest" }.into(),
             Self { switching: true, .. } | Self { arrived: true, .. } => "character".into(),
             Self { hit: true, .. } => "hit".into(),
             Self { blast: true, .. } => "explosion".into(),
@@ -440,6 +565,21 @@ impl Alerts {
         };
         if self.dead && pc(fx.dead_at) {
             return if fx.gradient { leds.color(|led, tall| paint::dead(led, tall, t - self.dead_at)) } else { vec![[120, 0, 0, 255]; n] };
+        }
+        if self.is_busted() && pc(fx.busted_at) {
+            // all lights alike: the halves, white, blue
+            let plain = |led: &Led, since: f64| match since {
+                _ if since < paint::BUSTED[0] => paint::arrest(led, 0.0, true),
+                _ => mix([235, 235, 245], [0, 20, 110], ((since - paint::BUSTED[2]) / (paint::BUSTED_BLUE - paint::BUSTED[2])).clamp(0.0, 1.0)),
+            };
+            return over(&|led, _| {
+                let [r, g, b] = match self.busted_at.map(|at| t - at) {
+                    None => paint::arrest(led, t - self.cuffed_at.unwrap_or(t), fx.calm),
+                    Some(since) if fx.gradient => paint::busted(led, since),
+                    Some(since) => plain(led, since),
+                };
+                [r, g, b, whole(255.0 * self.busted)]
+            });
         }
         if self.switching && pc(fx.character_at) {
             let turns = self.turns(t, fx);
@@ -497,9 +637,20 @@ impl Alerts {
     }
 }
 
-/// Whether it is worth listening: the radio is on in a vehicle, or the player is indoors.
+/// Where the equalizer plays now: while the radio is on where it was chosen for the radio, else indoors where it was
+/// chosen for clubs.
+pub fn equalizer_at(g: &Game, fx: &Settings) -> Places {
+    match () {
+        () if !fx.sound => Places::NONE,
+        () if g.radio_on() => if fx.sound_radio { fx.sound_radio_at } else { Places::NONE },
+        () if fx.sound_indoors && g.interior > 0 => fx.sound_indoors_at,
+        () => Places::NONE,
+    }
+}
+
+/// Whether it is worth listening for the equalizer.
 pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
-    fx.sound && fx.sound_at != Places::NONE && ((fx.sound_radio && g.radio_on()) || (fx.sound_indoors && g.interior > 0))
+    equalizer_at(g, fx) != Places::NONE
 }
 
 /// Whether the lights dance right now. Indoors only a steady bass counts: a shop's hum is not a club.
@@ -507,7 +658,20 @@ pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
         return false;
     }
-    if fx.sound_radio && g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+    if fx.sound_music_only && !levels.pure && !levels.beating(t) {
+        return false;
+    }
+    if g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+}
+
+/// Whether the colours of a station move with what it plays.
+pub fn radio_wanted(g: &Game, fx: &Settings) -> bool {
+    fx.radio && fx.radio_live && !fx.calm && fx.radio_at != Places::NONE && g.radio_on() && station::find(g.radio).is_some()
+}
+
+/// Whether to listen to the radio itself, and not to all the PC plays.
+pub fn only_radio(g: &Game, fx: &Settings) -> bool {
+    fx.sound_music_only && g.radio_on() && (sound_wanted(g, fx) || radio_wanted(g, fx))
 }
 
 fn station_hue(g: &Game) -> f64 {
@@ -519,10 +683,17 @@ fn sound_hue(g: &Game, t: f64) -> f64 {
     if g.radio_on() { station_hue(g) } else { (t / 40.0) % 1.0 }
 }
 
+/// A colour of the equalizer, `step` of the way around: between the two of a station that is known.
+fn tone(g: &Game, t: f64, step: f64) -> Rgb {
+    match station::find(g.radio).filter(|_| g.radio_on()) {
+        Some(station) => station.color(0.5 - 0.5 * (2.0 * PI * step / 0.7).cos(), t),
+        None => hue(sound_hue(g, t) + step),
+    }
+}
+
 /// A graphic equalizer on each device: bass on the left, treble on the right. A device with rows, like a
 /// keyboard, shows bars that rise from its bottom edge; a strip shows each band by its brightness.
 pub fn pc_sound(levels: &Levels, leds: &Leds, g: &Game, t: f64) -> Vec<Rgba> {
-    let h = sound_hue(g, t);
     leds.color(|led, tall| {
         let band = ((led.x * BANDS as f64) as usize).min(BANDS - 1);
         let level = levels.bands[band];
@@ -531,7 +702,7 @@ pub fn pc_sound(levels: &Levels, leds: &Leds, g: &Game, t: f64) -> Vec<Rgba> {
             true => 0.06,
             false => 0.12 + 0.88 * level,
         };
-        solid(mix(BLACK, hue(h + band as f64 * 0.09), strength))
+        solid(mix(BLACK, tone(g, t, band as f64 * 0.09), strength))
     })
 }
 
@@ -599,13 +770,15 @@ pub struct Director {
     next_bolt: f64,
     /// For the time between two bolts of lightning. Any number but 0.
     seed: u64,
+    /// What is heard of the radio's station.
+    pub beat: Beat,
     /// The shortest and the longest time between two, in seconds.
     pub bolts: (f64, f64),
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, bolts: (9.0, 25.0) }
+        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), bolts: (9.0, 25.0) }
     }
 }
 
@@ -631,7 +804,7 @@ impl Director {
             room.lay(&screen_looks(screen).dim(fx.ambilight_brightness), fx.ambilight_at);
         }
         if let Some(levels) = levels {
-            room.lay(&sound(levels, g, t, fx), fx.sound_at);
+            room.lay(&sound(levels, g, t, fx), equalizer_at(g, fx));
         }
         // Whoever burns sees fire, whatever plays, and an explosion as well
         for layer in world.iter().filter(|l| l.paint.covers()) {
@@ -716,7 +889,17 @@ impl Director {
         add(fx.neon && night, fx.neon_at, Places::LAMPS, pair([0.90, 0.87, 0.83, 0.87][drift], [0.50, 0.53, 0.58, 0.53][drift], 170.0), Paint::Neon);
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
-        add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        let known = station::find(g.radio);
+        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        if let Some(station) = known {
+            // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small
+            // changes send nothing
+            let k = [0.0, 0.15, 0.3, 0.15][drift];
+            let live = self.beat.live;
+            let level = 190.0 * (1.0 - live * 0.8 * (1.0 - (5.0 * station.follows(&self.beat)).round_ties_even() / 5.0));
+            let part = |k: f64| look(station.color(k, (t / 6.0).trunc() * 6.0), level.round_ties_even(), if live > 0.0 { 0.15 } else { 4.0 });
+            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(k), right: part(1.0 - k), sky: part(k), floor: part(1.0 - k) }, Paint::Station(station, self.beat));
+        }
         // Blue all around, white clouds in the pattern. Only a vehicle in the air counts: under a boat the ground is deep
         let color = if night { [15, 60, 190] } else { [60, 160, 255] };
         let high = g.chute || (g.vehicle && g.air && g.height >= HIGH);
@@ -830,6 +1013,27 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
         };
         out.push((Looks { floor: part(0.0), left: part(0.3), right: part(0.3), sky: part(0.6) }, fx.character_at));
     }
+    if alerts.is_busted() && alerts.busted >= 1.0 {
+        // BUSTED: red and blue stand still once they have him, the lamps go white between dark bars, then a cold blue
+        let [close, _, melt] = paint::BUSTED;
+        let halves = |swap: bool, fade: f64| {
+            let (a, b) = if swap { (BLUE, RED) } else { (RED, BLUE) };
+            Looks { left: look(a, 255.0, fade), right: look(b, 255.0, fade), sky: look(b, 200.0, fade.max(0.1)), floor: look(a, 200.0, fade.max(0.1)) }
+        };
+        let looks = match alerts.busted_at.map(|at| t - at) {
+            // no faster than the police in the room: bridges and lamps need their time
+            None => halves(!fx.calm && ((t - alerts.cuffed_at.unwrap_or(t)) / fx.police_seconds) as i64 % 2 == 1, 0.0),
+            Some(since) if since < close => halves(false, 0.0),
+            Some(since) if since < melt => {
+                let (white, dark) = (look([235, 235, 245], 140.0, 0.6), look([0, 20, 110], 20.0, 1.0));
+                // without lamps the other places go white
+                let rest = if fx.busted_at.has(Places::LAMPS) { dark } else { white };
+                Looks { left: white, right: white, sky: rest, floor: rest }
+            }
+            Some(_) => Looks::all(look([0, 30, 160], 110.0, 2.5)),
+        };
+        out.push((looks, fx.busted_at));
+    }
     if alerts.dead {
         // WASTED: the room goes out, only the ceiling is left and sinks away
         let dark = look(RED, 1.0, 1.0);
@@ -841,15 +1045,14 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
 
 /// The room as an equalizer: bass on the floor, the two stereo sides on the lamps, treble on the ceiling.
 fn sound(levels: &Levels, g: &Game, t: f64, fx: &Settings) -> Looks {
-    let h = sound_hue(g, t);
     let fade = if fx.calm { 0.6 } else { 0.1 };
     let step = |level: f64| 40.0 + 43.0 * (5.0 * level.min(1.0)).round_ties_even(); // six steps: small changes send nothing
     let b = &levels.bands;
     Looks {
-        floor: look(hue(h), step(b[0].max(b[1])), fade),
-        left: look(hue(h + 0.3), step(levels.left.max(b[3])), fade),
-        right: look(hue(h + 0.6), step(levels.right.max(b[4])), fade),
-        sky: look(hue(h + 0.45), step((b[5] + b[6] + b[7]) / 3.0) * 0.8, fade * 2.0),
+        floor: look(tone(g, t, 0.0), step(b[0].max(b[1])), fade),
+        left: look(tone(g, t, 0.3), step(levels.left.max(b[3])), fade),
+        right: look(tone(g, t, 0.6), step(levels.right.max(b[4])), fade),
+        sky: look(tone(g, t, 0.45), step((b[5] + b[6] + b[7]) / 3.0) * 0.8, fade * 2.0),
     }
 }
 

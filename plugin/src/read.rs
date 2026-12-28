@@ -1,5 +1,6 @@
 //! Reads the game's values. Only on the tick thread, and only reading.
 use vice_lights_core::game::Game;
+use vice_lights_core::station::OFF;
 
 use crate::vicehook::Event;
 use crate::vise::Host;
@@ -42,6 +43,8 @@ natives! {
     speed: "ENTITY::GET_ENTITY_SPEED",
     siren: "VEHICLE::IS_VEHICLE_SIREN_ON",
     radio: "AUDIO::_GET_PLAYER_RADIO_STATION_HASH",
+    own_radio: "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON",
+    car_radio: "AUDIO::_GET_ENTITY_RADIO_IS_ON",
     swim: "PED::IS_PED_SWIMMING",
     under: "PED::IS_PED_SWIMMING_UNDER_WATER",
     fire: "FIRE::IS_ENTITY_ON_FIRE",
@@ -76,6 +79,12 @@ fn other_name(name: &str) -> Option<&'static str> {
     })
 }
 
+/// LAW::_HAS_LAW_LOST_TRACK_OF_PED, by its number: loaders name it differently (build 1.0.2.1).
+const WANTED_INFO: u64 = 0x67F5_50CE_A206_9617;
+
+/// LAW::_GET_EVASION_STATE_FOR_PED: the figure, which of the chases, and whether one that is over counts.
+const EVASION: u64 = 0x336F_F3B1_61B9_577A;
+
 /// An explosion within this many metres shows.
 const NEAR: f32 = 60.0;
 
@@ -106,6 +115,8 @@ pub struct Reader {
     ped: Option<[u64; 2]>,
     /// The vehicle the player is in.
     car: Option<[u64; 2]>,
+    /// The game has said of a vehicle that its radio is on: from then on its no is believed as well.
+    tells_radio: bool,
     next: usize,
     /// Counts the times the player's turn came.
     rounds: u32,
@@ -126,7 +137,7 @@ pub struct Reader {
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -165,6 +176,29 @@ impl Reader {
             Event::Died => self.game.health = 0,
             Event::Spawned => self.renew = true,
         }
+    }
+
+    /// The player's figure as the game gives it now, not as it was a while ago.
+    pub fn figure(&self, host: &Host) -> Option<[u64; 2]> {
+        host.call(self.natives.player?, &[]).ok().map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0])
+    }
+
+    /// The stars the game draws, how many, whether they flash, and whether the police have the
+    /// player. The game as it is with that.
+    pub fn drawn(&mut self, screen: i64, count: i64, blink: bool, arrest: i64) -> Game {
+        (self.game.blink, self.game.arrest) = (blink, arrest);
+        (self.game.screen, self.game.count) = (screen, if screen > 0 { count } else { -1 });
+        self.game
+    }
+
+    /// What the police know: the heat, what of the player, and what only begins.
+    /// `over`: no chase runs any more. The game as it is with that.
+    pub fn law(&mut self, law: crate::heat::Law, over: bool) -> Game {
+        if over && self.game.info == 0 {
+            self.game.info = 1;
+        }
+        (self.game.heat, self.game.known, self.game.alert) = (law.heat, law.known, law.alert);
+        self.game
     }
 
     /// Whether to ask the game for what ViceHook tells.
@@ -234,6 +268,7 @@ impl Reader {
                     self.missed += u32::from(compares && stars != g.wanted);
                     g.wanted = stars;
                 }
+                (g.info, g.evasion) = if g.wanted > 0 { (int(Some(WANTED_INFO), &ped), int(Some(EVASION), &[a, b, 0, 0])) } else { (-1, if g.alert > 1 { int(Some(EVASION), &[a, b, 0, 0]) } else { -1 }) };
             }
             Part::Vehicle => {
                 if asks {
@@ -253,7 +288,19 @@ impl Reader {
                         g.siren = yes(n.siren, &car);
                         g.air = yes(n.air, &car);
                     }
+                    g.headphones = false;
+                }
+                // the same question for both: the game answers for what the player carries first, if that is on
+                if g.vehicle || g.headphones {
                     g.radio = call(n.radio, &[]).map_or(-1, |r| i64::from(r[0] as u32));
+                    // the station stays chosen when the radio of a vehicle is switched off. The 1: whether it is on,
+                    // not whether it is to be heard
+                    if let Some(on) = seat.and_then(|[c, d]| call(n.car_radio, &[c, d, 1])).map(|r| r[0] as u32 != 0) {
+                        self.tells_radio |= on;
+                        if !on && self.tells_radio && !yes(n.own_radio, &[]) {
+                            g.radio = OFF;
+                        }
+                    }
                 }
             }
             Part::Water => {
@@ -265,6 +312,7 @@ impl Reader {
                 g.chute = matches!(int(n.chute, &ped), 1 | 2) || yes(n.free_fall, &ped);
             }
             Part::Body => {
+                g.headphones = !g.vehicle && yes(n.own_radio, &[]);
                 (g.focus, g.interior, g.max_health) = (yes(n.focus, &[a, b, 0]), int(n.interior, &ped), int(n.max_health, &[a, b, 0]));
                 if let Some([c, d]) = *seat {
                     // 1000 when new, below 0 when it burns
@@ -307,6 +355,9 @@ pub mod tests {
         static WHO: Cell<i32> = const { Cell::new(1) };
         static PED: Cell<i32> = const { Cell::new(7) };
         static SHOOTS: Cell<i32> = const { Cell::new(0) };
+        static INSIDE: Cell<i32> = const { Cell::new(0) };
+        static LISTENS: Cell<i32> = const { Cell::new(0) };
+        static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
     }
 
     /// A function's number, made of its name.
@@ -336,6 +387,10 @@ pub mod tests {
             // the player's figure, by both ways to it
             () if is("PLAYER::PLAYER_PED_ID") || is("PLAYER::GET_PLAYER_PED") => PED.get(),
             () if is("PLAYER::VI_GET_PLAYER_CHARACTER_HASH") => WHO.get(),
+            () if is("PED::IS_PED_IN_ANY_VEHICLE") => INSIDE.get(),
+            () if is("AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON") => LISTENS.get(),
+            () if is("AUDIO::_GET_ENTITY_RADIO_IS_ON") => CAR_RADIO.get(),
+            () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => 0x8AA1_5692_u32 as i32,
             () if is("PED::IS_PED_SHOOTING") => SHOOTS.get(),
             () if is("ENTITY::GET_ENTITY_HEALTH") => HEALTH.get(),
             () if is("CLOCK::GET_CLOCK_HOURS") => HOUR.get(),
@@ -370,6 +425,47 @@ pub mod tests {
         PED.set(9);
         (0..ORDER.len() * 6).for_each(|_| _ = reader.step(&host));
         assert_eq!(reader.ped, Some([9, 1]));
+    }
+
+    #[test]
+    fn the_radio_plays_in_a_vehicle_and_in_headphones() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        let mut now = |inside: i32, listens: i32| {
+            (INSIDE.set(inside), LISTENS.set(listens));
+            let game = (0..ORDER.len() * 2).map(|_| reader.step(&host).unwrap()).last().unwrap();
+            (game.radio_on(), game.headphones)
+        };
+        // on foot the game still names the station of the last car
+        assert_eq!([now(0, 0), now(0, 1), now(1, 1), now(1, 0), now(0, 0)], [(false, false), (true, true), (true, false), (true, false), (false, false)]);
+    }
+
+    #[test]
+    fn the_radio_of_a_vehicle_can_be_off() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        let mut now = |inside: i32, plays: i32| {
+            (INSIDE.set(inside), CAR_RADIO.set(plays));
+            (0..ORDER.len() * 2).map(|_| reader.step(&host).unwrap()).last().unwrap().radio_on()
+        };
+        // a game that never says yes is not believed
+        assert_eq!([now(1, 0), now(1, 1), now(1, 0), now(1, 1), now(0, 0), now(1, 0)], [true, true, false, true, false, false]);
+        // what the player carries still plays
+        LISTENS.set(1);
+        assert!(now(1, 0));
+    }
+
+    #[test]
+    fn a_chase_that_is_over_is_no_sight_of_the_player() {
+        let mut reader = Reader::new(Natives::find(&host()).0);
+        let law = crate::heat::Law { heat: 0, known: 0, alert: 0 };
+        let mut info = |info: i64, over: bool| {
+            (reader.game.wanted, reader.game.info) = (1, info);
+            reader.law(law, over).info
+        };
+        assert_eq!([info(0, false), info(0, true), info(1, true), info(-1, true)], [0, 1, 1, -1]);
     }
 
     #[test]

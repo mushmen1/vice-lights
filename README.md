@@ -1,5 +1,8 @@
 # Vice Lights
 
+> [!NOTE]
+> Unofficial variant of [Vice Lights](https://github.com/corgan2222/vice-lights) by corgan2222 (MIT license). All credit for the original mod goes to them. My additions were made with help from Claude (AI). Please do not report problems with this version to them. What is different: see the [changelog](CHANGELOG.md).
+
 **Your PC and your room light up with GTA VI.** Police lights, the sky over Leonida, a heartbeat when you are nearly dead.
 
 [Deutsch](docs/README_DE.md) · [Changelog](CHANGELOG.md) · [Video with sound](docs/media/tour.mp4) · **[Try the effects in your browser](https://corgan2222.github.io/vice-lights/)**
