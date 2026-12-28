@@ -32,87 +32,87 @@ enum Kind {
 
 struct Line {
     key: &'static str,
-    /// English and German.
-    name: [&'static str; 2],
-    about: [&'static str; 2],
+    /// English, German and French.
+    name: [&'static str; 3],
+    about: [&'static str; 3],
     kind: Kind,
 }
 
-const fn switch(key: &'static str, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
+const fn switch(key: &'static str, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Switch }
 }
-const fn level(key: &'static str, low: i64, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
+const fn level(key: &'static str, low: i64, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Level(low) }
 }
-const fn action(key: &'static str, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
+const fn action(key: &'static str, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Action }
 }
-const fn text(key: &'static str, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
+const fn text(key: &'static str, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Text }
 }
 
 struct Page {
-    name: [&'static str; 2],
+    name: [&'static str; 3],
     lines: &'static [Line],
 }
 
 static PAGES: [Page; 5] = [
     // what the lights follow, then the light itself
-    Page { name: ["Mode + light", "Modus + Licht"], lines: &[
-        switch("sound", ["Equalizer", "Equalizer"], ["Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars.", "Bass am Boden, die beiden Seiten auf den Lampen, Höhen an der Decke. Der PC zeigt Balken."]),
-        switch("sound_radio", ["With the radio", "Beim Radio"], ["The equalizer plays while the radio plays in a vehicle.", "Der Equalizer spielt, solange im Fahrzeug das Radio läuft."]),
-        switch("sound_indoors", ["In clubs", "In Clubs"], ["The equalizer plays indoors, where music with a steady bass plays.", "Der Equalizer spielt drinnen, wo Musik mit durchgehendem Bass läuft."]),
-        switch("ambilight", ["Ambilight", "Ambilight"], ["Each place shows the edge of the screen it is next to, the PC shows the whole picture.", "Jeder Ort zeigt den Bildschirmrand, der ihm am nächsten ist, der PC das ganze Bild."]),
-        switch("enabled", ["Lights on", "Lichter an"], ["Everything Vice Lights does. Off: all lights are your own again.", "Alles, was Vice Lights macht. Aus: Alle Lichter gehören wieder dir."]),
-        switch("room", ["Room lights", "Raumlicht"], ["The lamps of your room. Off: only the PC's lights take part.", "Die Lampen im Raum. Aus: Nur die PC-Lichter machen mit."]),
-        switch("calm", ["No flashes", "Ohne Blitze"], ["Slow fades instead of flashes: no lightning, no hit flash, police lights fade slowly.", "Sanfte Übergänge statt Blitze: kein Gewitter, kein Trefferblitz, Polizeilicht blendet langsam."]),
-        switch("announce", ["Say what they follow", "Wechsel melden"], ["A short word on the screen when the lights turn to the music, to the screen or back to the game's world.", "Eine kurze Meldung auf dem Bildschirm, wenn die Lichter zur Musik, zum Bildschirm oder zurück zur Spielwelt wechseln."]),
-        switch("gradient", ["Every single light", "Jedes Licht einzeln"], ["Patterns that move across the keyboard and the strips. Off: plain, full colours.", "Muster, die über Tastatur und Streifen laufen. Aus: einfache, volle Farben."]),
-        level("room_brightness", 10, ["Room brightness", "Helligkeit Raum"], ["How bright the lamps of the room get.", "Wie hell die Lampen im Raum werden."]),
-        level("pc_brightness", 5, ["PC brightness", "Helligkeit PC"], ["How bright the PC's lights get.", "Wie hell die PC-Lichter werden."]),
-        level("normal_brightness", 5, ["While nothing happens", "Wenn nichts passiert"], ["Time of day, radio, speed, water and the like. Police, hits and the other events stay bright.", "Tageszeit, Radio, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell."]),
-        level("ambilight_brightness", 5, ["Ambilight brightness", "Helligkeit Ambilight"], ["How bright the ambilight gets.", "Wie hell das Ambilight wird."]),
+    Page { name: ["Mode + light", "Modus + Licht", "Mode + lumière"], lines: &[
+        switch("sound", ["Equalizer", "Equalizer", "Égaliseur"], ["Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars.", "Bass am Boden, die beiden Seiten auf den Lampen, Höhen an der Decke. Der PC zeigt Balken.", "Les basses au sol, les deux côtés sur les lampes, les aigus au plafond. Le PC montre des barres."]),
+        switch("sound_radio", ["With the radio", "Beim Radio", "Avec la radio"], ["The equalizer plays while the radio plays in a vehicle.", "Der Equalizer spielt, solange im Fahrzeug das Radio läuft.", "L'égaliseur joue quand la radio joue dans un véhicule."]),
+        switch("sound_indoors", ["In clubs", "In Clubs", "Dans les clubs"], ["The equalizer plays indoors, where music with a steady bass plays.", "Der Equalizer spielt drinnen, wo Musik mit durchgehendem Bass läuft.", "L'égaliseur joue à l'intérieur, là où joue une musique aux basses régulières."]),
+        switch("ambilight", ["Ambilight", "Ambilight", "Ambilight"], ["Each place shows the edge of the screen it is next to, the PC shows the whole picture.", "Jeder Ort zeigt den Bildschirmrand, der ihm am nächsten ist, der PC das ganze Bild.", "Chaque endroit montre le bord de l'écran à côté de lui, le PC montre toute l'image."]),
+        switch("enabled", ["Lights on", "Lichter an", "Lumières allumées"], ["Everything Vice Lights does. Off: all lights are your own again.", "Alles, was Vice Lights macht. Aus: Alle Lichter gehören wieder dir.", "Tout ce que fait Vice Lights. Éteint : toutes tes lumières sont de nouveau à toi."]),
+        switch("room", ["Room lights", "Raumlicht", "Lumières de la pièce"], ["The lamps of your room. Off: only the PC's lights take part.", "Die Lampen im Raum. Aus: Nur die PC-Lichter machen mit.", "Les lampes de ta pièce. Éteint : seulement les lumières du PC participent."]),
+        switch("calm", ["No flashes", "Ohne Blitze", "Sans flashs"], ["Slow fades instead of flashes: no lightning, no hit flash, police lights fade slowly.", "Sanfte Übergänge statt Blitze: kein Gewitter, kein Trefferblitz, Polizeilicht blendet langsam.", "Des fondus lents à la place des flashs : pas d'éclairs, pas de flash quand tu es touché, gyrophares lents."]),
+        switch("announce", ["Say what they follow", "Wechsel melden", "Dire ce qu'elles suivent"], ["A short word on the screen when the lights turn to the music, to the screen or back to the game's world.", "Eine kurze Meldung auf dem Bildschirm, wenn die Lichter zur Musik, zum Bildschirm oder zurück zur Spielwelt wechseln.", "Un mot à l'écran quand les lumières passent à la musique, à l'écran ou reviennent au monde du jeu."]),
+        switch("gradient", ["Every single light", "Jedes Licht einzeln", "Lumière par lumière"], ["Patterns that move across the keyboard and the strips. Off: plain, full colours.", "Muster, die über Tastatur und Streifen laufen. Aus: einfache, volle Farben.", "Des motifs qui traversent le clavier et les bandes. Éteint : des couleurs unies."]),
+        level("room_brightness", 10, ["Room brightness", "Helligkeit Raum", "Luminosité pièce"], ["How bright the lamps of the room get.", "Wie hell die Lampen im Raum werden.", "La luminosité maximale des lampes de la pièce."]),
+        level("pc_brightness", 5, ["PC brightness", "Helligkeit PC", "Luminosité PC"], ["How bright the PC's lights get.", "Wie hell die PC-Lichter werden.", "La luminosité maximale des lumières du PC."]),
+        level("normal_brightness", 5, ["While nothing happens", "Wenn nichts passiert", "Quand rien ne se passe"], ["Time of day, radio, speed, water and the like. Police, hits and the other events stay bright.", "Tageszeit, Radio, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.", "Heure du jour, radio, vitesse, eau, etc. La police, les coups reçus et les autres événements restent vifs."]),
+        level("ambilight_brightness", 5, ["Ambilight brightness", "Helligkeit Ambilight", "Luminosité ambilight"], ["How bright the ambilight gets.", "Wie hell das Ambilight wird.", "La luminosité maximale de l'ambilight."]),
     ] },
-    Page { name: ["You", "Du"], lines: &[
-        switch("police", ["Police", "Polizei"], ["Red and blue, faster with more stars.", "Rot und Blau, schneller mit mehr Sternen."]),
-        switch("low_health", ["Low health", "Wenig Gesundheit"], ["A red heartbeat.", "Ein roter Herzschlag."]),
-        switch("hit", ["Hit", "Treffer"], ["A short amber flash.", "Ein kurzer bernsteinfarbener Blitz."]),
-        switch("shots", ["Shots", "Schüsse"], ["A short pale flash when you shoot.", "Ein kurzer heller Blitz, wenn du schießt."]),
-        level("shots_strength", 5, ["Shots: strength", "Schüsse: Stärke"], ["How strong the flash of a shot is.", "Wie stark der Blitz bei einem Schuss ist."]),
-        switch("blasts", ["Explosions", "Explosionen"], ["A ball of fire when something explodes nearby.", "Ein Feuerball, wenn in der Nähe etwas explodiert."]),
-        level("blasts_strength", 5, ["Explosions: strength", "Explosionen: Stärke"], ["How strong the ball of fire is.", "Wie stark der Feuerball ist."]),
-        switch("escaped", ["Cops lost", "Polizei abgehängt"], ["A green wave from the floor to the ceiling.", "Eine grüne Welle vom Boden zur Decke."]),
-        switch("dead", ["Wasted", "Wasted"], ["The room goes dark red.", "Der Raum wird dunkelrot."]),
-        switch("cash", ["Money", "Geld"], ["Gold when your wallet grows.", "Gold, wenn dein Geld mehr wird."]),
-        switch("character", ["Character switch", "Figurenwechsel"], ["Teal and pink circle around each other. Then Jason's teal or Lucia's pink fills the room.", "Türkis und Pink umkreisen sich. Dann füllt Jasons Türkis oder Lucias Pink den Raum."]),
+    Page { name: ["You", "Du", "Toi"], lines: &[
+        switch("police", ["Police", "Polizei", "Police"], ["Red and blue, faster with more stars.", "Rot und Blau, schneller mit mehr Sternen.", "Rouge et bleu, plus vite avec plus d'étoiles."]),
+        switch("low_health", ["Low health", "Wenig Gesundheit", "Santé basse"], ["A red heartbeat.", "Ein roter Herzschlag.", "Un battement de coeur rouge."]),
+        switch("hit", ["Hit", "Treffer", "Touché"], ["A short amber flash.", "Ein kurzer bernsteinfarbener Blitz.", "Un court flash ambré."]),
+        switch("shots", ["Shots", "Schüsse", "Tirs"], ["A short pale flash when you shoot.", "Ein kurzer heller Blitz, wenn du schießt.", "Un court flash pâle quand tu tires."]),
+        level("shots_strength", 5, ["Shots: strength", "Schüsse: Stärke", "Tirs : force"], ["How strong the flash of a shot is.", "Wie stark der Blitz bei einem Schuss ist.", "La force du flash d'un tir."]),
+        switch("blasts", ["Explosions", "Explosionen", "Explosions"], ["A ball of fire when something explodes nearby.", "Ein Feuerball, wenn in der Nähe etwas explodiert.", "Une boule de feu quand quelque chose explose près de toi."]),
+        level("blasts_strength", 5, ["Explosions: strength", "Explosionen: Stärke", "Explosions : force"], ["How strong the ball of fire is.", "Wie stark der Feuerball ist.", "La force de la boule de feu."]),
+        switch("escaped", ["Cops lost", "Polizei abgehängt", "Police semée"], ["A green wave from the floor to the ceiling.", "Eine grüne Welle vom Boden zur Decke.", "Une vague verte du sol au plafond."]),
+        switch("dead", ["Wasted", "Wasted", "Wasted"], ["The room goes dark red.", "Der Raum wird dunkelrot.", "La pièce devient rouge foncé."]),
+        switch("cash", ["Money", "Geld", "Argent"], ["Gold when your wallet grows.", "Gold, wenn dein Geld mehr wird.", "Doré quand ton argent augmente."]),
+        switch("character", ["Character switch", "Figurenwechsel", "Changement de perso"], ["Teal and pink circle around each other. Then Jason's teal or Lucia's pink fills the room.", "Türkis und Pink umkreisen sich. Dann füllt Jasons Türkis oder Lucias Pink den Raum.", "Turquoise et rose tournent l'un autour de l'autre. Puis le turquoise de Jason ou le rose de Lucia remplit la pièce."]),
     ] },
-    Page { name: ["World", "Welt"], lines: &[
-        switch("sky", ["Time of day", "Tageszeit"], ["The colour of the sky over Leonida, whenever nothing else plays.", "Die Farbe des Himmels über Leonida, immer wenn nichts anderes läuft."]),
-        switch("neon", ["Neon nights", "Neonnächte"], ["Pink on the left, cyan on the right. At night in the game, while no radio plays.", "Pink links, Cyan rechts. Nachts im Spiel, solange kein Radio läuft."]),
-        switch("radio", ["Radio colours", "Radiofarben"], ["Every station has its own colours.", "Jeder Sender hat eigene Farben."]),
-        switch("speed", ["Speedometer", "Tacho"], ["The floor goes from teal to red as you speed up.", "Der Boden wechselt beim Beschleunigen von Türkis zu Rot."]),
-        switch("damage", ["Engine damage", "Motorschaden"], ["Amber, then deep red, the more your engine gives up.", "Orange, dann tiefrot, je mehr der Motor aufgibt."]),
-        switch("flying", ["In the air", "In der Luft"], ["Sky blue with a parachute, or high up in a helicopter or a plane.", "Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug."]),
-        switch("jump", ["Big jump", "Großer Sprung"], ["Light rushes up while your car flies.", "Licht schießt nach oben, solange dein Auto fliegt."]),
-        switch("water", ["Water", "Wasser"], ["Slow waves when you swim or dive.", "Langsame Wellen beim Schwimmen und Tauchen."]),
-        switch("focus", ["Focus", "Fokus"], ["Violet and gold while time slows down.", "Violett und Gold, während die Zeit langsamer läuft."]),
-        switch("fire", ["Fire", "Feuer"], ["Flickering when you burn.", "Flackern, wenn du brennst."]),
-        switch("rain", ["Rain, wind, snow", "Regen, Wind, Schnee"], ["Cooler and darker in the rain. Gusts in a storm, pale light and flakes in the snow.", "Kühler und dunkler bei Regen. Böen bei Sturm, helles Licht und Flocken bei Schnee."]),
-        switch("lightning", ["Lightning", "Blitze"], ["Single flashes of the ceiling in heavy rain.", "Einzelne Blitze an der Decke bei starkem Regen."]),
-        switch("interior", ["Indoors", "Drinnen"], ["Warm light instead of the sky.", "Warmes Licht statt Himmel."]),
+    Page { name: ["World", "Welt", "Monde"], lines: &[
+        switch("sky", ["Time of day", "Tageszeit", "Heure du jour"], ["The colour of the sky over Leonida, whenever nothing else plays.", "Die Farbe des Himmels über Leonida, immer wenn nichts anderes läuft.", "La couleur du ciel de Leonida, quand rien d'autre ne joue."]),
+        switch("neon", ["Neon nights", "Neonnächte", "Nuits néon"], ["Pink on the left, cyan on the right. At night in the game, while no radio plays.", "Pink links, Cyan rechts. Nachts im Spiel, solange kein Radio läuft.", "Rose à gauche, cyan à droite. La nuit dans le jeu, quand aucune radio ne joue."]),
+        switch("radio", ["Radio colours", "Radiofarben", "Couleurs de la radio"], ["Every station has its own colours.", "Jeder Sender hat eigene Farben.", "Chaque station a ses propres couleurs."]),
+        switch("speed", ["Speedometer", "Tacho", "Compteur de vitesse"], ["The floor goes from teal to red as you speed up.", "Der Boden wechselt beim Beschleunigen von Türkis zu Rot.", "Le sol passe du turquoise au rouge quand tu accélères."]),
+        switch("damage", ["Engine damage", "Motorschaden", "Dommages au moteur"], ["Amber, then deep red, the more your engine gives up.", "Orange, dann tiefrot, je mehr der Motor aufgibt.", "Ambré, puis rouge foncé, plus ton moteur lâche."]),
+        switch("flying", ["In the air", "In der Luft", "Dans les airs"], ["Sky blue with a parachute, or high up in a helicopter or a plane.", "Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug.", "Bleu ciel en parachute, ou très haut en hélicoptère ou en avion."]),
+        switch("jump", ["Big jump", "Großer Sprung", "Grand saut"], ["Light rushes up while your car flies.", "Licht schießt nach oben, solange dein Auto fliegt.", "La lumière monte d'un coup pendant que ta voiture vole."]),
+        switch("water", ["Water", "Wasser", "Eau"], ["Slow waves when you swim or dive.", "Langsame Wellen beim Schwimmen und Tauchen.", "Des vagues lentes quand tu nages ou plonges."]),
+        switch("focus", ["Focus", "Fokus", "Concentration"], ["Violet and gold while time slows down.", "Violett und Gold, während die Zeit langsamer läuft.", "Violet et doré pendant que le temps ralentit."]),
+        switch("fire", ["Fire", "Feuer", "Feu"], ["Flickering when you burn.", "Flackern, wenn du brennst.", "Ça vacille quand tu brûles."]),
+        switch("rain", ["Rain, wind, snow", "Regen, Wind, Schnee", "Pluie, vent, neige"], ["Cooler and darker in the rain. Gusts in a storm, pale light and flakes in the snow.", "Kühler und dunkler bei Regen. Böen bei Sturm, helles Licht und Flocken bei Schnee.", "Plus froid et plus sombre sous la pluie. Rafales dans la tempête, lumière pâle et flocons dans la neige."]),
+        switch("lightning", ["Lightning", "Blitze", "Éclairs"], ["Single flashes of the ceiling in heavy rain.", "Einzelne Blitze an der Decke bei starkem Regen.", "Des flashs isolés au plafond sous une forte pluie."]),
+        switch("interior", ["Indoors", "Drinnen", "À l'intérieur"], ["Warm light instead of the sky.", "Warmes Licht statt Himmel.", "Une lumière chaude à la place du ciel."]),
     ] },
-    Page { name: ["About", "Info"], lines: &[
-        text("version", ["Vice Lights", "Vice Lights"], ["The lights of your PC and your room follow the game. Devices, lamps and where each effect plays are set on the settings page.", "Die Lichter an PC und im Raum folgen dem Spiel. Geräte, Lampen und wo jeder Effekt spielt, stellst du auf der Einstellungsseite ein."]),
-        text("menu_key", ["This menu", "Dieses Menü"], ["The key that opens and closes this menu. Change it in the settings under More.", "Die Taste, die dieses Menü öffnet und schließt. Ändern kannst du sie in den Einstellungen unter Mehr."]),
-        action("settings", ["Open settings", "Einstellungen öffnen"], ["Opens the settings in your browser: devices, lamps and where each effect plays. Or type this address there yourself, on this PC.", "Öffnet die Einstellungen im Browser: Geräte, Lampen und wo jeder Effekt spielt. Oder gib diese Adresse dort selbst ein, an diesem PC."]),
+    Page { name: ["About", "Info", "Infos"], lines: &[
+        text("version", ["Vice Lights", "Vice Lights", "Vice Lights"], ["The lights of your PC and your room follow the game. Devices, lamps and where each effect plays are set on the settings page.", "Die Lichter an PC und im Raum folgen dem Spiel. Geräte, Lampen und wo jeder Effekt spielt, stellst du auf der Einstellungsseite ein.", "Les lumières de ton PC et de ta pièce suivent le jeu. Les appareils, les lampes et l'endroit de chaque effet se règlent sur la page de réglages."]),
+        text("menu_key", ["This menu", "Dieses Menü", "Ce menu"], ["The key that opens and closes this menu. Change it in the settings under More.", "Die Taste, die dieses Menü öffnet und schließt. Ändern kannst du sie in den Einstellungen unter Mehr.", "La touche qui ouvre et ferme ce menu. Change-la dans les réglages, sous Plus."]),
+        action("settings", ["Open settings", "Einstellungen öffnen", "Ouvrir les réglages"], ["Opens the settings in your browser: devices, lamps and where each effect plays. Or type this address there yourself, on this PC.", "Öffnet die Einstellungen im Browser: Geräte, Lampen und wo jeder Effekt spielt. Oder gib diese Adresse dort selbst ein, an diesem PC.", "Ouvre les réglages dans ton navigateur : appareils, lampes et endroit de chaque effet. Ou écris-y toi-même cette adresse, sur ce PC."]),
     ] },
     // What the lights ask the game, call by call: see `bench`
-    Page { name: ["Debug", "Debug"], lines: &[
-        action("measure", ["Run the benchmark", "Benchmark starten"], ["One minute in three parts, by itself. What it finds is kept, with the mods that are loaded.", "Eine Minute in drei Teilen, von selbst. Das Ergebnis wird festgehalten, mit den geladenen Mods."]),
+    Page { name: ["Debug", "Debug", "Debug"], lines: &[
+        action("measure", ["Run the benchmark", "Benchmark starten", "Lancer la mesure"], ["One minute in three parts, by itself. What it finds is kept, with the mods that are loaded.", "Eine Minute in drei Teilen, von selbst. Das Ergebnis wird festgehalten, mit den geladenen Mods.", "Une minute en trois parties, toute seule. Le résultat est gardé, avec les mods chargés."]),
     ] },
 ];
 
-const PLACES: [(&str, [&str; 2]); 4] = [("pc", ["PC", "PC"]), ("sky", ["Ceiling", "Decke"]), ("lamps", ["Lamps", "Lampen"]), ("floor", ["Floor", "Boden"])];
+const PLACES: [(&str, [&str; 3]); 4] = [("pc", ["PC", "PC", "PC"]), ("sky", ["Ceiling", "Decke", "Plafond"]), ("lamps", ["Lamps", "Lampen", "Lampes"]), ("floor", ["Floor", "Boden", "Sol"])];
 
 /// The settings that say where an effect plays.
 const PLACE_KEYS: [&str; 24] = [
@@ -135,7 +135,8 @@ pub enum Shown {
 
 #[derive(Clone)]
 pub struct View {
-    german: bool,
+    /// Which of the texts: 0 English, 1 German, 2 French.
+    language: usize,
     page: usize,
     line: usize,
     /// The row of the pages is chosen.
@@ -319,15 +320,15 @@ impl Default for Menu {
 fn menu_key(data: &Value) -> Option<String> {
     let key = data["menu_key"].as_str().filter(|key| data["menu"] != false && !matches!(*key, "" | "none"))?;
     let key = vice_lights_engine::config::key_shown(key).replace('+', " + ");
-    Some(format!("{}: {key}", if german(data) { "Menü" } else { "Menu" }))
+    Some(format!("{}: {key}", ["Menu", "Menü", "Menu"][language(data)]))
 }
 
 /// What the engine says to the player, in their language, and with the key of the menu behind it.
 pub fn said(text: &str, data: &Value) -> String {
-    const WORDS: [(&str, &str); 3] = [
-        ("Lights: Equalizer", "Lichter: Equalizer"), ("Lights: Ambilight", "Lichter: Ambilight"), ("Lights: Game world", "Lichter: Spielwelt"),
+    const WORDS: [[&str; 3]; 3] = [
+        ["Lights: Equalizer", "Lichter: Equalizer", "Lumières : égaliseur"], ["Lights: Ambilight", "Lichter: Ambilight", "Lumières : ambilight"], ["Lights: Game world", "Lichter: Spielwelt", "Lumières : monde du jeu"],
     ];
-    let text = WORDS.iter().find(|w| w.0 == text && german(data)).map_or(text, |w| w.1);
+    let text = WORDS.iter().find(|w| w[0] == text).map_or(text, |w| w[language(data)]);
     menu_key(data).map_or(text.into(), |key| format!("{text}  ·  {key}"))
 }
 
@@ -338,16 +339,22 @@ pub fn greeting(data: &Value) -> Option<String> {
 
 /// The same as long as nothing was ever set up: where that is done, too.
 pub fn first_greeting(data: &Value, address: &str) -> Option<String> {
-    let settings = (!address.is_empty()).then(|| format!("{}: {address}", if german(data) { "Einstellungen im Browser" } else { "Settings in the browser" }));
+    let settings = (!address.is_empty()).then(|| format!("{}: {address}", ["Settings in the browser", "Einstellungen im Browser", "Réglages dans le navigateur"][language(data)]));
     let said: Vec<String> = menu_key(data).into_iter().chain(settings).collect();
     (!said.is_empty()).then(|| format!("Vice Lights  ·  {}", said.join("  ·  ")))
 }
 
-fn german(data: &Value) -> bool {
+/// 0 English, 1 German, 2 French: what was chosen, or else the language of Windows.
+fn language(data: &Value) -> usize {
     match data["language"].as_str() {
-        Some("de") => true,
-        Some("en") => false,
-        _ => unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == 0x07 },
+        Some("en") => 0,
+        Some("de") => 1,
+        Some("fr") => 2,
+        _ => match unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff {
+            0x07 => 1,
+            0x0C => 2,
+            _ => 0,
+        },
     }
 }
 
@@ -471,7 +478,7 @@ impl Menu {
 
     fn view(&self, data: &Value) -> View {
         let lines = PAGES[self.page].lines;
-        View { german: german(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing == Some(lines[self.line].key), now: self.now.clone() }
+        View { language: language(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing == Some(lines[self.line].key), now: self.now.clone() }
     }
 
     /// The presses since the last tick, with whether each came from the controller, and whether the buttons
@@ -700,7 +707,7 @@ pub fn draw(d: &Draw, v: &View) {
     SCREEN[0].store(d.width as u32, std::sync::atomic::Ordering::Relaxed);
     SCREEN[1].store(d.height as u32, std::sync::atomic::Ordering::Relaxed);
     let pen = Pen { d, scale, left: (d.width - 1280.0 * scale) / 2.0, sized: has(std::mem::offset_of!(Draw, measure_px)), shaded: has(std::mem::offset_of!(Draw, rect_gradient)) };
-    let word = |pair: [&'static str; 2]| pair[usize::from(v.german)];
+    let word = |pair: [&'static str; 3]| pair[v.language];
     let (page, lines) = (&PAGES[v.page], PAGES[v.page].lines);
     let chosen = &lines[v.line.min(lines.len() - 1)];
     // the title
@@ -736,7 +743,7 @@ pub fn draw(d: &Draw, v: &View) {
         pen.text(336.0, y + 9.0, word(line.name), 17.0, 2, WHITE, 0);
         match value {
             Shown::Switch(now) => {
-                for (x, label, lit) in [(606.0, word(["OFF", "AUS"]), !now), (646.0, word(["ON", "AN"]), *now)] {
+                for (x, label, lit) in [(606.0, word(["OFF", "AUS", "NON"]), !now), (646.0, word(["ON", "AN", "OUI"]), *now)] {
                     pen.slab(x, y + 7.0, 40.0, 24.0, [if lit { ROSE } else { [0.1, 0.04, 0.14, 0.85] }; 2], false);
                     pen.text(x + 20.0, y + 12.0, label, 12.0, 2, if lit { INK } else { SOFT }, 1);
                 }
@@ -753,8 +760,8 @@ pub fn draw(d: &Draw, v: &View) {
     pen.slab(715.0, 156.0, 455.0, 3.0, [PINK, VIOLET], true);
     if v.tabs {
         pen.text(738.0, 176.0, &word(page.name).to_uppercase(), 24.0, 2, WHITE, 0);
-        pen.text(738.0, 208.0, word(["Page", "Seite"]), 14.0, 1, ROSE, 0);
-        pen.lines(736.0, 250.0, word(["Left and right turn the pages. Up and down go to the lines.", "Links und rechts blättern durch die Seiten. Hoch und runter gehen zu den Zeilen."]), 50, 15.0, WHITE);
+        pen.text(738.0, 208.0, word(["Page", "Seite", "Page"]), 14.0, 1, ROSE, 0);
+        pen.lines(736.0, 250.0, word(["Left and right turn the pages. Up and down go to the lines.", "Links und rechts blättern durch die Seiten. Hoch und runter gehen zu den Zeilen.", "Gauche et droite changent de page. Haut et bas vont aux lignes."]), 50, 15.0, WHITE);
         hints(&pen, v);
         return;
     }
@@ -764,10 +771,10 @@ pub fn draw(d: &Draw, v: &View) {
     pen.slab(729.0, 238.0, 4.0, 108.0, [ROSE; 2], false);
     match (v.places, v.values.get(v.line)) {
         (Some(places), _) => {
-            pen.text(748.0, 250.0, word(["PLAYS ON", "SPIELT AUF"]), 12.0, 1, SOFT, 0);
-            pen.text(1138.0, 250.0, word(if v.side.is_some() { ["LEFT: BACK", "LINKS: ZURÜCK"] } else { ["RIGHT: CHANGE", "RECHTS: ÄNDERN"] }), 12.0, 1, ROSE, 2);
+            pen.text(748.0, 250.0, word(["PLAYS ON", "SPIELT AUF", "JOUE SUR"]), 12.0, 1, SOFT, 0);
+            pen.text(1138.0, 250.0, word(if v.side.is_some() { ["LEFT: BACK", "LINKS: ZURÜCK", "GAUCHE : RETOUR"] } else { ["RIGHT: CHANGE", "RECHTS: ÄNDERN", "DROITE : CHANGER"] }), 12.0, 1, ROSE, 2);
             let wide = icon(&pen, 748.0, 329.0, if v.pad { v.button(8) } else { Icon::Key("T") });
-            let test = if v.testing { ["TEST RUNNING, ONCE MORE STOPS IT", "TEST LÄUFT, NOCHMAL STOPPT IHN"] } else { ["TEST", "TESTEN"] };
+            let test = if v.testing { ["TEST RUNNING, ONCE MORE STOPS IT", "TEST LÄUFT, NOCHMAL STOPPT IHN", "TEST EN COURS, ENCORE POUR ARRÊTER"] } else { ["TEST", "TESTEN", "TESTER"] };
             pen.text(754.0 + wide, 322.5, word(test), 12.0, if v.testing { 2 } else { 1 }, ROSE, 0);
             for (i, ((_, name), there)) in PLACES.iter().zip(places).enumerate() {
                 let x = 748.0 + 100.0 * i as f32;
@@ -779,25 +786,25 @@ pub fn draw(d: &Draw, v: &View) {
             }
         }
         (None, Some(Shown::Level(now))) => {
-            pen.text(748.0, 250.0, word(["BRIGHTNESS", "HELLIGKEIT"]), 12.0, 1, SOFT, 0);
+            pen.text(748.0, 250.0, word(["BRIGHTNESS", "HELLIGKEIT", "LUMINOSITÉ"]), 12.0, 1, SOFT, 0);
             for i in 0..20 {
                 let lit = (i + 1) * 5 <= *now;
                 pen.slab(748.0 + 19.5 * i as f32, 282.0, 14.0, 30.0, [if lit { blend(PINK, VIOLET, i as f32 / 19.0) } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
             }
         }
         (None, Some(Shown::Switch(now))) => {
-            pen.text(748.0, 250.0, word(["NOW", "JETZT"]), 12.0, 1, SOFT, 0);
-            pen.text(748.0, 276.0, word(if *now { ["ON", "AN"] } else { ["OFF", "AUS"] }), 34.0, 2, if *now { ROSE } else { SOFT }, 0);
+            pen.text(748.0, 250.0, word(["NOW", "JETZT", "MAINTENANT"]), 12.0, 1, SOFT, 0);
+            pen.text(748.0, 276.0, word(if *now { ["ON", "AN", "OUI"] } else { ["OFF", "AUS", "NON"] }), 34.0, 2, if *now { ROSE } else { SOFT }, 0);
         }
         (None, Some(Shown::Text(now))) => {
-            pen.text(748.0, 250.0, word(match chosen.key { "version" => ["VERSION", "VERSION"], "settings" => ["ADDRESS", "ADRESSE"], _ => ["KEY", "TASTE"] }), 12.0, 1, SOFT, 0);
+            pen.text(748.0, 250.0, word(match chosen.key { "version" => ["VERSION", "VERSION", "VERSION"], "settings" => ["ADDRESS", "ADRESSE", "ADRESSE"], _ => ["KEY", "TASTE", "TOUCHE"] }), 12.0, 1, SOFT, 0);
             pen.text(748.0, 276.0, now, 34.0, 2, ROSE, 0);
         }
         _ => {}
     }
     let below = pen.lines(736.0, 364.0, word(chosen.about), 50, 15.0, WHITE);
     if !v.now.is_empty() {
-        pen.text(730.0, below.max(480.0) + 46.0, &format!("{}  {}", word(["THE LIGHTS SHOW NOW:", "DIE LICHTER ZEIGEN GERADE:"]), v.now.to_uppercase()), 13.0, 1, ROSE, 0);
+        pen.text(730.0, below.max(480.0) + 46.0, &format!("{}  {}", word(["THE LIGHTS SHOW NOW:", "DIE LICHTER ZEIGEN GERADE:", "LES LUMIÈRES MONTRENT :"]), v.now.to_uppercase()), 13.0, 1, ROSE, 0);
     }
     hints(&pen, v);
 }
@@ -810,7 +817,7 @@ fn heat(ms: f32) -> Color {
 /// The Debug page: under its one line every call into the game with its times, and on the right the last
 /// calls of the first one and the times between the game's frames, as bars.
 fn measured(pen: &Pen, v: &View, debug: &bench::Shown) {
-    let word = |pair: [&'static str; 2]| pair[usize::from(v.german)];
+    let word = |pair: [&'static str; 3]| pair[v.language];
     let dark: Color = [0.08, 0.03, 0.12, 0.9];
     // 0.001 ms to 100 ms, each step ten times the one before
     let part = |ms: f32| ((ms.max(0.001).log10() + 3.0) / 5.0).clamp(0.0, 1.0);
@@ -825,7 +832,7 @@ fn measured(pen: &Pen, v: &View, debug: &bench::Shown) {
     pen.slab(715.0, 156.0, 455.0, 424.0, PANEL, false);
     pen.slab(715.0, 156.0, 455.0, 3.0, [PINK, VIOLET], true);
     pen.text(738.0, 176.0, "DEBUG", 24.0, 2, WHITE, 0);
-    pen.text(738.0, 208.0, word(["What the lights ask the game, call by call", "Was die Lichter das Spiel fragen, Abfrage für Abfrage"]), 14.0, 1, ROSE, 0);
+    pen.text(738.0, 208.0, word(["What the lights ask the game, call by call", "Was die Lichter das Spiel fragen, Abfrage für Abfrage", "Ce que les lumières demandent au jeu, appel par appel"]), 14.0, 1, ROSE, 0);
     let chart = |y: f32, h: f32, title: &str, times: &[f32], least: f32, colour: &dyn Fn(f32) -> Color| {
         let most = times.iter().copied().fold(least, f32::max);
         pen.text(738.0, y, title, 12.0, 1, SOFT, 0);
@@ -838,17 +845,17 @@ fn measured(pen: &Pen, v: &View, debug: &bench::Shown) {
         }
     };
     let first = debug.calls.first().map_or("", |c| c.0.rsplit("::").next().unwrap_or(c.0));
-    chart(236.0, 70.0, &format!("{first}: ms {}", word(["per call", "je Abfrage"])), &debug.chart, 1.0, &heat);
+    chart(236.0, 70.0, &format!("{first}: ms {}", word(["per call", "je Abfrage", "par appel"])), &debug.chart, 1.0, &heat);
     // A frame is long when it takes much longer than the usual one, whatever the frame rate is
     let mut sorted = debug.frames.clone();
     sorted.sort_by(f32::total_cmp);
     let usual = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
     let late = |ms: f32| if ms > usual * 1.5 { heat(9.0) } else if ms > usual * 1.2 { heat(1.0) } else { heat(0.0) };
-    chart(336.0, 70.0, word(["Time between the game's frames: ms", "Zeit zwischen den Bildern des Spiels: ms"]), &debug.frames, 40.0, &late);
+    chart(336.0, 70.0, word(["Time between the game's frames: ms", "Zeit zwischen den Bildern des Spiels: ms", "Temps entre les images du jeu : ms"]), &debug.frames, 40.0, &late);
     let mut y = 440.0;
-    let parts = [["every call in every frame", "jede Abfrage in jedem Bild"], ["without PLAYER_PED_ID", "ohne PLAYER_PED_ID"], ["no call at all", "ganz ohne Abfragen"]];
+    let parts = [["every call in every frame", "jede Abfrage in jedem Bild", "chaque appel à chaque image"], ["without PLAYER_PED_ID", "ohne PLAYER_PED_ID", "sans PLAYER_PED_ID"], ["no call at all", "ganz ohne Abfragen", "aucun appel"]];
     if let Some((part, seconds)) = debug.part {
-        pen.text(738.0, y, &format!("{} {part}/3: {}, {seconds} s", word(["Part", "Teil"]), word(parts[(part - 1).min(2)])), 15.0, 2, ROSE, 0);
+        pen.text(738.0, y, &format!("{} {part}/3: {}, {seconds} s", word(["Part", "Teil", "Partie"]), word(parts[(part - 1).min(2)])), 15.0, 2, ROSE, 0);
         y += 26.0;
     }
     for line in &debug.result {
@@ -857,34 +864,34 @@ fn measured(pen: &Pen, v: &View, debug: &bench::Shown) {
     }
     // what ViceHook itself counts for each of its plugins, the longest first
     if !debug.plugins.is_empty() && y < 520.0 {
-        pen.text(738.0, y + 2.0, word(["ViceHook's plugins, ms of a frame: usual / longest", "ViceHooks Plugins, ms je Bild: üblich / längste"]), 12.0, 1, SOFT, 0);
+        pen.text(738.0, y + 2.0, word(["ViceHook's plugins, ms of a frame: usual / longest", "ViceHooks Plugins, ms je Bild: üblich / längste", "Plugins de ViceHook, ms par image : habituel / max"]), 12.0, 1, SOFT, 0);
         for (name, usual, most) in debug.plugins.iter().take(((548.0 - y) / 18.0) as usize) {
             y += 18.0;
             pen.text(738.0, y + 2.0, name, 13.0, 1, WHITE, 0);
             pen.text(1150.0, y + 2.0, &format!("{usual:.2} / {most:.1}"), 13.0, 1, heat(*most), 2);
         }
     } else if debug.part.is_none() && debug.result.is_empty() {
-        pen.lines(736.0, y, word(["While this page is open, every call is made in every frame.", "Solange diese Seite offen ist, wird jede Abfrage in jedem Bild gestellt."]), 50, 14.0, WHITE);
+        pen.lines(736.0, y, word(["While this page is open, every call is made in every frame.", "Solange diese Seite offen ist, wird jede Abfrage in jedem Bild gestellt.", "Tant que cette page est ouverte, chaque appel est fait à chaque image."]), 50, 14.0, WHITE);
     }
     hints(pen, v);
 }
 
 /// What to press, for the keyboard or the controller, whichever was used last.
 fn hints(pen: &Pen, v: &View) {
-    let word = |pair: [&'static str; 2]| pair[usize::from(v.german)];
+    let word = |pair: [&'static str; 3]| pair[v.language];
     pen.slab(255.0, 592.0, 862.0, 32.0, [[0.16, 0.07, 0.23, 0.95]; 2], false);
     if let Some((x, y)) = v.pointer {
         let (x, y) = (x * pen.d.width, y * pen.d.height);
         (pen.d.rect)(pen.d.ctx, x - 7.0, y - 7.0, 14.0, 14.0, 0.1, 0.03, 0.14, 0.9, 7.0);
         (pen.d.rect)(pen.d.ctx, x - 4.5, y - 4.5, 9.0, 9.0, 1.0, 1.0, 1.0, 1.0, 4.5);
     }
-    let close = ["Close", "Schließen"];
+    let close = ["Close", "Schließen", "Fermer"];
     let keys = if v.mouse {
-        [(Icon::Click(false), ["Switch", "Schalten"]), (Icon::Wheel, ["Choose", "Wählen"]), (Icon::Key("T"), ["Test", "Testen"]), (Icon::Click(true), close)]
+        [(Icon::Click(false), ["Switch", "Schalten", "Allumer"]), (Icon::Wheel, ["Choose", "Wählen", "Choisir"]), (Icon::Key("T"), ["Test", "Testen", "Tester"]), (Icon::Click(true), close)]
     } else if v.pad {
-        [(v.button(1), ["Switch", "Schalten"]), (Icon::Cross, ["Choose, change", "Wählen, ändern"]), (v.button(8), ["Test", "Testen"]), (v.button(2), close)]
+        [(v.button(1), ["Switch", "Schalten", "Allumer"]), (Icon::Cross, ["Choose, change", "Wählen, ändern", "Choisir, changer"]), (v.button(8), ["Test", "Testen", "Tester"]), (v.button(2), close)]
     } else {
-        [(Icon::Enter, ["Switch", "Schalten"]), (Icon::Arrows, ["Choose, change", "Wählen, ändern"]), (Icon::Key("T"), ["Test", "Testen"]), (Icon::Key("ESC"), close)]
+        [(Icon::Enter, ["Switch", "Schalten", "Allumer"]), (Icon::Arrows, ["Choose, change", "Wählen, ändern", "Choisir, changer"]), (Icon::Key("T"), ["Test", "Testen", "Tester"]), (Icon::Key("ESC"), close)]
     };
     for (x, (sign, what)) in [282.0, 440.0, 690.0, 850.0].into_iter().zip(keys) {
         let wide = icon(pen, x, 608.0, sign);
@@ -1092,7 +1099,8 @@ mod tests {
         assert_eq!((menu.act(Press::Down, &data), menu.side, menu.line), (None, None, 1));
         menu.open = false;
         assert!(PLACE_KEYS.iter().all(|key| data["effects"][*key].is_array() && PAGES.iter().flat_map(|p| p.lines).any(|l| place_key(l) == Some(*key))));
-        assert_eq!(menu.view(&json!({"language": "de"})).german, true);
+        assert_eq!(["en", "de", "fr"].map(|l| menu.view(&json!({"language": l})).language), [0, 1, 2]);
+        assert_eq!(said("Lights: Equalizer", &json!({"language": "fr", "menu_key": "f9"})), "Lumières : égaliseur  ·  Menu: F9");
         let german = json!({"language": "de", "menu": true, "menu_key": "shift+f1"});
         assert_eq!((said("Lights: Ambilight", &german), said("something else", &json!({"language": "en", "menu_key": "f9"}))), ("Lichter: Ambilight  ·  Menü: Shift + F1".into(), "something else  ·  Menu: F9".into()));
         assert_eq!((said("Lights: Ambilight", &json!({"language": "en", "menu_key": "none"})), greeting(&german).as_deref()), ("Lights: Ambilight".into(), Some("Vice Lights  ·  Menü: Shift + F1")));
