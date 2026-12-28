@@ -61,6 +61,7 @@ pub struct ICue {
     set: unsafe extern "C" fn(*const c_char, i32, *const Color) -> u32,
     devices: Vec<Device>,
     all: Vec<rig::Device>,
+    stars: Vec<usize>,
     leds: Vec<Led>,
 }
 
@@ -108,6 +109,7 @@ impl ICue {
                 set: lib.get(c"CorsairSetLedColors").ok_or_else(missing)?,
                 devices: vec![],
                 all: vec![],
+                stars: vec![],
                 leds: vec![],
             }
         };
@@ -150,6 +152,12 @@ impl ICue {
             };
             let ((left, width), (top, height)) = (span(|p| p.x), span(|p| p.y));
             let device = icue.devices.len();
+            // a keyboard (CDT_Keyboard): CLK_F1 to CLK_F6 of the SDK's keyboard group are 2 to 7
+            if d.kind == 1 {
+                let keys: Option<Vec<_>> = (2..8).map(|id| at.iter().position(|p| p.id == id)).collect();
+                let first = icue.leds.len();
+                icue.stars.extend(keys.into_iter().flatten().map(|i| first + i));
+            }
             icue.leds.extend(at.iter().map(|p| Led { x: (p.x - left) / width, y: (p.y - top) / height, device }));
             icue.devices.push(Device { id: d.id, ids: at.iter().map(|p| p.id).collect() });
         }
@@ -164,6 +172,10 @@ impl Backend for ICue {
 
     fn leds(&self) -> Vec<Led> {
         self.leds.clone()
+    }
+
+    fn star_keys(&self) -> Vec<usize> {
+        self.stars.clone()
     }
 
     fn describe(&self) -> Vec<rig::Device> {

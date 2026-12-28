@@ -3,6 +3,7 @@
 //! The game thread only reads a few values and one key. Everything slow happens on threads of the engine.
 #![allow(non_snake_case)] // the file is called ViceLights.asi
 mod bench;
+mod heat;
 mod hold;
 mod hud;
 mod keeper;
@@ -70,6 +71,8 @@ struct Plugin {
     slow: Option<Instant>,
     /// Measures the calls into the game while the menu's Debug page is open.
     bench: Option<bench::Bench>,
+    /// What the police know, read out of the game once the stars on the keys are wanted.
+    heat: Option<heat::Heat>,
     /// The effect and the shots last told to the log, and when.
     said: ((String, i64), Option<Instant>),
     /// The key of the menu was said once.
@@ -200,7 +203,25 @@ impl Plugin {
             self.reader = Some(reader);
         }
         let Some(reader) = self.reader.as_mut() else { return };
-        let game = reader.step(&host);
+        // With the stars on the keys switched off nothing of it is read
+        reader.stars = data["effects"]["star_keys"] == true;
+        let mut game = reader.step(&host);
+        if reader.stars {
+            let heat = self.heat.get_or_insert_with(|| {
+                let heat = heat::Heat::new();
+                host.say(vise::INFO, &format!("Vice Lights: the stars on the keys: {}", heat.about()));
+                heat
+            });
+            if game.is_some() {
+                heat.watch();
+            }
+            if matches!(reader.last.0, read::Part::Wanted) || game.is_none() || heat.hurry() {
+                let law = game.map_or(heat::Law::UNKNOWN, |g| heat.read(&host, reader.figure(&host), (g.wanted, g.evasion)));
+                reader.law(law, heat.crimes.over(game.map_or(-1, |g| g.evasion)));
+            }
+            let now = reader.drawn(heat.drawn, heat.notes.count, heat.notes.blink == 1);
+            game = game.map(|_| now);
+        }
         let (read, slowest) = (reader.last, reader.slowest);
         // The progress, only for who wants it in Home Assistant. Not while a saved game is loaded
         let before = began.elapsed();
@@ -312,7 +333,7 @@ fn start(host: Host, hud: Option<hud::Hud>, slot: &mut Option<Plugin>) -> i32 {
     let share = Share::start(store.clone(), account, Box::new(now), Box::new(move |text| e2.note(text)));
     let data = store.get();
     let keys = key::Keys::watch(store.clone());
-    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, greeted: false, disable: None });
+    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, heat: None, greeted: false, disable: None });
     vise::OK
 }
 

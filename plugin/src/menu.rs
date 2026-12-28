@@ -75,6 +75,8 @@ static PAGES: [Page; 5] = [
     ] },
     Page { name: ["You", "Du"], lines: &[
         switch("police", ["Police", "Polizei"], ["Red and blue, faster with more stars.", "Rot und Blau, schneller mit mehr Sternen."]),
+        switch("star_keys", ["Stars on F1-F6", "Sterne auf F1-F6"], ["Your wanted stars on the keys F1 to F6, grey, white or flashing as in the game.", "Deine Fahndungssterne auf F1 bis F6, grau, weiß oder blinkend wie im Spiel."]),
+        switch("star_heat", ["Red stars", "Rote Sterne"], ["On F1 to F6 as well: red while the police still watch the area. Off: only the red ones stay away.", "Auch auf F1 bis F6: rot, solange die Polizei die Gegend überwacht. Aus: Nur die roten fehlen."]),
         switch("low_health", ["Low health", "Wenig Gesundheit"], ["A red heartbeat.", "Ein roter Herzschlag."]),
         switch("hit", ["Hit", "Treffer"], ["A short amber flash.", "Ein kurzer bernsteinfarbener Blitz."]),
         switch("shots", ["Shots", "Schüsse"], ["A short pale flash when you shoot.", "Ein kurzer heller Blitz, wenn du schießt."]),

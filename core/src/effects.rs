@@ -65,6 +65,8 @@ pub struct Leds {
     all: Vec<Led>,
     /// By device: whether its lights lie in rows above each other, like a keyboard. Those can show a picture.
     tall: Vec<bool>,
+    /// The lights of the keys F1 to F6, where they are known.
+    stars: Vec<usize>,
 }
 
 impl Leds {
@@ -77,7 +79,16 @@ impl Leds {
             }
         }
         let count = rows.keys().max().map_or(0, |d| d + 1);
-        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect() }
+        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), stars: vec![] }
+    }
+
+    pub fn with_star_keys(mut self, stars: Vec<usize>) -> Self {
+        self.stars = stars;
+        self
+    }
+
+    pub fn star_keys(&self) -> &[usize] {
+        &self.stars
     }
 
     pub fn len(&self) -> usize {

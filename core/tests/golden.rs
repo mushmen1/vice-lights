@@ -540,3 +540,203 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
 }
+
+/// The settings as they are, and the stars switched on.
+fn starry() -> Settings {
+    Settings { star_keys: true, ..Settings::default() }
+}
+
+#[test]
+fn the_stars_on_f1_to_f6_follow_what_the_police_know() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    use vice_lights_core::show::Show;
+    let leds = Leds::new((0..8).map(|i| Led { x: f64::from(i) / 7.0, y: 0.0, device: 0 }).collect()).with_star_keys((1..7).collect());
+    let fx = starry();
+    let mut show = Show::default();
+    let mut at = |t: f64, wanted: i64, info: i64| {
+        let game = Game { wanted, info, ..Game::NOON };
+        show.frame(t, Some(&game), &fx, &leds, None, None).colors
+    };
+    let grey = |c: [u8; 4]| c == [90, 90, 90, 255];
+    let (white, dim, empty) = ([255, 255, 255, 255], [6, 6, 6, 255], [0, 0, 0, 255]);
+    let first = at(1.0, 2, 1);
+    assert!(grey(first[1]) && first[1] == first[2]);
+    assert_eq!((first[3], first[6]), (empty, empty));
+    assert_eq!(at(1.1, 2, 0)[1], white);
+    assert_eq!((at(2.0, 2, 1)[1], at(2.6, 2, 1)[1]), ([90, 90, 90, 255], dim)); // flashes after they saw the player
+    assert_eq!(at(3.0, 6, 0)[6], white);
+    assert_eq!(at(3.1, 6, -1)[1], white); // one failed reading changes nothing
+    assert_eq!(at(5.0, 6, -1)[1], [255, 190, 0, 255]);
+    assert_ne!(at(6.0, 0, -1)[3], empty);
+    assert!(grey(at(7.0, 1, -1)[1])); // the stars were told first
+    assert!((0..60).all(|i| grey(at(7.5 + f64::from(i) * 0.05, 1, 1)[1]))); // a new chase starts grey again, and still
+}
+
+#[test]
+fn red_and_hollow_stars_need_what_the_police_know() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let mut fx = starry();
+    let star = |fx: &Settings, game: Game| Show::default().frame(1.0, Some(&game), fx, &leds, None, None).colors;
+    let (red, empty) = ([255, 0, 0, 255], [0, 0, 0, 255]);
+    let heat = Game { heat: 3, known: 3, ..Game::NOON };
+    let colors = star(&fx, heat);
+    assert_eq!((colors[0], colors[2], colors[3]), (red, red, empty));
+    let dark = star(&fx, Game { known: 0, ..heat })[0];
+    assert!((12..=90).contains(&dark[0]) && dark[1..] == [0, 0, 255], "{dark:?}"); // and breathes
+    assert_eq!(star(&fx, Game { known: -1, ..heat })[0], red);
+    let chase = Game { wanted: 2, info: 1, ..Game::NOON };
+    let c = star(&fx, Game { heat: 1, known: 0, ..chase })[0];
+    assert!((8..=44).contains(&c[0]) && c[0] == c[2], "{c:?}"); // and breathes
+    // where it cannot be read, and once they know something, it is grey
+    for game in [chase, Game { heat: 1, known: -1, ..chase }, Game { heat: 1, known: 2, ..chase }] {
+        assert_eq!(star(&fx, game)[0], [90, 90, 90, 255]);
+    }
+    assert_eq!(star(&fx, Game { heat: 6, info: 0, ..chase })[2], empty); // the stars count while there are some
+    assert!(fx.set("star_heat", "false"));
+    assert_eq!(star(&fx, heat), star(&fx, Game::NOON));
+}
+
+#[test]
+fn every_test_shows_its_own_effect_only() {
+    use vice_lights_core::effects::{CLEAR, Led, Leds, Rgba};
+    // six star keys and another one
+    let leds = Leds::new((0..7).map(|i| Led { x: f64::from(i) / 6.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let seen_on = |effect: &str, leds: &Leds| -> Vec<Vec<Rgba>> {
+        let scenes = tour::trial(effect);
+        let mut fx = Settings::default();
+        tour::trial_settings(effect, &mut fx);
+        let mut show = Show::trial();
+        let total: f64 = scenes.iter().map(|s| s.seconds).sum();
+        // twice round, for the second must look like the first
+        (0..(total * 40.0) as i32).map(|i| f64::from(i) / 20.0).map(|t| show.frame(t, Some(&tour::again(&scenes, t).unwrap().game), &fx, leds, None, None).colors).collect()
+    };
+    let seen = |effect: &str| seen_on(effect, &leds);
+    let (off, white, red) = ([0, 0, 0, 255], [255; 4], [255, 0, 0, 255]);
+    let lit = |frame: &Vec<Rgba>, color: Rgba| (0..6).take_while(|&i| frame[i] == color).count();
+    let stars = seen("star_keys");
+    let (first, second) = stars.split_at(stars.len() / 2);
+    for half in [first, second] {
+        for count in 1..=6 {
+            assert!(half.iter().any(|f| lit(f, white) == count && f[count..6].iter().all(|c| *c == off)), "{count} stars");
+        }
+        for state in [[8, 8, 8, 255], [44, 44, 44, 255], [90, 90, 90, 255], [6, 6, 6, 255]] {
+            assert!(half.iter().any(|f| lit(f, state) == 6), "{state:?}");
+        }
+    }
+    assert!(stars.iter().all(|f| f[6] == CLEAR), "nothing behind the stars");
+    assert!(stars.iter().all(|f| f[0][0].abs_diff(f[0][2]) < 5), "no red among them");
+    let heat = seen("star_heat");
+    for count in 1..=6 {
+        assert!(heat.iter().any(|f| lit(f, red) == count));
+    }
+    assert!(heat.iter().any(|f| f[5][0] >= 88 && f[5][0] <= 90) && heat.iter().any(|f| f[5] != off && f[5][0] == 12));
+    assert!(heat.iter().all(|f| f[6] == CLEAR && f[..6].iter().all(|c| c[1] == 0 && c[2] == 0)));
+    // the others go over F1 to F6 as over every key
+    for effect in ["police", "escaped", "low_health"] {
+        assert_eq!(seen(effect), seen_on(effect, &Leds::new((0..7).map(|i| Led { x: f64::from(i) / 6.0, y: 0.0, device: 0 }).collect())));
+    }
+}
+
+#[test]
+fn the_first_star_shows_before_the_game_counts_one() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let star = |game: Game| Show::default().frame(1.5, Some(&game), &starry(), &leds, None, None).colors;
+    let off = [0, 0, 0, 255];
+    // an officer watches and has not called it in: one star flashes, or is steady without flashes
+    let fx = starry();
+    let show_at = |fx: &Settings, game: Game, t: f64| Show::default().frame(t, Some(&game), fx, &leds, None, None).colors;
+    let flashes: Vec<_> = (0..12).map(|i| show_at(&fx, Game { alert: 1, ..Game::NOON }, f64::from(i) / 6.0 + 0.01)).collect();
+    assert!(flashes.iter().all(|c| c[1] == off && [[255; 4], [12, 12, 14, 255]].contains(&c[0])));
+    assert!(flashes.iter().any(|c| c[0][0] == 255) && flashes.iter().any(|c| c[0][0] == 12));
+    assert_eq!(show_at(&Settings { calm: true, ..fx.clone() }, Game { alert: 1, ..Game::NOON }, 1.0)[0], [150, 150, 165, 255]);
+    // hollow and grey have as many as there are, and stars that are left without a chase show nothing
+    assert_eq!(star(Game { alert: 3, known: 0, ..Game::NOON })[..3], [[44, 44, 44, 255], [44, 44, 44, 255], off]);
+    let left = |alert: i64| show_at(&Settings { police: false, ..fx.clone() }, Game { wanted: 1, info: 0, alert, heat: 0, ..Game::NOON }, 1.5);
+    assert_eq!((left(-1)[0], left(2)[0], left(-1)[1]), ([255; 4], [255; 4], off));
+    assert_ne!(left(0)[1], off);
+    assert_eq!(star(Game { wanted: 1, info: 0, alert: 0, heat: 2, known: 1, ..Game::NOON })[..3], [[255, 0, 0, 255], [255, 0, 0, 255], off]);
+    let called = star(Game { alert: 2, ..Game::NOON });
+    assert_eq!((called[0], called[1]), ([90, 90, 90, 255], off));
+    assert_eq!(star(Game { alert: 2, known: 0, ..Game::NOON })[..2], [[44, 44, 44, 255], off]);
+    // grey as long as they look for him, red only afterwards
+    assert_eq!(star(Game { alert: 2, heat: 2, known: 1, ..Game::NOON })[..2], [[90, 90, 90, 255], off]);
+    assert_eq!(star(Game { alert: 0, heat: 2, known: 1, ..Game::NOON })[..3], [[255, 0, 0, 255], [255, 0, 0, 255], off]);
+    assert_eq!(star(Game { alert: 2, wanted: 3, info: 0, ..Game::NOON })[2], [255; 4]);
+    assert_eq!(star(Game { alert: 0, heat: 0, ..Game::NOON }), star(Game::NOON));
+}
+
+#[test]
+fn who_was_seen_flashes_and_is_never_hollow_again() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let (mut show, fx) = (Show::default(), starry());
+    let mut star = |t: f64, info: i64| show.frame(t, Some(&Game { wanted: 2, info, heat: 2, known: 0, ..Game::NOON }), &fx, &leds, None, None).colors[0];
+    assert_eq!((star(1.5, 1), star(1.6, 0)), ([44, 44, 44, 255], [255; 4]));
+    assert_eq!((star(2.0, 1), star(2.6, 1)), ([90, 90, 90, 255], [6, 6, 6, 255]));
+}
+
+#[test]
+fn the_stars_are_those_the_game_draws_where_it_says_so() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let fx = starry();
+    let mut show = Show::default();
+    let mut t = 0.0;
+    // two seconds of it: every colour the first key had after the first moment, and how many keys were lit
+    let mut star = |game: Game| {
+        let (mut all, mut lit) = (vec![], 0);
+        for i in 0..40 {
+            t += 0.05;
+            let colors = show.frame(t, Some(&game), &fx, &leds, None, None).colors;
+            if i > 2 && !all.contains(&colors[0]) {
+                all.push(colors[0]);
+            }
+            lit = colors.iter().filter(|c| c[..3] != [0, 0, 0]).count();
+        }
+        (all, lit)
+    };
+    let (white, grey, red) = ([255; 4], [90, 90, 90, 255], [255, 0, 0, 255]);
+    let game = |screen: i64, count: i64| Game { screen, count, ..Game::NOON };
+    let breathes = |(all, lit): (Vec<[u8; 4]>, usize), low: u8, high: u8| all.len() > 10 && all.iter().all(|c| (low..=high).contains(&c[0])) && lit == 2;
+    // whatever the rest says, which comes later or is wrong, and in the order of a chase
+    assert_eq!(star(Game { alert: 2, known: 2, ..game(1, 2) }), (vec![grey], 2));
+    assert_eq!(star(Game { alert: 2, known: 0, ..game(1, 2) }), (vec![grey], 2)); // for an icon that is not read
+    assert!(breathes(star(Game { alert: 2, wanted: 1, info: 1, known: 0, ..game(6, 2) }), 8, 44));
+    assert_eq!(star(Game { wanted: 1, info: 1, alert: 2, ..game(2, 3) }), (vec![white], 3));
+    assert_eq!(star(Game { wanted: 2, info: 0, known: 3, alert: 3, ..game(1, 2) }), (vec![grey], 2)); // out of sight
+    let (mut away, _) = star(Game { wanted: 2, info: 1, known: 3, alert: 3, ..game(4, 2) });
+    away.sort();
+    assert_eq!(away, [[6, 6, 6, 255], grey]);
+    assert_eq!(star(Game { wanted: 1, info: 0, alert: 0, heat: 3, known: 1, ..game(3, 2) }), (vec![red], 2));
+    assert_eq!(star(Game { heat: 2, known: 2, ..game(5, 2) }), (vec![white], 2));
+    assert!(breathes(star(Game { heat: 3, known: 0, ..game(3, 2) }), 12, 90));
+    let nothing = star(Game { wanted: 1, info: 0, alert: 0, heat: 3, ..game(0, -1) }).0;
+    assert!(!nothing.contains(&white) && !nothing.contains(&red));
+    assert_eq!(star(Game { alert: 1, ..game(0, -1) }).0.len(), 2); // an officer watches
+    // where it does not say how many, by the rest
+    assert_eq!(star(Game { alert: 3, ..game(1, -1) }).1, 2);
+    // shortly before the heat ends the red ones flash, full or hollow
+    let mut full = star(Game { known: 2, blink: true, ..game(3, 1) }).0;
+    let mut faint = star(Game { known: 0, blink: true, ..game(3, 1) }).0;
+    full.sort();
+    faint.sort();
+    assert_eq!((full, faint), (vec![[14, 0, 0, 255], red], vec![[3, 0, 0, 255], [80, 0, 0, 255]]));
+    // and so do white ones
+    let mut full = star(Game { info: 0, blink: true, ..game(2, 2) }).0;
+    let mut faint = star(Game { known: 0, blink: true, ..game(6, 2) }).0;
+    full.sort();
+    faint.sort();
+    assert_eq!((full, faint), (vec![[12, 12, 14, 255], white], vec![[2, 2, 2, 255], [44, 44, 44, 255]]));
+    // without flashes
+    let calm = Settings { calm: true, ..starry() };
+    let still = |game: Game| (0..20).map(|i| Show::default().frame(f64::from(i) / 10.0, Some(&game), &calm, &leds, None, None).colors[0]).all(|c| c == grey || c == red);
+    assert!((0..20).all(|i| Show::default().frame(f64::from(i) / 10.0, Some(&Game { blink: true, ..game(2, 1) }), &calm, &leds, None, None).colors[0] == white));
+    assert!(still(Game { known: 3, blink: true, ..game(3, 1) }) && still(Game { known: 3, ..game(4, 1) }) && still(Game { known: 3, ..game(5, 1) }));
+}

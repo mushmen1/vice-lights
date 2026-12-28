@@ -7,6 +7,10 @@ use crate::sound::Levels;
 
 #[derive(Default)]
 pub struct Show {
+    /// The police have seen the player during this chase: from then on, unseen stars flash where the game does not say itself.
+    seen: bool,
+    /// What the police knew last in this chase, and when that was.
+    info: Option<(i64, f64)>,
     alerts: Alerts,
     director: Director,
 }
@@ -30,6 +34,36 @@ pub struct Frame {
     pub listen: bool,
     /// Whether the picture on the screen can matter.
     pub watch: bool,
+}
+
+const WHITE: Rgba = [255; 4];
+/// They know what he looks like, and do not see him.
+const GREY: Rgba = [90, 90, 90, 255];
+
+/// A star for somebody they do not know: only an outline in the game. A key has none: faint, and it breathes, as the red
+/// one does. What is still is for somebody they know.
+fn hollow(now: f64) -> Rgba {
+    let v = breath(now, 8.0, 44.0);
+    [v, v, v, 255]
+}
+
+/// White and nearly off in turn: an officer watches. No flashes wanted: a steady dim white.
+fn flash(now: f64, fx: &Settings) -> Rgba {
+    match (now * 3.0) as i64 % 2 {
+        _ if fx.calm => [150, 150, 165, 255],
+        0 => WHITE,
+        _ => [12, 12, 14, 255],
+    }
+}
+
+/// Grey and nearly off in turn, slower: he gets away. No flashes wanted: steady.
+fn fading(now: f64, fx: &Settings) -> Rgba {
+    if fx.calm || (now * 2.0) as i64 % 2 == 0 { GREY } else { [6, 6, 6, 255] }
+}
+
+/// A slow, soft swell between two strengths, once in three seconds.
+fn breath(now: f64, low: f64, high: f64) -> u8 {
+    ((low + high) / 2.0 - (high - low) / 2.0 * (now * std::f64::consts::TAU / 3.0).cos()).round() as u8
 }
 
 impl Show {
@@ -62,11 +96,82 @@ impl Show {
         if fx.gradient {
             paint::for_leds(&mut colors);
         }
+        self.seen = match game.screen {
+            2 => true,
+            1 | 4 | 6 => self.seen,
+            0 | 3 | 5 => false,
+            _ => game.wanted > 0 && game.alert != 0 && (self.seen || game.info == 0),
+        };
+        self.info = match (game.wanted, game.info, self.info) {
+            (..=0, ..) => None,
+            // the number of stars can be there a moment before the rest: a chase starts grey
+            (_, ..=-1, None) => Some((1, now)),
+            (_, ..=-1, last) => last,
+            (_, info, _) => Some((info, now)),
+        };
+        if fx.star_keys && let Some((count, lit)) = self.stars(now, game, fx) {
+            for (star, &led) in leds.star_keys().iter().enumerate() {
+                if let Some(color) = colors.get_mut(led) {
+                    *color = if ((star % 6) as i64) < count { lit } else { [0, 0, 0, 255] };
+                }
+            }
+        }
         if game.black {
             // The picture is black: so is everything else
             return Frame { name: "black".into(), looks: Some(looks.black()), colors: vec![[0, 0, 0, 255]; leds.len()], listen, watch };
         }
         let name = if dancing.is_some() && name == "normal" { "music".into() } else { name };
         Frame { name, looks: Some(looks), colors, listen, watch }
+    }
+
+    /// How many stars there are, and the colour of a lit one.
+    fn stars(&self, now: f64, game: &Game, fx: &Settings) -> Option<(i64, Rgba)> {
+        // How many of them, however far the counting has come
+        let count = [game.count, game.wanted, game.alert - 1].into_iter().find(|n| *n > 0).unwrap_or(1).min(6);
+        let grey = || if game.known == 0 { hollow(now) } else { GREY };
+        // shortly before they give up the area the red ones flash, as grey ones do
+        let on = (now * 2.0) as i64 % 2 == 0;
+        let red = || match game.known {
+            known if game.blink && !fx.calm => [match (known, on) { (0, true) => 80, (0, false) => 3, (_, true) => 255, _ => 14 }, 0, 0, 255],
+            0 => [breath(now, 12.0, 90.0), 0, 0, 255],
+            _ => [255, 0, 0, 255],
+        };
+        match game {
+            // The game says itself what it draws: that comes first, and at once
+            Game { screen: 0, .. } => (game.alert == 1).then(|| (1, flash(now, fx))),
+            // grey is for somebody they know something of, also if that is what is not read here: a weapon, the other one
+            // of the two or a camera
+            Game { screen: 1, .. } => Some((count, GREY)),
+            // whatever colour they have, they flash when the game says so
+            Game { screen: 6, blink: true, .. } if !fx.calm => Some((count, if on { [44, 44, 44, 255] } else { [2, 2, 2, 255] })),
+            Game { screen: 6, .. } => Some((count, hollow(now))),
+            Game { screen: 2, blink: true, .. } if !fx.calm => Some((count, if on { WHITE } else { [12, 12, 14, 255] })),
+            Game { screen: 2, .. } => Some((count, WHITE)),
+            Game { screen: 4, .. } => Some((count, fading(now, fx))),
+            // an officer looks at him in the area of the heat: the game itself changes between the two
+            Game { screen: 5, .. } if !fx.calm => fx.star_heat.then_some((count, WHITE)),
+            Game { screen: 3 | 5, .. } => fx.star_heat.then(|| (if game.count > 0 { count } else { game.heat.max(1) }, red())),
+            // stars that are left once no chase runs are none in the game's own picture
+            Game { wanted: 1.., alert: -1 | 1.., .. } => Some((game.wanted, self.star(now, game, fx))),
+            // the first star shows a while before the game counts one, and as long as they look for the player nothing is red
+            Game { alert: 2.., .. } => Some((game.alert - 1, grey())),
+            // the search that goes on: a slow breath once they do not know the player any more
+            Game { heat: 1.., .. } if fx.star_heat => Some((game.heat, red())),
+            Game { alert: 1, .. } => Some((1, flash(now, fx))),
+            _ => None,
+        }
+    }
+
+    /// A lit star as the game draws it: grey until the police saw the player, white while they do, flashing
+    /// once they lost sight. Gold when the game does not say.
+    fn star(&self, now: f64, game: &Game, fx: &Settings) -> Rgba {
+        match self.info.filter(|(_, at)| now - at < 1.5).map_or(-1, |(info, _)| info) {
+            0 => WHITE,
+            // where the game does not say what it draws, who was seen before gets away
+            1 if self.seen => fading(now, fx),
+            1 if game.known == 0 => hollow(now),
+            1 => GREY,
+            _ => [255, 190, 0, 255],
+        }
     }
 }

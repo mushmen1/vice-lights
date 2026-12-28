@@ -61,6 +61,21 @@ pub fn trial(effect: &str) -> Vec<Scene> {
     let hour = |hour| (1.6, Game { hour, ..DAY });
     match effect {
         "police" => play(&[1, 3, 5].map(|wanted| (4.0, Game { wanted, ..NIGHT }))),
+        // one star after the other, a moment without any, and then all six through what the police know: nobody knows
+        // who it was, the same as it flashes, they are on their way, they see the player, they lost sight
+        "star_keys" => {
+            let all = Game { wanted: 6, ..NIGHT };
+            let mut scenes: Vec<_> = (1..=6).map(|wanted| (0.75, Game { wanted, info: 0, ..NIGHT })).collect();
+            scenes.extend([(0.5, NIGHT), (3.0, Game { info: 1, heat: 1, known: 0, ..all }), (2.0, Game { info: 1, screen: 6, count: 6, blink: true, ..all }), (6.0, Game { info: 1, ..all }), (2.5, Game { info: 0, ..all }), (4.0, Game { info: 1, ..all }), (0.5, NIGHT)]);
+            play(&scenes)
+        }
+        // the search dies down star by star, then all six as they are once the police do not know the
+        // player any more, and as they flash shortly before the end
+        "star_heat" => {
+            let mut scenes: Vec<_> = (1..=6).rev().map(|heat| (0.75, Game { heat, known: 1, ..NIGHT })).collect();
+            scenes.extend([(0.5, NIGHT), (6.0, Game { heat: 6, known: 0, ..NIGHT }), (3.0, Game { heat: 6, known: 1, blink: true, ..NIGHT }), (0.5, NIGHT)]);
+            play(&scenes)
+        }
         "low_health" => play(&[(60.0, Game { health: 20, ..NIGHT })]),
         "hit" => play(&[(1.5, NIGHT), (1.0, Game { health: 80, ..NIGHT })]),
         "shots" => play(&[(1.0, NIGHT), (1.0, Game { shots: 1, ..NIGHT }), (1.0, Game { shots: 2, ..NIGHT })]),
@@ -106,6 +121,15 @@ pub fn trial_settings(effect: &str, fx: &mut Settings) {
     fx.enabled = true;
     fx.room = true;
     fx.set(effect, "true");
+    // the stars by themselves, and none over the others
+    let stars = effect.starts_with("star_");
+    (fx.star_keys, fx.star_heat) = (stars, stars);
+    if stars {
+        fx.room = false;
+        for other in ["police", "low_health", "hit", "shots", "blasts", "escaped", "dead", "cash", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior"] {
+            fx.set(other, "false");
+        }
+    }
     fx.sound = effect.starts_with("sound");
     fx.ambilight = effect == "ambilight";
     if fx.sound {

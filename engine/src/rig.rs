@@ -73,6 +73,10 @@ pub trait Backend: Send {
     fn name(&self) -> &'static str;
     /// The lights that take part, with devices counted from 0.
     fn leds(&self) -> Vec<Led>;
+    /// The lights of the keys F1 to F6, by their number in `leds`.
+    fn star_keys(&self) -> Vec<usize> {
+        vec![]
+    }
     /// Every device it reaches, also those switched off.
     fn describe(&self) -> Vec<Device>;
     /// One colour for each light. False when the way is lost.
@@ -134,12 +138,13 @@ impl Rig {
     }
 
     fn count(&mut self) {
-        let mut all: Vec<Led> = vec![];
+        let (mut all, mut stars): (Vec<Led>, _) = (vec![], vec![]);
         for backend in &self.backends {
             let first = all.last().map_or(0, |l| l.device + 1);
+            stars.extend(backend.star_keys().into_iter().map(|i| i + all.len()));
             all.extend(backend.leds().into_iter().map(|l| Led { device: l.device + first, ..l }));
         }
-        self.leds = Leds::new(all);
+        self.leds = Leds::new(all).with_star_keys(stars);
     }
 
     /// False when one of the ways was lost; the lights are counted anew then.

@@ -47,7 +47,7 @@ pub fn defaults() -> Value {
         },
         "effects": {
             "enabled": true, "calm": false, "room": true, "gradient": true, "announce": true, "room_brightness": 100, "pc_brightness": 100,
-            "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
+            "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "star_keys": false, "star_heat": true, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
             "sound": true, "sound_radio": true, "sound_indoors": true, "ambilight": false, "ambilight_screen": 0,

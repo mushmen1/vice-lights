@@ -303,6 +303,8 @@ const DE = {
   "Not used": "Nicht benutzt", "Show": "Zeigen", "no colour": "ohne Farbe", "group": "Gruppe", "empty": "leer",
   "No lights found.": "Keine Lichter gefunden.",
   "Police": "Polizei", "Red and blue, faster with more stars": "Rot und Blau, schneller mit mehr Sternen",
+  "Stars on F1-F6": "Sterne auf F1-F6", "Your wanted stars, grey, white or flashing as in the game": "Deine Fahndungssterne, grau, weiß oder blinkend wie im Spiel",
+  "Red stars": "Rote Sterne", "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away": "Auch auf F1 bis F6, solange die Polizei die Gegend überwacht. Aus: Nur die roten fehlen",
   "Low health": "Wenig Gesundheit", "A red heartbeat": "Ein roter Herzschlag", "Hit": "Treffer", "A short amber flash": "Ein kurzer bernsteinfarbener Blitz", "Shots": "Schüsse", "A short pale flash when you shoot": "Ein kurzer heller Blitz, wenn du schießt", "Explosions": "Explosionen", "A ball of fire when something explodes nearby": "Ein Feuerball, wenn in der Nähe etwas explodiert", "Shots: strength": "Schüsse: Stärke", "Explosions: strength": "Explosionen: Stärke",
   "Character switch": "Figurenwechsel", "Teal and pink circle around each other, then Jason's teal or Lucia's pink fills the room": "Türkis und Pink umkreisen sich, dann füllt Jasons Türkis oder Lucias Pink den Raum",
   "Cops lost": "Polizei abgehängt", "A green wave from the floor to the ceiling": "Eine grüne Welle vom Boden zur Decke",
@@ -453,7 +455,7 @@ const DE = {
   "In clubs": "In Clubs", "Indoors, where music with a steady bass plays": "Drinnen, wo Musik mit durchgehendem Bass läuft",
 };
 const FX = {
-  "fx-alerts": [["police", "Police", "Red and blue, faster with more stars"], ["low_health", "Low health", "A red heartbeat"],
+  "fx-alerts": [["police", "Police", "Red and blue, faster with more stars"], ["star_keys", "Stars on F1-F6", "Your wanted stars, grey, white or flashing as in the game"], ["star_heat", "Red stars", "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away"], ["low_health", "Low health", "A red heartbeat"],
     ["hit", "Hit", "A short amber flash"], ["shots", "Shots", "A short pale flash when you shoot"], ["blasts", "Explosions", "A ball of fire when something explodes nearby"], ["escaped", "Cops lost", "A green wave from the floor to the ceiling"],
     ["dead", "Wasted", "The room goes dark red"], ["cash", "Money", "Gold when your wallet grows"],
     ["character", "Character switch", "Teal and pink circle around each other, then Jason's teal or Lucia's pink fills the room"]],
@@ -567,7 +569,7 @@ const save = (changes) => {
 
 function build() {
   for (const [id, list] of Object.entries(FX))
-    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^sound_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}</div>`).join("");
+    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^(sound|star)_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}</div>`).join("");
   // Dragging a light in the picture of the room. Dropped outside the picture, the light is no longer used.
   document.addEventListener("pointerdown", (e) => {
     const lamp = e.target.closest(".lamp"); if (!lamp) return;
@@ -753,7 +755,8 @@ function draw() {
   const there = { pc: hasPc, sky: hasRoom && c.roles.sky.length, lamps: hasRoom && (c.roles.left.length || c.roles.right.length), floor: hasRoom && c.roles.floor.length };
   const half = (st.pc_halves || []).map(glow);
   const lit = { sky: shade(looks.sky), lamps: shade(looks.left || looks.right), floor: shade(looks.floor) };
-  const placesOf = (k) => fx[(k.startsWith("sound") ? "sound" : k) + "_at"];
+  // the stars have no places of their own: they are on the keyboard
+  const placesOf = (k) => k.startsWith("star_") ? ["pc"] : fx[(k.startsWith("sound") ? "sound" : k) + "_at"];
   // A place in the colour it has right now
   const tint = (p) => { if (!there[p]) return ""; if (p === "pc" && half.some(Boolean)) { const [a, b] = half.map((h) => `rgb(${(h || [42, 33, 53]).join(",")})`); return ` style="background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 3px #000"`; }
     const rgb = lit[p]; return rgb ? ` style="background:rgb(${rgb.join(",")});color:${ink(rgb)}"` : ""; };

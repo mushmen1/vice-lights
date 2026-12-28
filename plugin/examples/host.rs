@@ -49,7 +49,11 @@ extern "C" fn capability(_: *mut c_void, _: Str, out: *mut i32) -> i32 {
 }
 extern "C" fn invoke(_: *mut c_void, hash: u64, c: *mut NativeCall) -> i32 {
     let c = unsafe { &mut *c };
-    let name = NAMES.lock().unwrap()[hash as usize - 1].clone();
+    // what is asked for by its number has none here
+    let Some(name) = NAMES.lock().unwrap().get(hash as usize - 1).cloned() else {
+        c.returns = Default::default();
+        return OK;
+    };
     let args = &c.args[..c.arg_count as usize];
     // The number of cells each function takes, as in the script this plugin replaces
     let (cells, first): (usize, Option<[u64; 2]>) = match name.as_str() {

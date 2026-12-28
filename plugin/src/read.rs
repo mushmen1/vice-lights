@@ -76,6 +76,12 @@ fn other_name(name: &str) -> Option<&'static str> {
     })
 }
 
+/// LAW::_HAS_LAW_LOST_TRACK_OF_PED, by its number: loaders name it differently (build 1.0.2.1).
+const WANTED_INFO: u64 = 0x67F5_50CE_A206_9617;
+
+/// LAW::_GET_EVASION_STATE_FOR_PED: the figure, which of the chases, and whether one that is over counts.
+const EVASION: u64 = 0x336F_F3B1_61B9_577A;
+
 /// An explosion within this many metres shows.
 const NEAR: f32 = 60.0;
 
@@ -114,6 +120,8 @@ pub struct Reader {
     /// ViceHook tells of the stars, vehicles and the player's figure: the game is not asked for them, except
     /// in one round of many, to see that nothing was missed.
     told: bool,
+    /// The stars on the keys are wanted: the game is asked what the police know as well.
+    pub stars: bool,
     /// Everything is read, as at the start.
     all: bool,
     /// How often the game said something else than the events.
@@ -126,7 +134,7 @@ pub struct Reader {
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, stars: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -165,6 +173,28 @@ impl Reader {
             Event::Died => self.game.health = 0,
             Event::Spawned => self.renew = true,
         }
+    }
+
+    /// The player's figure as the game gives it now, not as it was a while ago.
+    pub fn figure(&self, host: &Host) -> Option<[u64; 2]> {
+        host.call(self.natives.player?, &[]).ok().map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0])
+    }
+
+    /// The stars the game draws, how many, and whether they flash. The game as it is with that.
+    pub fn drawn(&mut self, screen: i64, count: i64, blink: bool) -> Game {
+        self.game.blink = blink;
+        (self.game.screen, self.game.count) = (screen, if screen > 0 { count } else { -1 });
+        self.game
+    }
+
+    /// What the police know: the heat, what of the player, and what only begins.
+    /// `over`: no chase runs any more. The game as it is with that.
+    pub fn law(&mut self, law: crate::heat::Law, over: bool) -> Game {
+        if over && self.game.info == 0 {
+            self.game.info = 1;
+        }
+        (self.game.heat, self.game.known, self.game.alert) = (law.heat, law.known, law.alert);
+        self.game
     }
 
     /// Whether to ask the game for what ViceHook tells.
@@ -234,6 +264,8 @@ impl Reader {
                     self.missed += u32::from(compares && stars != g.wanted);
                     g.wanted = stars;
                 }
+                g.info = if self.stars && g.wanted > 0 { int(Some(WANTED_INFO), &ped) } else { -1 };
+                g.evasion = if self.stars && (g.wanted > 0 || g.alert > 1) { int(Some(EVASION), &[a, b, 0, 0]) } else { -1 };
             }
             Part::Vehicle => {
                 if asks {
@@ -370,6 +402,17 @@ pub mod tests {
         PED.set(9);
         (0..ORDER.len() * 6).for_each(|_| _ = reader.step(&host));
         assert_eq!(reader.ped, Some([9, 1]));
+    }
+
+    #[test]
+    fn a_chase_that_is_over_is_no_sight_of_the_player() {
+        let mut reader = Reader::new(Natives::find(&host()).0);
+        let law = crate::heat::Law { heat: 0, known: 0, alert: 0 };
+        let mut info = |info: i64, over: bool| {
+            (reader.game.wanted, reader.game.info) = (1, info);
+            reader.law(law, over).info
+        };
+        assert_eq!([info(0, false), info(0, true), info(1, true), info(-1, true)], [0, 1, 1, -1]);
     }
 
     #[test]

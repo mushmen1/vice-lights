@@ -83,6 +83,10 @@ settings! {
     /// No flashes: for people who are sensitive to flashing light.
     calm: bool = false,
     police: bool = true,
+    /// The stars on the keys F1 to F6 of a keyboard. They are read out of the game's memory: only for who wants it.
+    star_keys: bool = false,
+    /// ... in red as well, while the police still watch the area.
+    star_heat: bool = true,
     /// Seconds between red and blue in the room; never under 0.4.
     police_seconds: f64 = 0.5,
     low_health: bool = true,
