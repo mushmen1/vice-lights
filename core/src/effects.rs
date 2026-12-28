@@ -6,6 +6,7 @@ use crate::game::{Game, JASON, LUCIA};
 use crate::paint::{self, Paint};
 use crate::settings::{Places, Settings};
 use crate::sound::{BANDS, Levels};
+use crate::station;
 
 /// Frames per second the lights are meant to run at.
 pub const FPS: u32 = 20;
@@ -746,7 +747,14 @@ impl Director {
         add(fx.neon && night, fx.neon_at, Places::LAMPS, pair([0.90, 0.87, 0.83, 0.87][drift], [0.50, 0.53, 0.58, 0.53][drift], 170.0), Paint::Neon);
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
-        add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        let known = station::find(g.radio);
+        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        if let Some(station) = known {
+            // the lamps drift slowly between the two
+            let k = [0.0, 0.15, 0.3, 0.15][drift];
+            let part = |k: f64| look(station.color(k, (t / 6.0).trunc() * 6.0), 190.0, 4.0);
+            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(k), right: part(1.0 - k), sky: part(k), floor: part(1.0 - k) }, Paint::Station(station, fx.calm));
+        }
         // Blue all around, white clouds in the pattern. Only a vehicle in the air counts: under a boat the ground is deep
         let color = if night { [15, 60, 190] } else { [60, 160, 255] };
         let high = g.chute || (g.vehicle && g.air && g.height >= HIGH);

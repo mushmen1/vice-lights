@@ -1,6 +1,7 @@
 //! What the tour plays without the game.
 use crate::game::{Game, JASON, LUCIA};
 use crate::settings::Settings;
+use crate::station::hash;
 
 pub struct Scene {
     pub seconds: f64,
@@ -74,7 +75,8 @@ pub fn trial(effect: &str) -> Vec<Scene> {
         }
         "sky" => play(&[5, 7, 9, 12, 16, 18, 19, 20, 21, 23].map(hour)),
         "neon" => play(&[(60.0, NIGHT)]),
-        "radio" => play(&[305, 130, 77].map(|radio| (4.0, Game { vehicle: true, radio, ..DAY }))),
+        // one station for each way to move
+        "radio" => play(&["radio_flash_fm", "radio_honey_fm", "radio_v_rock", "radio_cocoteo_fm", "radio_leonida_jazz", "radio_wktt", "radio_kaleidoscope"].map(|id| (4.0, Game { vehicle: true, radio: hash(id), ..DAY }))),
         "speed" => play(&[0, 50, 100, 150, 200, 100].map(|speed| (1.5, Game { vehicle: true, speed, ..NIGHT }))),
         "damage" => play(&[100, 35, 20, 4].map(|engine| (3.0, Game { vehicle: true, speed: 60, engine, ..NIGHT }))),
         "flying" => play(&[(6.0, Game { chute: true, ..DAY }), (4.0, Game { chute: true, ..NIGHT }), (2.0, DAY)]),

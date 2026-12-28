@@ -3,6 +3,8 @@ use std::f64::consts::PI;
 
 use crate::effects::{AMBER, BLACK, BLUE, GOLD, GREEN, Led, RED, Rgb, Rgba, hue, mix, solid, wave, whole};
 
+use crate::station::{Moves, Station};
+
 /// An effect of the game's world, with what it needs to know.
 pub enum Paint {
     /// Colour and brightness of the sky now and two hours later.
@@ -15,8 +17,10 @@ pub enum Paint {
     Wind(f64),
     Interior,
     Neon,
-    /// The station's colour.
+    /// The colour of a station that is not known.
     Radio(f64),
+    /// One that is. True: no flashes.
+    Station(&'static Station, bool),
     /// 0 to 1, of the top speed.
     Speed(f64),
     /// Seconds since the bolt.
@@ -105,6 +109,35 @@ impl Paint {
                 full(hue(0.92 - 0.42 * (x + 0.08 * (t / 3.0).sin()).clamp(0.0, 1.0)), 0.08 + 0.8 * sign)
             }
             Self::Radio(h) => full(hue(h + 0.35 * x + 0.03 * (t / 2.0).sin()), 0.12 + 0.7 * turn(x * 1.5 + y * 0.3 - t / 2.5)),
+            Self::Station(station, calm) => {
+                let moves = if calm && station.moves != Moves::Rainbow { Moves::Wave } else { station.moves };
+                let pulse = (1.0 - t.rem_euclid(1.0)).powf(1.6);
+                let (color, k) = match moves {
+                    Moves::Pulse => (turn(x * 0.5 + y * 0.2 - t / 8.0), 0.2 + 0.8 * pulse),
+                    Moves::Rainbow => return full(hue(x - t / 6.0), if calm { 0.7 } else { 0.35 + 0.65 * pulse }),
+                    Moves::Bass => {
+                        // two beats, the second one softer
+                        let (out, since) = (far(led, tall), t.rem_euclid(1.2));
+                        let beat = (-since * 3.0).exp() + if since > 0.45 { 0.7 * (-(since - 0.45) * 4.0).exp() } else { 0.0 };
+                        (out, 0.08 + 0.92 * ((beat * 1.2 - out) * 3.0).clamp(0.0, 1.0))
+                    }
+                    Moves::Shards => {
+                        // Each light has its own turns, and only some of them count
+                        let own = (x * 22.0).floor() + (y * 6.0).floor() * 31.0;
+                        let turns = t * 2.5 + chance(own) * 3.0;
+                        let (n, since) = (turns.floor(), turns.fract());
+                        let lit = chance(own * 7.0 + n * 13.0) > 0.62;
+                        (chance(own * 3.0 + n), 0.1 + if lit { 0.9 * (1.0 - since) } else { 0.0 })
+                    }
+                    Moves::Sway => {
+                        let at = 0.5 + 0.42 * (2.0 * PI * t / 2.4).sin();
+                        (x, 0.15 + 0.85 * (1.0 - (x - at).abs() * 2.4).max(0.0))
+                    }
+                    Moves::Wave => (turn(x * 0.7 - t / 9.0), 0.2 + 0.8 * turn(x + y * 0.3 - t / 6.0)),
+                    Moves::Voice => (((x - 0.4) / 0.2).clamp(0.0, 1.0), 0.45 + 0.35 * smooth_chance(t * 4.0) * turn(t / 3.1)),
+                };
+                full(station.color(color, t), k)
+            }
             Self::Speed(k) => {
                 // A gauge that fills up: along a strip, and in the lowest row of a keyboard
                 if tall && y < 0.8 {

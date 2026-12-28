@@ -54,13 +54,13 @@ extern "C" fn invoke(_: *mut c_void, hash: u64, c: *mut NativeCall) -> i32 {
     // The number of cells each function takes, as in the script this plugin replaces
     let (cells, first): (usize, Option<[u64; 2]>) = match name.as_str() {
         "PLAYER_PED_ID" => (0, None),
-        "GET_CLOCK_HOURS" | "GET_CLOCK_MINUTES" | "GET_RAIN_LEVEL" | "_GET_PLAYER_RADIO_STATION_HASH" => (0, None),
+        "GET_CLOCK_HOURS" | "GET_CLOCK_MINUTES" | "GET_RAIN_LEVEL" | "_GET_PLAYER_RADIO_STATION_HASH" | "_GET_LOCAL_PLAYER_RADIO_IS_ON" => (0, None),
         "GET_WIND_SPEED" | "GET_SNOW_LEVEL" | "IS_SCREEN_FADED_OUT" | "IS_SCREEN_FADING_OUT" | "IS_PLAYER_SWITCH_IN_PROGRESS" => (0, None),
         "VI_GET_PLAYER_CHARACTER_HASH" => (1, None),
         "IS_EXPLOSION_IN_SPHERE" => (4, None),
         "GET_ENTITY_COORDS" => (3, Some(PED)),
         "GET_ENTITY_SPEED" | "IS_VEHICLE_SIREN_ON" | "IS_ENTITY_IN_AIR" | "GET_VEHICLE_ENGINE_HEALTH" => (2, Some(CAR)),
-        "GET_ENTITY_HEIGHT_ABOVE_GROUND" => (3, Some(CAR)),
+        "GET_ENTITY_HEIGHT_ABOVE_GROUND" | "_GET_ENTITY_RADIO_IS_ON" => (3, Some(CAR)),
         "STAT_ID_GET_FLOAT" | "STAT_ID_GET_INT" => (2, None),
         "DISABLE_CONTROL_ACTION" => (3, None),
         "GET_ENTITY_MAX_HEALTH" | "GET_VEHICLE_PED_IS_USING" | "IS_SPECIAL_ABILITY_ACTIVE" => (3, Some(PED)),
