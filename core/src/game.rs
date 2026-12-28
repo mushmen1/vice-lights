@@ -22,6 +22,8 @@ pub struct Game {
     pub count: i64,
     /// The stars it draws flash. `screen` has that for the grey ones already.
     pub blink: bool,
+    /// 1 while the police are arresting the player, 2 once they have him, else 0.
+    pub arrest: i64,
     /// The game's own state of the chase, 0 to 6: more than 0 while one runs. -1 unknown.
     pub evasion: i64,
     pub health: i64,
@@ -72,7 +74,7 @@ pub const LUCIA: i64 = 0xD058_819F;
 impl Game {
     /// No game yet.
     pub const NONE: Self = Self {
-        paused: false, wanted: 0, info: -1, heat: -1, known: -1, alert: -1, screen: -1, count: -1, blink: false, evasion: -1, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
+        paused: false, wanted: 0, info: -1, heat: -1, known: -1, alert: -1, screen: -1, count: -1, blink: false, arrest: 0, evasion: -1, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
         siren: false, radio: 0, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };

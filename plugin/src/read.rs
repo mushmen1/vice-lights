@@ -120,8 +120,8 @@ pub struct Reader {
     /// ViceHook tells of the stars, vehicles and the player's figure: the game is not asked for them, except
     /// in one round of many, to see that nothing was missed.
     told: bool,
-    /// The stars on the keys are wanted: the game is asked what the police know as well.
-    pub stars: bool,
+    /// The stars on the keys or the arrest are wanted: the game is asked what the police know as well.
+    pub police: bool,
     /// Everything is read, as at the start.
     all: bool,
     /// How often the game said something else than the events.
@@ -134,7 +134,7 @@ pub struct Reader {
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, stars: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, police: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -180,9 +180,10 @@ impl Reader {
         host.call(self.natives.player?, &[]).ok().map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0])
     }
 
-    /// The stars the game draws, how many, and whether they flash. The game as it is with that.
-    pub fn drawn(&mut self, screen: i64, count: i64, blink: bool) -> Game {
-        self.game.blink = blink;
+    /// The stars the game draws, how many, whether they flash, and whether the police have the player. The game as it
+    /// is with that.
+    pub fn drawn(&mut self, screen: i64, count: i64, blink: bool, arrest: i64) -> Game {
+        (self.game.blink, self.game.arrest) = (blink, arrest);
         (self.game.screen, self.game.count) = (screen, if screen > 0 { count } else { -1 });
         self.game
     }
@@ -264,8 +265,8 @@ impl Reader {
                     self.missed += u32::from(compares && stars != g.wanted);
                     g.wanted = stars;
                 }
-                g.info = if self.stars && g.wanted > 0 { int(Some(WANTED_INFO), &ped) } else { -1 };
-                g.evasion = if self.stars && (g.wanted > 0 || g.alert > 1) { int(Some(EVASION), &[a, b, 0, 0]) } else { -1 };
+                g.info = if self.police && g.wanted > 0 { int(Some(WANTED_INFO), &ped) } else { -1 };
+                g.evasion = if self.police && (g.wanted > 0 || g.alert > 1) { int(Some(EVASION), &[a, b, 0, 0]) } else { -1 };
             }
             Part::Vehicle => {
                 if asks {

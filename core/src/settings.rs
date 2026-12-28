@@ -98,6 +98,8 @@ settings! {
     blasts: bool = true,
     escaped: bool = true,
     dead: bool = true,
+    /// The police caught the player. Read out of the game's memory, too.
+    busted: bool = false,
     cash: bool = true,
     /// From Jason to Lucia and back.
     character: bool = true,
@@ -138,6 +140,7 @@ settings! {
     blasts_at: Places = Places::ALL,
     escaped_at: Places = Places::ALL,
     dead_at: Places = Places::ALL,
+    busted_at: Places = Places::ALL,
     cash_at: Places = Places::LAMPS.and(Places::FLOOR),
     character_at: Places = Places::ALL,
     sky_at: Places = Places::ROOM,

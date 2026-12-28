@@ -109,7 +109,9 @@ impl Show {
             (_, ..=-1, last) => last,
             (_, info, _) => Some((info, now)),
         };
-        if fx.star_keys && let Some((count, lit)) = self.stars(now, game, fx) {
+        // The bars of an arrest go over the stars as well
+        let bars = self.alerts.is_busted() && fx.busted_at.has(Places::PC);
+        if fx.star_keys && !bars && let Some((count, lit)) = self.stars(now, game, fx) {
             for (star, &led) in leds.star_keys().iter().enumerate() {
                 if let Some(color) = colors.get_mut(led) {
                     *color = if ((star % 6) as i64) < count { lit } else { [0, 0, 0, 255] };

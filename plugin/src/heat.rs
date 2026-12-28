@@ -42,6 +42,17 @@ const SIGHTED: usize = 0x5F84;
 const HERE: usize = 0xCC8D;
 /// The stars. The game's own question for them says 0 as long as nobody confirmed the chase.
 const LEVEL: usize = 0x5F2C;
+/// Bit 1: the police are arresting him. The game's own IS_PLAYER_BEING_ARRESTED looks here.
+const ARREST: usize = 0xCCC0;
+
+/// The part of a figure that leads to the player, by the figure's number: only what this code would do is done, with
+/// the three addresses in it. The player there is 0 while he plays, 1 dead, 2 arrested.
+const PLAYER: (usize, &[u8; 72]) = (0x04DA_6540, &[
+    0x89, 0xC8, 0x25, 0, 0, 0x3E, 0, 0x3D, 0, 0, 0x06, 0, 0x75, 0x3A, 0x81, 0xE1, 0xFF, 0xFF, 0x01, 0, 0x0F, 0xAF, 0x0D, 0x71, 0x89, 0xE1, 0x05, 0x48, 0x8B, 0x05, 0x76, 0x89, 0xE1, 0x05, 0x83, 0xC1, 0x33, 0x0F, 0xB7, 0x04, 0x48, 0x48,
+    0x3D, 0xFF, 0xFF, 0, 0, 0x74, 0x17, 0x48, 0x8B, 0x0D, 0x70, 0x89, 0xE1, 0x05, 0x48, 0x0F, 0xAF, 0x81, 0x38, 0x03, 0, 0, 0x48, 0x03, 0x81, 0x30, 0x03, 0, 0, 0xC3,
+]);
+const PARTS: [usize; 3] = [0x0ABB_EECC, 0x0ABB_EED8, 0x0ABB_EEE8];
+
 /// What the game's scripts say of the stars on the screen: SET_UI_STATE_COLOUR, _SET_UI_STATE and the byte beside them
 /// write into the object behind the first address, _SET_WANTED_RESPONSE_MODE to the last. Each with the code that writes.
 const SCREEN: usize = 0x0AB7_3228;
@@ -157,6 +168,16 @@ pub fn game() -> Result<usize, &'static str> {
     if starts(FIGURE) && starts(COMPONENT) && starts(CRIMES) && on { Ok(base) } else { Err("the game's code is not as expected") }
 }
 
+/// How the player is, for the figure of this number. Nothing is called.
+fn player(base: usize, [step, table, parts]: [usize; 3], id: u32) -> Option<i64> {
+    bytes::<72>(base + PLAYER.0).filter(|code| code == PLAYER.1)?;
+    let place = (id & 0x1_FFFF).wrapping_mul(number(base + step)?).wrapping_add(0x33);
+    let which = bytes(address(base + table)? + place as usize * 2).map(u16::from_le_bytes).filter(|n| *n != 0xFFFF)?;
+    let parts = address(base + parts)?;
+    let part = address(parts + 0x330)?.checked_add(address(parts + 0x338)?.checked_mul(usize::from(which))?)?;
+    number(address(part + 0x1080)? + 0xB8).map(|n| i64::from(n as i32))
+}
+
 /// What the game keeps of the player's crimes. -1: not known.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Crimes {
@@ -166,14 +187,27 @@ pub struct Crimes {
     /// The lowest four bits of `HERE`.
     pub here: i64,
     pub level: i64,
+    /// 1 while they arrest him.
+    pub arrest: i64,
+    /// The player: 0 plays, 1 dead, 2 arrested.
+    pub player: i64,
 }
 
 impl Crimes {
-    const NONE: Self = Self { chase: -1, reported: -1, sighted: -1, here: -1, level: -1 };
+    const NONE: Self = Self { arrest: -1, player: -1, chase: -1, reported: -1, sighted: -1, here: -1, level: -1 };
 
     fn of(at: usize) -> Self {
         let runs = |place: usize| number(at + place).map_or(-1, |c| i64::from(c & NO_CHASE != NO_CHASE));
-        Self { chase: CHASES.map(runs).into_iter().max().unwrap_or(-1), reported: runs(REPORTED), sighted: number(at + SIGHTED).map_or(-1, |n| i64::from(n as i32)), here: bytes::<1>(at + HERE).map_or(-1, |b| i64::from(b[0] & 15)), level: number(at + LEVEL).map_or(-1, |n| i64::from(n as i32)) }
+        Self { player: -1, arrest: bytes::<1>(at + ARREST).map_or(-1, |b| i64::from(b[0] >> 1 & 1)), chase: CHASES.map(runs).into_iter().max().unwrap_or(-1), reported: runs(REPORTED), sighted: number(at + SIGHTED).map_or(-1, |n| i64::from(n as i32)), here: bytes::<1>(at + HERE).map_or(-1, |b| i64::from(b[0] & 15)), level: number(at + LEVEL).map_or(-1, |n| i64::from(n as i32)) }
+    }
+
+    /// As `Game::arrest` has it.
+    pub fn hands(&self) -> i64 {
+        match self {
+            Self { player: 2, .. } => 2,
+            Self { arrest: 1, .. } => 1,
+            _ => 0,
+        }
     }
 
     /// Whether no chase runs. With stars that are left the game then says that the police did not lose the player, for
@@ -251,6 +285,8 @@ pub struct Heat {
     last: Law,
     tier: i64,
     pub crimes: Crimes,
+    /// The number of the player's figure.
+    figure: Option<u32>,
     answers: Answers,
     pub notes: Notes,
     /// Whether the code that writes the stars on the screen is as expected.
@@ -267,7 +303,7 @@ impl Heat {
     pub fn new() -> Self {
         let game = game();
         let same = |base: &usize| [COLOUR, COUNT, ACTIVE, PHASE].iter().all(|(at, code)| bytes::<32>(base + at).is_some_and(|b| b.starts_with(code)));
-        Self { game, screen: game.ok().filter(same), notes: Notes::NONE, drawn: -1, unclear: 0, clear: false, asked: -1, turn: 0, close: None, last: Law::UNKNOWN, tier: -1, crimes: Crimes::NONE, answers: Answers::default() }
+        Self { game, screen: game.ok().filter(same), notes: Notes::NONE, drawn: -1, unclear: 0, clear: false, asked: -1, turn: 0, close: None, last: Law::UNKNOWN, tier: -1, crimes: Crimes::NONE, figure: None, answers: Answers::default() }
     }
 
     /// For the log.
@@ -285,6 +321,10 @@ impl Heat {
         self.notes.blink = screen.and_then(|s| bytes::<1>(s + 0x3132)).map_or(-1, |b| i64::from(b[0]));
         self.notes.phase = number(base + PHASE_AT).map_or(-1, |n| i64::from(n as i32));
         self.judge();
+        // While they arrest him it is a matter of moments, and this only reads
+        if self.crimes.hands() > 0 && let Some(now) = self.figure.and_then(|id| player(base, PARTS, id)) {
+            self.crimes.player = now;
+        }
     }
 
     /// The scripts write one value after the other: for a moment they need not go together.
@@ -320,8 +360,8 @@ impl Heat {
         if !close && self.turn % 3 != 1 {
             return self.last; // nothing is going on: a little less often is enough
         }
-        let (raw, crimes) = figure.and_then(|figure| unsafe { Self::of(base, figure) }).unwrap_or(((-1, -1), Crimes::NONE));
-        (self.tier, self.crimes) = (raw.0, crimes);
+        let (raw, crimes, id) = figure.and_then(|figure| unsafe { Self::of(base, figure) }).map_or(((-1, -1), Crimes::NONE, None), |(raw, crimes, id)| (raw, crimes, Some(id)));
+        (self.tier, self.crimes, self.figure) = (raw.0, crimes, id);
         let alert = drawn_alert(crimes.alert(wanted, evasion), self.drawn, crimes.level);
         if alert <= 1 && raw.0 <= 0 {
             self.answers = Answers::default();
@@ -338,7 +378,7 @@ impl Heat {
         self.last
     }
 
-    unsafe fn of(base: usize, figure: [u64; 2]) -> Option<((i64, i64), Crimes)> {
+    unsafe fn of(base: usize, figure: [u64; 2]) -> Option<((i64, i64), Crimes, u32)> {
         let handle = Handle(figure);
         let object: unsafe extern "system" fn(*const Handle) -> usize = unsafe { std::mem::transmute(base + FIGURE.0) };
         let object = Some(unsafe { object(&handle) }).filter(|o| *o != 0)?;
@@ -347,7 +387,9 @@ impl Heat {
             let part: unsafe extern "system" fn(u32) -> usize = unsafe { std::mem::transmute(base + at) };
             Some(unsafe { part(id) }).filter(|p| *p != 0)
         };
-        Some((part(COMPONENT.0).map_or((-1, -1), records), part(CRIMES.0).map_or(Crimes::NONE, Crimes::of)))
+        let mut crimes = part(CRIMES.0).map_or(Crimes::NONE, Crimes::of);
+        crimes.player = player(base, PARTS, id).unwrap_or(-1);
+        Some((part(COMPONENT.0).map_or((-1, -1), records), crimes, id))
     }
 }
 
@@ -430,7 +472,7 @@ mod tests {
             state[at..at + 4].copy_from_slice(&[0xFF, 0xFF, 1, 0]);
         }
         let of = |state: &[u8]| Crimes::of(state.as_ptr() as usize);
-        assert_eq!(of(&state), Crimes { chase: 0, reported: 0, sighted: 0, here: 0, level: 0 });
+        assert_eq!(of(&state), Crimes { chase: 0, reported: 0, sighted: 0, here: 0, level: 0, arrest: 0, player: -1 });
         assert!(of(&state).alert(0, -1) == 0 && of(&state).over(-1) && !Crimes::NONE.over(-1));
         // stars that are left are over, unless the state of a chase says otherwise
         assert_eq!((of(&state).alert(1, 0), of(&state).alert(1, 1), Crimes::NONE.alert(1, 0)), (0, -1, -1));
@@ -503,12 +545,40 @@ mod tests {
         }
     }
 
+    #[test]
+    fn an_arrest_is_read_where_the_game_keeps_it() {
+        let mut state = vec![0u8; ARREST + 8];
+        for (byte, right) in [(0, 0), (2, 1), (0xFD, 0), (0xFF, 1)] {
+            state[ARREST] = byte;
+            assert_eq!(Crimes::of(state.as_ptr() as usize).hands(), right);
+        }
+        assert_eq!([(1, 0), (1, 2), (0, 2), (0, 1), (-1, -1)].map(|(arrest, player)| Crimes { arrest, player, ..Crimes::NONE }.hands()), [1, 2, 2, 0, 0]);
+        // the figure's number leads to a part, that to the player
+        let mut image = vec![0u8; PLAYER.0 + 72];
+        let base = image.as_ptr() as usize;
+        let put = |to: &mut [u8], at: usize, n: usize| to[at..at + 8].copy_from_slice(&n.to_le_bytes());
+        let (mut table, mut parts, mut all, mut him) = (vec![0u8; 0x400], vec![0u8; 0x340], vec![0u8; 0x1100 * 3], vec![0u8; 0xC0]);
+        him[0xB8] = 2;
+        table[(5 * 0x40 + 0x33) * 2] = 2; // the figure 5 has the part 2
+        table[(6 * 0x40 + 0x33) * 2..][..2].fill(0xFF); // and 6 none
+        put(&mut all, 0x1100 * 2 + 0x1080, him.as_ptr() as usize);
+        put(&mut parts, 0x330, all.as_ptr() as usize);
+        put(&mut parts, 0x338, 0x1100);
+        image[0x100] = 0x40;
+        put(&mut image, 0x110, table.as_ptr() as usize);
+        put(&mut image, 0x120, parts.as_ptr() as usize);
+        let at = [0x100, 0x110, 0x120];
+        assert_eq!(player(base, at, 0x6_0005), None); // the code is another
+        image[PLAYER.0..].copy_from_slice(PLAYER.1);
+        assert_eq!([player(base, at, 0x6_0005), player(base, at, 0x6_0006), player(base, at, 0x6_0007)], [Some(2), None, None]);
+    }
+
     /// The end of the chase of 22:38: the stars were red, the chase still in the books, and they knew his clothes in the
     /// heat but not in the chase. The keys breathed for 25 seconds.
     #[test]
     fn red_stars_go_by_what_the_heat_knows() {
         let given = [1, 1, 1, 1, 3, 1].map(Some);
-        let crimes = Crimes { chase: 1, reported: 0, sighted: 0, here: 12, level: 0 };
+        let crimes = Crimes { chase: 1, reported: 0, sighted: 0, here: 12, level: 0, arrest: 0, player: 0 };
         let known = |drawn: i64| {
             let alert = drawn_alert(crimes.alert(1, 3), drawn, crimes.level);
             Law::new((1, 3), alert, crimes.here, &Answers { given, chase: alert > 1 })
@@ -576,7 +646,7 @@ mod tests {
             ([2, 1, 4, 0, 0, 1, 0, 0], "111111", "flash"),
             ([1, 0, 0, 2, 7, 0, 0, 12], "000333", "red"),
         ] {
-            let crimes = Crimes { chase, reported, sighted: 0, here, level: wanted };
+            let crimes = Crimes { chase, reported, sighted: 0, here, level: wanted, arrest: 0, player: 0 };
             let alert = crimes.alert(wanted, evasion);
             let mut answers = Answers { chase: alert > 1, ..Answers::default() };
             asked.bytes().enumerate().for_each(|(i, d)| answers.given[i] = Some(u32::from(d - b'0')));

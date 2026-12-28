@@ -740,3 +740,148 @@ fn the_stars_are_those_the_game_draws_where_it_says_so() {
     assert!((0..20).all(|i| Show::default().frame(f64::from(i) / 10.0, Some(&Game { blink: true, ..game(2, 1) }), &calm, &leds, None, None).colors[0] == white));
     assert!(still(Game { known: 3, blink: true, ..game(3, 1) }) && still(Game { known: 3, ..game(4, 1) }) && still(Game { known: 3, ..game(5, 1) }));
 }
+
+/// The same with the arrest.
+fn catching() -> Settings {
+    Settings { busted: true, ..starry() }
+}
+
+#[test]
+fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = || Leds::new((0..24).map(|i| Led { x: f64::from(i) / 23.0, y: 0.5, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let fx = catching();
+    let chase = Game { health: 200, max_health: 200, screen: 2, count: 3, wanted: 3, info: 0, alert: 4, ..Game::NOON };
+    let (hands, caught) = (Game { arrest: 1, ..chase }, Game { arrest: 2, ..chase });
+    let free = Game { screen: 0, count: -1, wanted: 0, info: -1, alert: 0, ..chase };
+    type Seen = Vec<(f64, String, Vec<[u8; 4]>)>;
+    let play = |fx: &Settings, scenes: &[(f64, Game)]| -> Seen {
+        let (mut show, mut t, mut all) = (Show::default(), 0.0, vec![]);
+        for (seconds, game) in scenes {
+            for _ in 0..(seconds * 20.0) as i32 {
+                let f = show.frame(t, Some(game), fx, &leds(), None, None);
+                all.push((t, f.name, f.colors));
+                t += 0.05;
+            }
+        }
+        all
+    };
+    let names = |seen: &Seen| {
+        let mut all: Vec<String> = seen.iter().map(|s| s.1.clone()).collect();
+        all.dedup();
+        all
+    };
+    let seen = play(&fx, &[(5.0, chase), (4.0, hands), (9.0, caught), (8.0, free)]);
+    assert_eq!(names(&seen), ["police x3", "arrest", "busted", "normal"]); // and no green wave
+    let at = |since: f64| &seen[((9.0 + since) * 20.0).round() as usize].2;
+    let is = |c: [u8; 4]| match c {
+        [r, 0..=20, 0..=20, _] if r > 25 => 'r',
+        [0..=20, 0..=60, b, _] if b > 15 => 'b',
+        [200..=255, 200..=255, 200..=255, _] => 'w',
+        [0..=5, 0..=5, 0..=5, _] => '-',
+        _ => '?',
+    };
+    let line = |since: f64| at(since).iter().map(|c| is(*c)).collect::<String>();
+    // as long as they arrest him: fast, four changes a second
+    let (rb, br) = ("rrrrrrrrrrrrbbbbbbbbbbbb", "bbbbbbbbbbbbrrrrrrrrrrrr");
+    for from in [0.0, 1.5, 3.0] {
+        assert_eq!([0.1, 0.35, 0.6, 0.85].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
+    }
+    // they have him: still at once, and then the bars
+    assert_eq!([line(0.0), line(0.35), line(0.7)], [rb; 3]);
+    let (half, all) = (line(1.5), line(2.6));
+    assert!(half.starts_with("w") && half.contains("rr") && half.contains("bb"), "{half}");
+    assert!(all.chars().all(|c| c == 'w' || c == '-') && all.matches("w-").count() >= 5, "{all}");
+    assert_eq!([line(6.0), line(8.9)], ["b".repeat(24), "b".repeat(24)]);
+    let long = |seen: &Seen, name: &str| seen.iter().filter(|s| s.1 == name).count() as f64 / 20.0;
+    // said for a moment only, all of it plays; also without the first part, and if the game never says that they have him
+    for scenes in [vec![(5.0, chase), (2.0, hands), (0.3, caught), (20.0, free)], vec![(5.0, chase), (0.3, caught), (20.0, free)], vec![(5.0, chase), (2.0, hands), (20.0, free)]] {
+        let short = play(&fx, &scenes);
+        assert_eq!(names(&short).last().unwrap(), "normal");
+        assert!(!names(&short).contains(&"escaped".to_string()));
+        assert!((6.0..8.0).contains(&long(&short, "busted")), "{}", long(&short, "busted"));
+    }
+    // said for ever, it ends, and not again
+    let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 2, ..free })]);
+    assert_eq!(names(&ever), ["police x3", "busted", "normal"]);
+    let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 1, ..free })]);
+    assert_eq!(names(&ever), ["police x3", "arrest", "normal"]);
+    // he runs: the chase is back at once, without bars, and getting away counts again
+    let runs = play(&fx, &[(5.0, chase), (2.0, hands), (3.0, chase), (8.0, free)]);
+    assert_eq!(names(&runs), ["police x3", "arrest", "police x3", "escaped", "normal"]);
+    assert_eq!(long(&runs, "arrest"), 2.0);
+    // a second arrest later on
+    let twice = play(&fx, &[(5.0, chase), (2.0, hands), (2.0, chase), (2.0, hands), (8.0, caught), (4.0, free), (3.0, chase), (2.0, hands), (3.0, caught)]);
+    assert_eq!(names(&twice), ["police x3", "arrest", "police x3", "arrest", "busted", "normal", "police x3", "arrest", "busted"]);
+    // stars that are left for a while after it are no new chase, and the next one is not touched by it
+    let left = Game { arrest: 0, ..chase };
+    let stale = play(&fx, &[(5.0, chase), (2.0, hands), (7.0, caught), (0.4, free), (2.0, left), (10.0, free), (4.0, chase), (6.0, free)]);
+    assert_eq!(names(&stale).iter().filter(|n| *n == "escaped").count(), 1, "{:?}", names(&stale));
+    assert!(stale.iter().all(|s| s.1 != "escaped" || s.0 > 30.0));
+    let next = play(&fx, &[(5.0, chase), (3.0, free), (8.0, Game { arrest: 2, ..free }), (4.0, free), (4.0, chase), (6.0, free)]);
+    assert_eq!(names(&next).iter().filter(|n| *n == "escaped").count(), 2, "{:?}", names(&next)); // said too late: only the wave of that one plays
+    // the wave began before the game said it
+    let late = play(&fx, &[(5.0, chase), (1.5, free), (9.0, Game { arrest: 2, ..free })]);
+    assert_eq!(names(&late), ["police x3", "escaped", "busted"]);
+    // switched off: neither, and dead is dead
+    let off = Settings { busted: false, ..catching() };
+    assert_eq!(names(&play(&off, &[(5.0, chase), (3.0, hands), (9.0, caught), (8.0, free)])), ["police x3", "normal"]);
+    assert_eq!(names(&play(&fx, &[(5.0, chase), (2.0, hands), (9.0, Game { health: 0, ..hands })])), ["police x3", "arrest", "dead"]);
+    // without flashes nothing changes sides
+    let calm = play(&Settings { calm: true, ..catching() }, &[(2.0, hands), (0.7, caught)]);
+    assert!(calm.iter().all(|s| is(s.2[0]) == 'r' && is(s.2[23]) == 'b'));
+}
+
+fn names_dead(show: &mut Show, leds: &vice_lights_core::effects::Leds, fx: &Settings) -> Vec<String> {
+    use vice_lights_core::game::Game;
+    let alive = Game { health: 200, max_health: 200, screen: 2, count: 2, wanted: 2, ..Game::NOON };
+    let scenes = [alive, Game { health: 0, screen: 0, count: -1, ..alive }, Game { screen: 0, count: -1, wanted: 0, ..alive }];
+    (0..180).map(|i| show.frame(f64::from(i) / 20.0, Some(&scenes[i as usize / 60]), fx, leds, None, None).name).collect()
+}
+
+#[test]
+fn the_police_lights_end_with_the_chase() {
+    use vice_lights_core::effects::{Led, Leds};
+    use vice_lights_core::game::Game;
+    let leds = Leds::new((0..4).map(|i| Led { x: f64::from(i) / 3.0, y: 0.5, device: 0 }).collect());
+    let fx = Settings::default();
+    let mut show = Show::default();
+    let mut names = |from: f64, to: f64, game: Game| {
+        let game = Game { health: 200, max_health: 200, ..game };
+        let mut all: Vec<String> = vec![];
+        for i in (from * 20.0) as i32..(to * 20.0) as i32 {
+            let name = show.frame(f64::from(i) / 20.0, Some(&game), &fx, &leds, None, None).name;
+            if all.last() != Some(&name) {
+                all.push(name);
+            }
+        }
+        all
+    };
+    let left = Game { wanted: 1, info: 1, alert: 0, ..Game::NOON };
+    assert_eq!(names(0.0, 5.0, Game { wanted: 1, info: 0, alert: 2, ..Game::NOON }), ["police x1"]);
+    assert_eq!(names(5.0, 5.8, left), ["police x1"]); // a gap does not end it
+    assert_eq!(names(5.8, 7.0, Game { alert: 2, ..left }), ["police x1"]);
+    assert_eq!(names(7.0, 20.0, left), ["police x1", "escaped", "normal"]);
+    assert_eq!(names(20.0, 25.0, Game::NOON), ["normal"]); // no second wave once the count is gone, too
+    // where the chase is not read, all is as before
+    assert_eq!(names(25.0, 40.0, Game { alert: -1, ..left }), ["police x1"]);
+    assert_eq!(names(40.0, 45.0, Game::NOON), ["escaped", "normal"]);
+    // what the game draws says it as well
+    assert_eq!(names(45.0, 50.0, Game { alert: 2, screen: 1, ..left }), ["police x1"]);
+    assert_eq!(names(50.0, 56.0, Game { alert: 2, screen: 3, heat: 1, ..left }), ["police x1", "escaped", "normal"]);
+    // and it begins with them, before the game counts one
+    let drawn = |screen: i64, count: i64| Game { screen, count, ..Game::NOON };
+    assert_eq!(names(56.0, 60.0, drawn(2, 1)), ["police x1"]);
+    assert_eq!(names(60.0, 64.0, Game { wanted: 1, info: 1, ..drawn(1, 2) }), ["police x2"]);
+    assert_eq!(names(64.0, 68.0, Game { wanted: 2, info: 1, ..drawn(4, 2) }), ["police x2"]);
+    assert_eq!(names(68.0, 68.5, Game { wanted: 2, ..drawn(0, -1) }), ["police x2"]); // a gap
+    assert_eq!(names(68.5, 70.0, Game { wanted: 2, ..drawn(2, 2) }), ["police x2"]);
+    assert_eq!(names(70.0, 80.0, Game { wanted: 2, ..drawn(0, -1) }), ["police x2", "escaped", "normal"]);
+    assert_eq!(names(80.0, 84.0, Game { heat: 2, ..drawn(5, 2) }), ["normal"]); // not for the heat, also not while an officer looks
+    assert_eq!(names(84.0, 86.0, Game { wanted: 2, ..drawn(3, 2) }), ["normal"]);
+    assert_eq!(names(86.0, 88.0, drawn(1, 0)), ["police x1"]);
+    assert_eq!(names(88.0, 90.0, drawn(6, 0)), ["police x1"]);
+    // who dies did not get away
+    assert!(!names_dead(&mut Show::default(), &leds, &fx).contains(&"escaped".to_string()));
+}

@@ -38,6 +38,9 @@ const SHOOTING: f64 = 0.5;
 const RAPID_FIRE: f64 = 0.4;
 const STEADY: f64 = 0.6;
 const MUZZLE: Rgb = [255, 225, 170];
+/// How long the arrest shows at most, and how long it stays blue after it.
+const ARREST_MAX: f64 = 60.0;
+const BUSTED_MAX: f64 = 20.0;
 /// How long the new character's colour shows, and the longest a change is shown on its way.
 const ARRIVE_SECONDS: f64 = 2.5;
 const SWITCH_SECONDS: f64 = 20.0;
@@ -265,12 +268,24 @@ pub struct Alerts {
     peak: i64,
     hit_at: f64,
     escaped_at: f64,
+    /// The stars of a chase that runs, and since when none does although there still are some.
+    chased: i64,
+    over_from: Option<f64>,
     dead_at: f64,
     cash_at: f64,
     money: Option<i64>,
     phase: f64,
     last_t: Option<f64>,
     dead: bool,
+    /// Since when they are arresting him, and since when they have him. Neither: they are not after his hands.
+    cuffed_at: Option<f64>,
+    busted_at: Option<f64>,
+    /// This chase ended with him caught: that is no escape.
+    caught: bool,
+    /// Since when he is free again.
+    freed_at: Option<f64>,
+    /// How much of it is left, 1 to 0.
+    busted: f64,
     low: bool,
     stars: i64,
     hit: bool,
@@ -309,8 +324,8 @@ impl Default for Alerts {
     fn default() -> Self {
         let never = f64::NEG_INFINITY;
         Self {
-            prev: Game::NONE, peak: 0, hit_at: never, escaped_at: never, dead_at: never, cash_at: never, money: None,
-            phase: 0.0, last_t: None, dead: false, low: false, stars: 0, hit: false, hit_room: false, escaped: false, got_cash: false,
+            prev: Game::NONE, peak: 0, hit_at: never, escaped_at: never, chased: 0, over_from: None, dead_at: never, cash_at: never, money: None,
+            phase: 0.0, last_t: None, dead: false, cuffed_at: None, busted_at: None, caught: false, freed_at: None, busted: 0.0, low: false, stars: 0, hit: false, hit_room: false, escaped: false, got_cash: false,
             flashed: never, shot_at: never, fired_at: never, firing: false, shot: false, muzzle: (0.0, 0.0), shooting: false, shot_room: false, blast_at: never, blast: false, who: -1, changed_at: never, switch_from: None, switching: false, arrived: false, air_from: None, jump: None,
         }
     }
@@ -325,6 +340,37 @@ impl Alerts {
         self.peak = self.peak.max(g.health);
         let full = if g.max_health > 0 { g.max_health } else { self.peak };
         (full > 0).then(|| (g.health as f64 / full as f64).clamp(0.0, 1.0))
+    }
+
+    /// Red and blue as long as they are arresting him. The rest begins once they have him, and plays to its end also if the
+    /// game says so only for a moment. Then it stays blue until he is free, but not for ever. Who gets away from them has
+    /// the chase back at once.
+    fn arrest(&mut self, g: &Game, before: i64, t: f64) {
+        let chase = matches!(g.screen, 1 | 2 | 4 | 6) || g.screen < 0 && g.wanted > 0 && g.alert != 0;
+        // Let go without a chase and without a word that they have him: they do
+        let quiet = g.arrest == 0 && before == 1 && !chase && self.busted_at.is_none() && self.cuffed_at.is_some_and(|at| (1.0..ARREST_MAX).contains(&(t - at)));
+        if (g.arrest == 2 && before != 2 || quiet) && self.busted_at.is_none_or(|at| t - at > BUSTED_MAX) {
+            (self.busted_at, self.freed_at, self.escaped_at, self.caught) = (Some(t), None, f64::NEG_INFINITY, true);
+        } else if g.arrest == 1 && before == 0 && self.busted_at.is_none() {
+            (self.cuffed_at, self.freed_at, self.escaped_at) = (Some(t), None, f64::NEG_INFINITY);
+        }
+        let runs = g.arrest == 0 && chase && self.busted_at.is_none_or(|at| t - at > 0.5);
+        let over = match (self.busted_at, self.cuffed_at) {
+            (Some(at), _) => g.arrest == 0 && t - at > paint::BUSTED_BLUE + 0.5 || t - at > BUSTED_MAX,
+            (None, Some(at)) => g.arrest == 0 || t - at > ARREST_MAX,
+            _ => return,
+        };
+        if over && self.freed_at.is_none() {
+            self.freed_at = Some(t);
+        }
+        if runs || self.freed_at.is_some_and(|at| t - at >= 1.0) {
+            (self.cuffed_at, self.busted_at) = (None, None);
+        }
+    }
+
+    /// Whether the arrest plays on the PC, or on the devices these settings are for.
+    pub fn is_busted(&self) -> bool {
+        self.busted > 0.0
     }
 
     /// The name of what is going on, for the status line. Call once a frame.
@@ -368,9 +414,35 @@ impl Alerts {
             }
             self.fired_at = t;
         }
-        if prev.wanted > 0 && g.wanted == 0 && ratio.is_some_and(|r| r > 0.0) {
-            self.escaped_at = t;
+        // The stars it draws come up to half a minute before its count of them, which then can stay for most of a minute
+        // after the chase. A second until it ends, for a gap must not end it
+        let (stars, over) = match g.screen {
+            1 | 2 | 4 | 6 => ([g.count, g.wanted].into_iter().find(|n| *n > 0).unwrap_or(1).min(6), false),
+            0 | 3 | 5 => (self.chased, self.chased > 0),
+            _ => (g.wanted, g.wanted > 0 && g.alert == 0),
+        };
+        self.over_from = over.then(|| self.over_from.unwrap_or(t));
+        let chased = if self.over_from.is_some_and(|from| t - from >= 1.0) { 0 } else { stars };
+        self.arrest(g, prev.arrest, t);
+        // The arrest belongs to its chase: it counts for one end of a chase, and nothing of it for the next one
+        match (std::mem::replace(&mut self.chased, chased), chased) {
+            (1.., 0) => {
+                if ratio.is_some_and(|r| r > 0.0) && g.arrest == 0 && !self.caught {
+                    self.escaped_at = t;
+                }
+                self.caught = false;
+            }
+            (0, 1..) => self.caught = false,
+            _ => {}
         }
+        if ratio == Some(0.0) {
+            (self.cuffed_at, self.busted_at) = (None, None);
+        }
+        self.busted = match self.freed_at {
+            _ if !fx.busted || self.cuffed_at.or(self.busted_at).is_none() => 0.0,
+            Some(at) => 1.0 - (t - at),
+            None => 1.0,
+        };
         if ratio == Some(0.0) && self.health(&prev) != Some(0.0) {
             self.dead_at = t;
         }
@@ -383,7 +455,7 @@ impl Alerts {
         self.prev = *g;
         self.dead = fx.dead && ratio == Some(0.0);
         self.low = fx.low_health && ratio.is_some_and(|r| 0.0 < r && r < fx.low_health_percent / 100.0);
-        self.stars = if fx.police { g.wanted } else { 0 };
+        self.stars = if fx.police { chased } else { 0 };
         let flash = |on: bool, at: f64, seconds: f64| on && !fx.calm && (0.0..seconds).contains(&(t - at));
         (self.hit, self.hit_room) = (flash(fx.hit, self.hit_at, 0.5), flash(fx.hit, self.hit_at, 0.6));
         let steady = if self.firing { ((RAPID_FIRE + 0.1 - (t - self.fired_at)) / 0.1).clamp(0.0, 1.0) } else { 0.0 };
@@ -407,6 +479,7 @@ impl Alerts {
         }
         match self {
             Self { dead: true, .. } => "dead".into(),
+            _ if self.is_busted() => if self.busted_at.is_some() { "busted" } else { "arrest" }.into(),
             Self { switching: true, .. } | Self { arrived: true, .. } => "character".into(),
             Self { hit: true, .. } => "hit".into(),
             Self { blast: true, .. } => "explosion".into(),
@@ -451,6 +524,21 @@ impl Alerts {
         };
         if self.dead && pc(fx.dead_at) {
             return if fx.gradient { leds.color(|led, tall| paint::dead(led, tall, t - self.dead_at)) } else { vec![[120, 0, 0, 255]; n] };
+        }
+        if self.is_busted() && pc(fx.busted_at) {
+            // all lights alike: the halves, white, blue
+            let plain = |led: &Led, since: f64| match since {
+                _ if since < paint::BUSTED[0] => paint::arrest(led, 0.0, true),
+                _ => mix([235, 235, 245], [0, 20, 110], ((since - paint::BUSTED[2]) / (paint::BUSTED_BLUE - paint::BUSTED[2])).clamp(0.0, 1.0)),
+            };
+            return over(&|led, _| {
+                let [r, g, b] = match self.busted_at.map(|at| t - at) {
+                    None => paint::arrest(led, t - self.cuffed_at.unwrap_or(t), fx.calm),
+                    Some(since) if fx.gradient => paint::busted(led, since),
+                    Some(since) => plain(led, since),
+                };
+                [r, g, b, whole(255.0 * self.busted)]
+            });
         }
         if self.switching && pc(fx.character_at) {
             let turns = self.turns(t, fx);
@@ -840,6 +928,27 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
             () => look(color, 110.0, 0.8),
         };
         out.push((Looks { floor: part(0.0), left: part(0.3), right: part(0.3), sky: part(0.6) }, fx.character_at));
+    }
+    if alerts.is_busted() && alerts.busted >= 1.0 {
+        // BUSTED: red and blue stand still once they have him, the lamps go white between dark bars, then a cold blue
+        let [close, _, melt] = paint::BUSTED;
+        let halves = |swap: bool, fade: f64| {
+            let (a, b) = if swap { (BLUE, RED) } else { (RED, BLUE) };
+            Looks { left: look(a, 255.0, fade), right: look(b, 255.0, fade), sky: look(b, 200.0, fade.max(0.1)), floor: look(a, 200.0, fade.max(0.1)) }
+        };
+        let looks = match alerts.busted_at.map(|at| t - at) {
+            // no faster than the police in the room: bridges and lamps need their time
+            None => halves(!fx.calm && ((t - alerts.cuffed_at.unwrap_or(t)) / fx.police_seconds) as i64 % 2 == 1, 0.0),
+            Some(since) if since < close => halves(false, 0.0),
+            Some(since) if since < melt => {
+                let (white, dark) = (look([235, 235, 245], 140.0, 0.6), look([0, 20, 110], 20.0, 1.0));
+                // without lamps the other places go white
+                let rest = if fx.busted_at.has(Places::LAMPS) { dark } else { white };
+                Looks { left: white, right: white, sky: rest, floor: rest }
+            }
+            Some(_) => Looks::all(look([0, 30, 160], 110.0, 2.5)),
+        };
+        out.push((looks, fx.busted_at));
     }
     if alerts.dead {
         // WASTED: the room goes out, only the ceiling is left and sinks away

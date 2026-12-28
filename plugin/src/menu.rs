@@ -85,6 +85,7 @@ static PAGES: [Page; 5] = [
         level("blasts_strength", 5, ["Explosions: strength", "Explosionen: Stärke"], ["How strong the ball of fire is.", "Wie stark der Feuerball ist."]),
         switch("escaped", ["Cops lost", "Polizei abgehängt"], ["A green wave from the floor to the ceiling.", "Eine grüne Welle vom Boden zur Decke."]),
         switch("dead", ["Wasted", "Wasted"], ["The room goes dark red.", "Der Raum wird dunkelrot."]),
+        switch("busted", ["Busted", "Busted"], ["Fast police lights while they arrest you, then bars close and everything goes cold blue.", "Schnelles Polizeilicht bei der Verhaftung, dann schließen sich Gitter, und alles wird kaltblau."]),
         switch("cash", ["Money", "Geld"], ["Gold when your wallet grows.", "Gold, wenn dein Geld mehr wird."]),
         switch("character", ["Character switch", "Figurenwechsel"], ["Teal and pink circle around each other. Then Jason's teal or Lucia's pink fills the room.", "Türkis und Pink umkreisen sich. Dann füllt Jasons Türkis oder Lucias Pink den Raum."]),
     ] },
@@ -117,8 +118,8 @@ static PAGES: [Page; 5] = [
 const PLACES: [(&str, [&str; 2]); 4] = [("pc", ["PC", "PC"]), ("sky", ["Ceiling", "Decke"]), ("lamps", ["Lamps", "Lampen"]), ("floor", ["Floor", "Boden"])];
 
 /// The settings that say where an effect plays.
-const PLACE_KEYS: [&str; 24] = [
-    "police_at", "low_health_at", "hit_at", "shots_at", "blasts_at", "escaped_at", "dead_at", "cash_at", "character_at", "sky_at", "neon_at", "radio_at", "speed_at", "damage_at", "flying_at", "jump_at", "water_at",
+const PLACE_KEYS: [&str; 25] = [
+    "police_at", "low_health_at", "hit_at", "shots_at", "blasts_at", "escaped_at", "dead_at", "busted_at", "cash_at", "character_at", "sky_at", "neon_at", "radio_at", "speed_at", "damage_at", "flying_at", "jump_at", "water_at",
     "focus_at", "fire_at", "rain_at", "lightning_at", "interior_at", "sound_at", "ambilight_at",
 ];
 

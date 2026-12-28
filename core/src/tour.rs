@@ -82,6 +82,8 @@ pub fn trial(effect: &str) -> Vec<Scene> {
         "blasts" => play(&[(1.0, NIGHT), (3.0, Game { blast: true, ..NIGHT })]),
         "escaped" => play(&[(1.5, Game { wanted: 2, ..NIGHT }), (4.0, NIGHT)]),
         "dead" => play(&[(5.0, Game { health: 0, ..NIGHT }), (1.5, NIGHT)]),
+        // a chase, and then they have him: long enough for all of it
+        "busted" => play(&[(1.5, Game { wanted: 3, info: 0, ..NIGHT }), (3.0, Game { arrest: 1, ..NIGHT }), (8.0, Game { arrest: 2, ..NIGHT }), (2.0, NIGHT)]),
         "cash" => play(&[(1.0, DAY), (2.5, RICH)]),
         "character" => {
             let (jason, lucia) = (Game { character: JASON, ..NIGHT }, Game { character: LUCIA, ..NIGHT });
@@ -126,7 +128,7 @@ pub fn trial_settings(effect: &str, fx: &mut Settings) {
     (fx.star_keys, fx.star_heat) = (stars, stars);
     if stars {
         fx.room = false;
-        for other in ["police", "low_health", "hit", "shots", "blasts", "escaped", "dead", "cash", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior"] {
+        for other in ["police", "low_health", "hit", "shots", "blasts", "escaped", "dead", "busted", "cash", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior"] {
             fx.set(other, "false");
         }
     }

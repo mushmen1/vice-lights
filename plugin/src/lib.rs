@@ -71,7 +71,7 @@ struct Plugin {
     slow: Option<Instant>,
     /// Measures the calls into the game while the menu's Debug page is open.
     bench: Option<bench::Bench>,
-    /// What the police know, read out of the game once the stars on the keys are wanted.
+    /// What the police know, read out of the game once the stars on the keys or the arrest are wanted.
     heat: Option<heat::Heat>,
     /// The effect and the shots last told to the log, and when.
     said: ((String, i64), Option<Instant>),
@@ -203,13 +203,13 @@ impl Plugin {
             self.reader = Some(reader);
         }
         let Some(reader) = self.reader.as_mut() else { return };
-        // With the stars on the keys switched off nothing of it is read
-        reader.stars = data["effects"]["star_keys"] == true;
+        // With the stars on the keys and the arrest both switched off nothing of it is read
+        reader.police = data["effects"]["star_keys"] == true || data["effects"]["busted"] == true;
         let mut game = reader.step(&host);
-        if reader.stars {
+        if reader.police {
             let heat = self.heat.get_or_insert_with(|| {
                 let heat = heat::Heat::new();
-                host.say(vise::INFO, &format!("Vice Lights: the stars on the keys: {}", heat.about()));
+                host.say(vise::INFO, &format!("Vice Lights: what the police know: {}", heat.about()));
                 heat
             });
             if game.is_some() {
@@ -219,8 +219,10 @@ impl Plugin {
                 let law = game.map_or(heat::Law::UNKNOWN, |g| heat.read(&host, reader.figure(&host), (g.wanted, g.evasion)));
                 reader.law(law, heat.crimes.over(game.map_or(-1, |g| g.evasion)));
             }
-            let now = reader.drawn(heat.drawn, heat.notes.count, heat.notes.blink == 1);
+            let now = reader.drawn(heat.drawn, heat.notes.count, heat.notes.blink == 1, heat.crimes.hands());
             game = game.map(|_| now);
+        } else if game.is_some_and(|g| g.arrest != 0) {
+            game = Some(reader.drawn(-1, -1, false, 0)); // switched off in the middle of it
         }
         let (read, slowest) = (reader.last, reader.slowest);
         // The progress, only for who wants it in Home Assistant. Not while a saved game is loaded
