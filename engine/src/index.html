@@ -102,6 +102,12 @@
   .lamp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; background: #120d18cc; border-radius: 4px; padding: 0 3px; }
   #plan .lamp { position: absolute; translate: -50% -50%; }
   .lamp.drag { position: fixed; translate: -50% -50%; z-index: 8; cursor: grabbing; pointer-events: none; }
+  @media (max-width: 720px) {
+    .bar { padding: 10px 12px 8px; gap: 6px 12px; justify-content: space-between; } nav { order: 3; flex: 1 0 100%; gap: 0 2px; } nav a { padding: 4px 8px; }
+    #now { padding: 0 12px 8px; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; } section { padding: 16px; }
+    .row { flex-wrap: wrap; } .row > .grow { flex-basis: 250px; } .row > select { max-width: 100%; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
