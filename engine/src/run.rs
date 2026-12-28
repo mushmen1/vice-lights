@@ -532,7 +532,7 @@ impl Driver {
                     self.look_for_lights(true);
                 }
                 Command::Set(name, value) => {
-                    if let Err(why) = self.store.update(&config::change(&["effects", name], value)) {
+                    if let Err(why) = self.store.update(&serde_json::json!({"effects": config::with_its_like(&self.store.get()["effects"], name, value)})) {
                         self.s.note(why);
                     }
                 }
@@ -673,7 +673,8 @@ impl Driver {
         let grid = drawn.as_ref().map(|d| d.1.1.clone()).or_else(|| if scenes { None } else { self.watcher.grid() });
         let mut frame = self.show.frame(now, game.as_ref(), &fx, &self.rig.leds, Some(&levels), grid.as_ref());
         // The sound is only listened to, and the screen only read, while it can matter.
-        self.listener.want(frame.listen && !scenes, fx.calm);
+        let radio = options.plugin && self.play.is_none() && game.is_some_and(|g| vice_lights_core::effects::only_radio(&g, &fx));
+        self.listener.want(frame.listen && !scenes, fx.calm, radio);
         self.watcher.want(frame.watch && !scenes, data["effects"]["ambilight_screen"].as_u64().unwrap_or(0) as usize);
         let paused = game.is_some_and(|g| g.paused);
         if frame.looks.is_some() || !fx.enabled || paused || now - self.alive_at > HOLD_SECONDS {

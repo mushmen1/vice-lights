@@ -6,7 +6,7 @@ use crate::game::{Game, JASON, LUCIA};
 use crate::paint::{self, Paint};
 use crate::settings::{Places, Settings};
 use crate::sound::{BANDS, Levels};
-use crate::station;
+use crate::station::{self, Beat};
 
 /// Frames per second the lights are meant to run at.
 pub const FPS: u32 = 20;
@@ -528,9 +528,20 @@ impl Alerts {
     }
 }
 
-/// Whether it is worth listening: the radio is on in a vehicle, or the player is indoors.
+/// Where the equalizer plays now: while the radio is on where it was chosen for the radio, else indoors where it was
+/// chosen for clubs.
+pub fn equalizer_at(g: &Game, fx: &Settings) -> Places {
+    match () {
+        () if !fx.sound => Places::NONE,
+        () if g.radio_on() => if fx.sound_radio { fx.sound_radio_at } else { Places::NONE },
+        () if fx.sound_indoors && g.interior > 0 => fx.sound_indoors_at,
+        () => Places::NONE,
+    }
+}
+
+/// Whether it is worth listening for the equalizer.
 pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
-    fx.sound && fx.sound_at != Places::NONE && ((fx.sound_radio && g.radio_on()) || (fx.sound_indoors && g.interior > 0))
+    equalizer_at(g, fx) != Places::NONE
 }
 
 /// Whether the lights dance right now. Indoors only a steady bass counts: a shop's hum is not a club.
@@ -538,7 +549,20 @@ pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
         return false;
     }
-    if fx.sound_radio && g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+    if fx.sound_music_only && !levels.pure && !levels.beating(t) {
+        return false;
+    }
+    if g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+}
+
+/// Whether the colours of a station move with what it plays.
+pub fn radio_wanted(g: &Game, fx: &Settings) -> bool {
+    fx.radio && fx.radio_live && !fx.calm && fx.radio_at != Places::NONE && g.radio_on() && station::find(g.radio).is_some()
+}
+
+/// Whether to listen to the radio itself, and not to all the PC plays.
+pub fn only_radio(g: &Game, fx: &Settings) -> bool {
+    fx.sound_music_only && g.radio_on() && (sound_wanted(g, fx) || radio_wanted(g, fx))
 }
 
 fn station_hue(g: &Game) -> f64 {
@@ -550,10 +574,17 @@ fn sound_hue(g: &Game, t: f64) -> f64 {
     if g.radio_on() { station_hue(g) } else { (t / 40.0) % 1.0 }
 }
 
+/// A colour of the equalizer, `step` of the way around: between the two of a station that is known.
+fn tone(g: &Game, t: f64, step: f64) -> Rgb {
+    match station::find(g.radio).filter(|_| g.radio_on()) {
+        Some(station) => station.color(0.5 - 0.5 * (2.0 * PI * step / 0.7).cos(), t),
+        None => hue(sound_hue(g, t) + step),
+    }
+}
+
 /// A graphic equalizer on each device: bass on the left, treble on the right. A device with rows, like a
 /// keyboard, shows bars that rise from its bottom edge; a strip shows each band by its brightness.
 pub fn pc_sound(levels: &Levels, leds: &Leds, g: &Game, t: f64) -> Vec<Rgba> {
-    let h = sound_hue(g, t);
     leds.color(|led, tall| {
         let band = ((led.x * BANDS as f64) as usize).min(BANDS - 1);
         let level = levels.bands[band];
@@ -562,7 +593,7 @@ pub fn pc_sound(levels: &Levels, leds: &Leds, g: &Game, t: f64) -> Vec<Rgba> {
             true => 0.06,
             false => 0.12 + 0.88 * level,
         };
-        solid(mix(BLACK, hue(h + band as f64 * 0.09), strength))
+        solid(mix(BLACK, tone(g, t, band as f64 * 0.09), strength))
     })
 }
 
@@ -630,13 +661,15 @@ pub struct Director {
     next_bolt: f64,
     /// For the time between two bolts of lightning. Any number but 0.
     seed: u64,
+    /// What is heard of the radio's station.
+    pub beat: Beat,
     /// The shortest and the longest time between two, in seconds.
     pub bolts: (f64, f64),
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, bolts: (9.0, 25.0) }
+        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), bolts: (9.0, 25.0) }
     }
 }
 
@@ -662,7 +695,7 @@ impl Director {
             room.lay(&screen_looks(screen).dim(fx.ambilight_brightness), fx.ambilight_at);
         }
         if let Some(levels) = levels {
-            room.lay(&sound(levels, g, t, fx), fx.sound_at);
+            room.lay(&sound(levels, g, t, fx), equalizer_at(g, fx));
         }
         // Whoever burns sees fire, whatever plays, and an explosion as well
         for layer in world.iter().filter(|l| l.paint.covers()) {
@@ -750,10 +783,13 @@ impl Director {
         let known = station::find(g.radio);
         add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
         if let Some(station) = known {
-            // the lamps drift slowly between the two
+            // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small
+            // changes send nothing
             let k = [0.0, 0.15, 0.3, 0.15][drift];
-            let part = |k: f64| look(station.color(k, (t / 6.0).trunc() * 6.0), 190.0, 4.0);
-            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(k), right: part(1.0 - k), sky: part(k), floor: part(1.0 - k) }, Paint::Station(station, fx.calm));
+            let live = self.beat.live;
+            let level = 190.0 * (1.0 - live * 0.8 * (1.0 - (5.0 * station.follows(&self.beat)).round_ties_even() / 5.0));
+            let part = |k: f64| look(station.color(k, (t / 6.0).trunc() * 6.0), level.round_ties_even(), if live > 0.0 { 0.15 } else { 4.0 });
+            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(k), right: part(1.0 - k), sky: part(k), floor: part(1.0 - k) }, Paint::Station(station, self.beat));
         }
         // Blue all around, white clouds in the pattern. Only a vehicle in the air counts: under a boat the ground is deep
         let color = if night { [15, 60, 190] } else { [60, 160, 255] };
@@ -879,15 +915,14 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
 
 /// The room as an equalizer: bass on the floor, the two stereo sides on the lamps, treble on the ceiling.
 fn sound(levels: &Levels, g: &Game, t: f64, fx: &Settings) -> Looks {
-    let h = sound_hue(g, t);
     let fade = if fx.calm { 0.6 } else { 0.1 };
     let step = |level: f64| 40.0 + 43.0 * (5.0 * level.min(1.0)).round_ties_even(); // six steps: small changes send nothing
     let b = &levels.bands;
     Looks {
-        floor: look(hue(h), step(b[0].max(b[1])), fade),
-        left: look(hue(h + 0.3), step(levels.left.max(b[3])), fade),
-        right: look(hue(h + 0.6), step(levels.right.max(b[4])), fade),
-        sky: look(hue(h + 0.45), step((b[5] + b[6] + b[7]) / 3.0) * 0.8, fade * 2.0),
+        floor: look(tone(g, t, 0.0), step(b[0].max(b[1])), fade),
+        left: look(tone(g, t, 0.3), step(levels.left.max(b[3])), fade),
+        right: look(tone(g, t, 0.6), step(levels.right.max(b[4])), fade),
+        sky: look(tone(g, t, 0.45), step((b[5] + b[6] + b[7]) / 3.0) * 0.8, fade * 2.0),
     }
 }
 

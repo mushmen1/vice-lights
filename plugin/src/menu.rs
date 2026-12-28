@@ -13,6 +13,7 @@ use crate::key;
 use crate::mouse::Moves;
 use crate::vicehook::{self, ViceHook};
 use crate::vise::Draw;
+use vice_lights_engine::config;
 
 /// The size of the overlay as last drawn, in whole pixels: the mouse is told in parts of it.
 static SCREEN: [std::sync::atomic::AtomicU32; 2] = [std::sync::atomic::AtomicU32::new(1280), std::sync::atomic::AtomicU32::new(720)];
@@ -56,12 +57,9 @@ struct Page {
     lines: &'static [Line],
 }
 
-static PAGES: [Page; 5] = [
+static PAGES: [Page; 6] = [
     // what the lights follow, then the light itself
     Page { name: ["Mode + light", "Modus + Licht"], lines: &[
-        switch("sound", ["Equalizer", "Equalizer"], ["Bass on the floor, the two sides on the lamps, treble on the ceiling. The PC shows bars.", "Bass am Boden, die beiden Seiten auf den Lampen, Höhen an der Decke. Der PC zeigt Balken."]),
-        switch("sound_radio", ["With the radio", "Beim Radio"], ["The equalizer plays while the radio plays, in a vehicle or in headphones.", "Der Equalizer spielt, solange das Radio läuft, im Fahrzeug oder im Kopfhörer."]),
-        switch("sound_indoors", ["In clubs", "In Clubs"], ["The equalizer plays indoors, where music with a steady bass plays.", "Der Equalizer spielt drinnen, wo Musik mit durchgehendem Bass läuft."]),
         switch("ambilight", ["Ambilight", "Ambilight"], ["Each place shows the edge of the screen it is next to, the PC shows the whole picture.", "Jeder Ort zeigt den Bildschirmrand, der ihm am nächsten ist, der PC das ganze Bild."]),
         switch("enabled", ["Lights on", "Lichter an"], ["Everything Vice Lights does. Off: all lights are your own again.", "Alles, was Vice Lights macht. Aus: Alle Lichter gehören wieder dir."]),
         switch("room", ["Room lights", "Raumlicht"], ["The lamps of your room. Off: only the PC's lights take part.", "Die Lampen im Raum. Aus: Nur die PC-Lichter machen mit."]),
@@ -86,10 +84,17 @@ static PAGES: [Page; 5] = [
         switch("cash", ["Money", "Geld"], ["Gold when your wallet grows.", "Gold, wenn dein Geld mehr wird."]),
         switch("character", ["Character switch", "Figurenwechsel"], ["Teal and pink circle around each other. Then Jason's teal or Lucia's pink fills the room.", "Türkis und Pink umkreisen sich. Dann füllt Jasons Türkis oder Lucias Pink den Raum."]),
     ] },
+    // the same as under Music on the settings page: a light shows the station or the equalizer
+    Page { name: ["Music", "Musik"], lines: &[
+        switch("radio", ["Radio: station colours", "Radio: Senderfarben"], ["When the radio plays, these lights show the station's colours and its own animation. A light shows this or the equalizer.", "Wenn das Radio läuft, zeigen diese Lichter die Farben des Senders und seine eigene Animation. Ein Licht zeigt dies oder den Equalizer."]),
+        switch("sound_radio", ["Radio: equalizer", "Radio: Equalizer"], ["When the radio plays, these lights show the equalizer: bars on the keyboard, brightness on the others.", "Wenn das Radio läuft, zeigen diese Lichter den Equalizer: Balken auf der Tastatur, Helligkeit auf den anderen."]),
+        switch("radio_live", ["Station follows the sound", "Sender folgt dem Ton"], ["The station's animation follows the music or the voice. Off: a fixed rhythm.", "Die Animation des Senders folgt der Musik oder der Stimme. Aus: ein fester Rhythmus."]),
+        switch("sound_indoors", ["Clubs: equalizer", "Clubs: Equalizer"], ["When a club plays music, these lights show the equalizer.", "Wenn in einem Club Musik läuft, zeigen diese Lichter den Equalizer."]),
+        switch("sound_music_only", ["Listen to: music only", "Hören auf: nur Musik"], ["The lights listen to the game's radio alone, and in clubs wait for a regular beat. Off: to all sounds of the PC.", "Die Lichter hören nur das Radio des Spiels und warten in Clubs auf einen Takt. Aus: alle Töne des PCs."]),
+    ] },
     Page { name: ["World", "Welt"], lines: &[
         switch("sky", ["Time of day", "Tageszeit"], ["The colour of the sky over Leonida, whenever nothing else plays.", "Die Farbe des Himmels über Leonida, immer wenn nichts anderes läuft."]),
-        switch("neon", ["Neon nights", "Neonnächte"], ["Pink on the left, cyan on the right. At night in the game, while no radio plays.", "Pink links, Cyan rechts. Nachts im Spiel, solange kein Radio läuft."]),
-        switch("radio", ["Radio colours", "Radiofarben"], ["Every station has its own colours.", "Jeder Sender hat eigene Farben."]),
+        switch("neon", ["Neon nights", "Neonnächte"], ["Pink on the left, cyan on the right. At night in the game. The radio shows over it.", "Pink links, Cyan rechts. Nachts im Spiel. Das Radio geht vor."]),
         switch("speed", ["Speedometer", "Tacho"], ["The floor goes from teal to red as you speed up.", "Der Boden wechselt beim Beschleunigen von Türkis zu Rot."]),
         switch("damage", ["Engine damage", "Motorschaden"], ["Amber, then deep red, the more your engine gives up.", "Orange, dann tiefrot, je mehr der Motor aufgibt."]),
         switch("flying", ["In the air", "In der Luft"], ["Sky blue with a parachute, or high up in a helicopter or a plane.", "Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug."]),
@@ -115,15 +120,14 @@ static PAGES: [Page; 5] = [
 const PLACES: [(&str, [&str; 2]); 6] = [("pc", ["Other PC", "Rest PC"]), ("sky", ["Ceiling", "Decke"]), ("lamps", ["Lamps", "Lampen"]), ("floor", ["Floor", "Boden"]), ("mouse", ["Mouse", "Maus"]), ("keyboard", ["Keyboard", "Tastatur"])];
 
 /// The settings that say where an effect plays.
-const PLACE_KEYS: [&str; 24] = [
+const PLACE_KEYS: [&str; 25] = [
     "police_at", "low_health_at", "hit_at", "shots_at", "blasts_at", "escaped_at", "dead_at", "cash_at", "character_at", "sky_at", "neon_at", "radio_at", "speed_at", "damage_at", "flying_at", "jump_at", "water_at",
-    "focus_at", "fire_at", "rain_at", "lightning_at", "interior_at", "sound_at", "ambilight_at",
+    "focus_at", "fire_at", "rain_at", "lightning_at", "interior_at", "sound_radio_at", "sound_indoors_at", "ambilight_at",
 ];
 
-/// The one of a line, None for a line without places. The lines of the equalizer share theirs.
+/// The one of a line, None for a line without places.
 fn place_key(line: &Line) -> Option<&'static str> {
-    let effect = if line.key.starts_with("sound") { "sound" } else { line.key };
-    PLACE_KEYS.into_iter().find(|key| key.strip_suffix("_at") == Some(effect))
+    PLACE_KEYS.into_iter().find(|key| key.strip_suffix("_at") == Some(line.key))
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -356,6 +360,8 @@ impl Menu {
         let saved = &data["effects"][line.key];
         let value = self.set.get(line.key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v);
         match line.kind {
+            // switched off for both in the .ini
+            Kind::Switch if line.key.starts_with("sound_") && line.key != "sound_music_only" && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
             Kind::Switch => Shown::Switch(value == true),
             Kind::Level(_) => Shown::Level(value.as_i64().unwrap_or(100)),
             Kind::Text if line.key == "version" => Shown::Text(env!("CARGO_PKG_VERSION").into()),
@@ -394,7 +400,8 @@ impl Menu {
     /// Where the chosen line plays, with what was just set here.
     fn places(&self, data: &Value) -> Option<[bool; 6]> {
         let key = place_key(&PAGES[self.page].lines[self.line]).filter(|_| !self.tabs)?;
-        let value = self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(&data["effects"][key], |(v, _)| v);
+        let set = self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map(|(v, _)| v.clone());
+        let value = set.unwrap_or_else(|| if key == "radio_at" { config::station_at(&data["effects"]).into() } else { data["effects"][key].clone() });
         value.as_array().map(|at| PLACES.map(|(place, _)| at.iter().any(|p| p == place)))
     }
 
@@ -1054,10 +1061,10 @@ mod tests {
             assert!(there, "{} is no setting", line.key);
         }
         let mut menu = Menu::default();
-        assert_eq!(PAGES[0].lines.iter().take(5).map(|l| l.key).collect::<Vec<_>>(), ["sound", "sound_radio", "sound_indoors", "ambilight", "enabled"]);
-        menu.line = 4;
+        assert_eq!(PAGES[0].lines.iter().take(5).map(|l| l.key).collect::<Vec<_>>(), ["ambilight", "enabled", "room", "calm", "announce"]);
+        menu.line = 1;
         assert_eq!(menu.act(Press::Enter, &data), Some(("enabled", json!(false))));
-        assert_eq!(menu.value(&data, &PAGES[0].lines[4]), Shown::Switch(false)); // shown at once
+        assert_eq!(menu.value(&data, &PAGES[0].lines[1]), Shown::Switch(false)); // shown at once
         assert_eq!(menu.act(Press::Left, &data), None); // off already
         assert_eq!(menu.act(Press::Right, &data), Some(("enabled", json!(true))));
         // up from the first line chooses the row of the pages, where left and right turn them
@@ -1091,6 +1098,16 @@ mod tests {
         menu.act(Press::Right, &data);
         assert_eq!((menu.act(Press::Down, &data), menu.side, menu.line), (None, None, 1));
         menu.open = false;
+        // the station shows where the equalizer does not cover it, and one switched off in the .ini is off
+        (menu.page, menu.line, menu.tabs) = (2, 0, false);
+        menu.set.clear();
+        let mut music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true}});
+        assert_eq!((PAGES[2].lines.iter().map(|l| l.key).collect::<Vec<_>>(), menu.view(&music).places), (vec!["radio", "sound_radio", "radio_live", "sound_indoors", "sound_music_only"], Some([false, false, false, false, false, true])));
+        menu.act(Press::Right, &music);
+        assert_eq!(menu.act(Press::Enter, &music), Some(("radio_at", json!(["pc", "keyboard"]))));
+        assert_eq!(menu.value(&music, &PAGES[2].lines[3]), Shown::Switch(true));
+        music["effects"]["sound"] = false.into();
+        assert_eq!((menu.value(&music, &PAGES[2].lines[1]), menu.value(&music, &PAGES[2].lines[3])), (Shown::Switch(false), Shown::Switch(false)));
         assert!(PLACE_KEYS.iter().all(|key| data["effects"][*key].is_array() && PAGES.iter().flat_map(|p| p.lines).any(|l| place_key(l) == Some(*key))));
         assert_eq!(menu.view(&json!({"language": "de"})).german, true);
         let german = json!({"language": "de", "menu": true, "menu_key": "shift+f1"});

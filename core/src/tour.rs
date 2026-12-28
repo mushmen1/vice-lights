@@ -1,7 +1,7 @@
 //! What the tour plays without the game.
 use crate::game::{Game, JASON, LUCIA};
-use crate::settings::Settings;
-use crate::station::hash;
+use crate::settings::{Places, Settings};
+use crate::station::STATIONS;
 
 pub struct Scene {
     pub seconds: f64,
@@ -76,7 +76,7 @@ pub fn trial(effect: &str) -> Vec<Scene> {
         "sky" => play(&[5, 7, 9, 12, 16, 18, 19, 20, 21, 23].map(hour)),
         "neon" => play(&[(60.0, NIGHT)]),
         // one station for each way to move
-        "radio" => play(&["radio_flash_fm", "radio_honey_fm", "radio_v_rock", "radio_cocoteo_fm", "radio_leonida_jazz", "radio_wktt", "radio_kaleidoscope"].map(|id| (4.0, Game { vehicle: true, radio: hash(id), ..DAY }))),
+        "radio" => ["Flash FM", "Honey FM", "V-Rock", "Cocoteo FM", "Leonida Jazz Radio", "WKTT", "Kaleidoscope FM"].iter().filter_map(|name| STATIONS.iter().find(|s| s.name == *name)).map(|s| Scene { seconds: 4.0, title: "", game: Game { vehicle: true, radio: s.hash(), ..DAY }, music: true }).collect(),
         "speed" => play(&[0, 50, 100, 150, 200, 100].map(|speed| (1.5, Game { vehicle: true, speed, ..NIGHT }))),
         "damage" => play(&[100, 35, 20, 4].map(|engine| (3.0, Game { vehicle: true, speed: 60, engine, ..NIGHT }))),
         "flying" => play(&[(6.0, Game { chute: true, ..DAY }), (4.0, Game { chute: true, ..NIGHT }), (2.0, DAY)]),
@@ -107,10 +107,20 @@ pub fn again(scenes: &[Scene], elapsed: f64) -> Option<&Scene> {
 pub fn trial_settings(effect: &str, fx: &mut Settings) {
     fx.enabled = true;
     fx.room = true;
+    let radio = fx.radio;
     fx.set(effect, "true");
-    fx.sound = effect.starts_with("sound");
-    fx.ambilight = effect == "ambilight";
-    if fx.sound {
-        (fx.sound_radio, fx.sound_indoors) = (true, true);
+    // The radio shows what was chosen for each light, the equalizer or the station; and the station, if neither was
+    let equalizer = fx.sound && fx.sound_radio && fx.sound_radio_at != Places::NONE;
+    match effect {
+        "radio" => fx.radio = radio || !equalizer,
+        "sound_indoors" => fx.sound = true,
+        "sound" | "sound_radio" => {
+            (fx.sound, fx.sound_radio) = (true, true);
+            if fx.sound_radio_at == Places::NONE {
+                fx.sound_radio_at = Places::ALL;
+            }
+        }
+        _ => fx.sound = false,
     }
+    fx.ambilight = effect == "ambilight";
 }

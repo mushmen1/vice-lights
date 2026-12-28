@@ -54,6 +54,8 @@ impl Switch {
 struct Shared {
     switch: Switch,
     calm: AtomicBool,
+    /// Listen to the car radio inside the game, not to all the computer plays.
+    radio: AtomicBool,
     levels: Mutex<Levels>,
     problem: Mutex<String>,
 }
@@ -72,6 +74,12 @@ impl Listener {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             while !s.switch.stopped() {
                 if !s.switch.wait() {
+                    continue;
+                }
+                if s.radio.load(Ordering::Relaxed) && crate::radio::install() {
+                    lock(&s.problem).clear();
+                    listen_radio(&s, clock);
+                    *lock(&s.levels) = Levels::default();
                     continue;
                 }
                 match Loopback::open() {
@@ -95,7 +103,8 @@ impl Listener {
         Self { shared, thread: Some(thread) }
     }
 
-    pub fn want(&self, on: bool, calm: bool) {
+    pub fn want(&self, on: bool, calm: bool, radio: bool) {
+        self.shared.radio.store(radio, Ordering::Relaxed);
         self.shared.calm.store(calm, Ordering::Relaxed);
         self.shared.switch.set(on);
     }
@@ -116,10 +125,40 @@ impl Drop for Listener {
     }
 }
 
+fn listen_radio(s: &Shared, clock: Instant) {
+    let (mut left, mut right) = (vec![0.0; WINDOW], vec![0.0; WINDOW]);
+    let mut read = crate::radio::written();
+    let mut heard = f64::NEG_INFINITY;
+    while s.switch.wanted() && s.radio.load(Ordering::Relaxed) {
+        let playing = crate::radio::follow();
+        let written = crate::radio::written();
+        let now = clock.elapsed().as_secs_f64();
+        if written.wrapping_sub(read) >= WINDOW {
+            read = written - WINDOW; // only the newest
+            crate::radio::window(read, &mut left, &mut right);
+            read = written;
+            heard = now;
+            let mut levels = lock(&s.levels);
+            levels.pure = true;
+            levels.feed(&left, &right, crate::radio::RATE, now, s.calm.load(Ordering::Relaxed));
+        } else {
+            let mut levels = lock(&s.levels);
+            levels.pure = true;
+            // also while the game is paused and decodes nothing
+            if !playing || now - heard > 0.1 {
+                levels.quiet(now);
+            }
+        }
+        s.switch.rest(Duration::from_millis(10));
+    }
+    crate::radio::rest();
+}
+
 fn listen(source: &Loopback, s: &Shared, clock: Instant) -> Result<(), String> {
     let (mut left, mut right) = (vec![], vec![]);
     let every = (source.rate / 44100).max(1) as usize; // a studio device at 192 kHz: every fourth sample is enough
-    while s.switch.wanted() {
+    // the radio is wanted now: leave, unless it cannot be had here
+    while s.switch.wanted() && !(s.radio.load(Ordering::Relaxed) && crate::radio::install()) {
         let some = source.read(every, &mut left, &mut right)?;
         let now = clock.elapsed().as_secs_f64();
         if left.len() >= WINDOW {

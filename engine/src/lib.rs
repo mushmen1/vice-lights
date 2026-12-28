@@ -2,6 +2,7 @@
 //! program both run this, never at the same time: see `run`.
 #![recursion_limit = "512"] // the defaults are one large json!
 pub mod audio;
+pub mod radio;
 pub mod board;
 pub mod chroma;
 pub mod config;

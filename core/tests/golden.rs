@@ -88,12 +88,16 @@ fn shows_what_the_first_version_showed() {
                             }
                         }
                         "sound_pc" | "sound_room" | "ambilight_pc" | "ambilight_room" => {
-                            let at = if k.starts_with("sound") { &mut fx.sound_at } else { &mut fx.ambilight_at };
+                            let sound = k.starts_with("sound");
+                            let at = if sound { &mut fx.sound_radio_at } else { &mut fx.ambilight_at };
                             let left = if k.ends_with("_pc") { "sky, lamps, floor" } else if at.has(Places::PC) { "pc" } else { "" };
                             let both = off && k.ends_with("_pc") && !at.has(Places::ROOM);
                             if off {
-                                assert!(Settings::default().set("sound_at", left));
+                                assert!(Settings::default().set("sound_radio_at", left));
                                 *at = Value::read(if both { "" } else { left }).unwrap();
+                                if sound {
+                                    fx.sound_indoors_at = fx.sound_radio_at; // they were one
+                                }
                             }
                         }
                         _ => assert!(fx.set(k, v), "{k}={v}"),
@@ -277,6 +281,9 @@ fn every_effect_can_be_tried() {
         let play = |on: bool| {
             let mut fx = Settings::default();
             assert!(fx.set(effect, "false"));
+            if effect == "radio" {
+                fx.sound = false; // the equalizer would show in its place
+            }
             if on {
                 tour::trial_settings(effect, &mut fx);
             }
@@ -297,7 +304,7 @@ fn every_effect_can_be_tried() {
 /// Every effect shows at the places chosen for it, and only there.
 #[test]
 fn effects_play_where_they_are_wanted() {
-    let effects = ["police", "low_health", "hit", "escaped", "dead", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior", "sound"];
+    let effects = ["police", "low_health", "hit", "escaped", "dead", "cash", "shots", "blasts", "character", "sky", "neon", "radio", "speed", "damage", "flying", "jump", "water", "focus", "fire", "rain", "lightning", "interior", "sound_radio", "sound_indoors"];
     for effect in effects {
         for (name, only) in [("pc", 0), ("ceiling", 1), ("lamps", 2), ("floor", 3)] {
             let play = |on: bool| {
@@ -542,6 +549,22 @@ fn what_happens_to_the_vehicle_shows() {
 }
 
 #[test]
+fn music_only_needs_a_beat_unless_the_sound_is_the_radio_itself() {
+    use vice_lights_core::sound::{Levels, WINDOW};
+    let game = vice_lights_core::game::Game { vehicle: true, radio: 305, ..vice_lights_core::game::Game::NOON };
+    let mut fx = vice_lights_core::settings::Settings::default();
+    assert!(fx.set("sound_music_only", "true"));
+    let mut levels = Levels::default();
+    let tone: Vec<f64> = (0..WINDOW).map(|i| (i as f64 * 0.1).sin() * 0.5).collect();
+    for window in 0..100 {
+        levels.feed(&tone, &tone, 48000.0, f64::from(window) * 0.0213, false);
+    }
+    assert!(!vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
+    levels.pure = true;
+    assert!(vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
+}
+
+#[test]
 fn the_mouse_has_its_own_choice_of_effects() {
     use vice_lights_core::effects::{Led, Leds};
     use vice_lights_core::show::Show;
@@ -577,33 +600,95 @@ fn the_keyboard_has_its_own_choice_of_effects() {
     assert_ne!(only[2], all[2]);
 }
 
-/// Every station that is known has its colours and a way to move.
+/// Every station that is known has its colours and moves, by the clock or with what it plays.
 #[test]
-fn stations_have_their_colours_and_move() {
-    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{Moves, OFF, STATIONS}};
+fn stations_move_with_what_they_play() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{Moves, STATIONS}};
+    use vice_lights_core::effects::radio_wanted as effects_radio;
     let leds = Leds::new((0..60).map(|i| Led { x: f64::from(i % 20) / 19.0, y: f64::from(i / 20) / 2.0, device: 0 }).collect());
-    let mut fx = Settings { sound: false, sky: false, speed: false, neon: false, ..Settings::default() };
+    let mut fx = Settings { sound: false, sound_music_only: true, sky: false, speed: false, neon: false, ..Settings::default() };
     assert!(fx.set("radio_at", "pc, lamps"));
-    let play = |fx: &Settings, game: Game| {
+    let play = |fx: &Settings, radio: i64, levels: &dyn Fn(f64) -> Levels| {
         let mut show = Show::default();
-        (0..200).map(|i| show.frame(f64::from(i) / 25.0, Some(&game), fx, &leds, None, None)).collect::<Vec<_>>()
+        (0..200).map(|i| {
+            let t = f64::from(i) / 25.0;
+            let f = show.frame(t, Some(&Game { vehicle: true, radio, ..Game::NOON }), fx, &leds, Some(&levels(t)), None);
+            (f.colors, f.listen, f.looks.unwrap())
+        }).collect::<Vec<_>>()
     };
+    let (silent, music) = (|_: f64| Levels::default(), Levels::synthetic);
+    let quiet = |t: f64| { let mut l = Levels::synthetic(t); l.bands = [0.0; 8]; (l.left, l.right) = (0.0, 0.0); l };
+    let noise = |t: f64| { let mut l = Levels::synthetic(t); l.pure = false; l }; // all the PC plays
+    let still = Settings { radio_live: false, ..fx.clone() };
     let mut seen = vec![];
     for s in &STATIONS {
-        let drive = Game { vehicle: true, radio: s.hash(), ..Game::NOON };
-        let frames = play(&fx, drive);
-        assert!(!frames.iter().all(|f| f.colors == frames[0].colors), "{} stands still", s.name);
-        // the lamps go slowly between its two colours, always as bright
-        assert!(frames.iter().all(|f| f.looks.as_ref().unwrap().left.unwrap().level == 190.0), "{}", s.name);
+        let (clock, live) = (play(&fx, s.hash(), &silent), play(&fx, s.hash(), &music));
+        assert!(clock.iter().all(|f| f.1) && !clock.iter().all(|f| f.0 == clock[0].0), "{}", s.name);
+        assert!(clock[60..].iter().zip(&live[60..]).any(|(a, b)| a.0 != b.0), "{}", s.name);
+        // switched off, and where the radio itself is not to be had, nothing is followed
+        let off = play(&still, s.hash(), &music);
+        assert!(off.iter().all(|f| !f.1) && off.iter().zip(&clock).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        assert!(play(&fx, s.hash(), &noise).iter().zip(&clock).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        // to all the PC plays only if that is wanted
+        assert!(play(&Settings { sound_music_only: false, ..fx.clone() }, s.hash(), &noise).iter().zip(&live).all(|(a, b)| a.0 == b.0), "{}", s.name);
+        // the lamps keep their level by the clock, and with the music they go up and down between the same colours
+        let level = |all: &[(Vec<[u8; 4]>, bool, vice_lights_core::effects::Looks)]| { let mut l: Vec<i64> = all[60..].iter().map(|f| f.2.left.unwrap().level as i64).collect(); l.sort(); l.dedup(); l };
+        assert_eq!(level(&clock), [190], "{}", s.name);
+        assert!((2..=6).contains(&level(&live).len()) && level(&live).iter().all(|l| (38..=190).contains(l)), "{} {:?}", s.name, level(&live));
+        assert!(clock.iter().zip(&live).all(|(a, b)| a.2.left.unwrap().color == b.2.left.unwrap().color), "{}", s.name);
+        // quiet music, little light
+        let sum = |all: &[(Vec<[u8; 4]>, bool, vice_lights_core::effects::Looks)]| all.iter().flat_map(|f| &f.0).map(|c| c[..3].iter().map(|v| f64::from(*v)).sum::<f64>()).sum::<f64>();
+        assert!(sum(&play(&fx, s.hash(), &quiet)[100..]) < sum(&live[100..]), "{}", s.name);
         // without flashes a slow wave for all: no light jumps
-        let calm = play(&Settings { calm: true, ..fx.clone() }, drive);
-        let jump = calm.windows(2).flat_map(|w| w[0].colors.iter().zip(&w[1].colors)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
+        let calm = play(&Settings { calm: true, ..fx.clone() }, s.hash(), &music);
+        let jump = calm.windows(2).flat_map(|w| w[0].0.iter().zip(&w[1].0)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
         assert!(jump < if s.moves == Moves::Rainbow { 40 } else { 25 }, "{} {jump}", s.name);
-        assert!(!seen.contains(&frames[30].colors), "{} is as another one", s.name);
-        seen.push(frames[30].colors.clone());
+        assert!(!seen.contains(&clock[30].0), "{}", s.name);
+        seen.push(clock[30].0.clone());
     }
-    // on foot only with headphones, and not when it is off
-    let radio = STATIONS[0].hash();
-    let on = |vehicle, headphones, radio| Game { vehicle, headphones, radio, ..Game::NOON }.radio_on();
-    assert_eq!([on(true, false, radio), on(false, true, radio), on(false, false, radio), on(true, false, OFF)], [true, true, false, false]);
+    // on foot only with headphones
+    for (headphones, on) in [(true, true), (false, false)] {
+        let game = Game { headphones, radio: STATIONS[0].hash(), ..Game::NOON };
+        assert_eq!((game.radio_on(), effects_radio(&game, &fx)), (on, on));
+    }
+    // who dances to all the PC plays still hears all of it; the radio alone is for the rest
+    use vice_lights_core::effects::only_radio;
+    let drive = Game { vehicle: true, radio: STATIONS[0].hash(), ..Game::NOON };
+    let with = |sound: bool, music_only: bool, live: bool| only_radio(&drive, &Settings { sound, sound_music_only: music_only, radio_live: live, ..Settings::default() });
+    assert_eq!([with(true, false, true), with(true, true, false), with(false, true, true), with(false, false, true), with(false, true, false)], [false, true, true, false, false]);
+    assert!(!only_radio(&Game { radio: 0x077E_9145, ..drive }, &fx)); // off
 }
+
+/// One light shows the station and another the equalizer, clubs have places of their own, and nothing gets in the way of
+/// anything else.
+#[test]
+fn each_light_shows_what_was_chosen_for_it() {
+    use vice_lights_core::{effects::{Led, Leds, equalizer_at}, game::Game, station::STATIONS};
+    let leds = Leds::new((0..30).map(|i| Led { x: f64::from(i % 10) / 9.0, y: f64::from(i / 10) / 2.0, device: 0 }).chain([Led { x: 0.0, y: 0.5, device: 1 }, Led { x: 1.0, y: 0.5, device: 1 }]).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let drive = Game { vehicle: true, radio: STATIONS[0].hash(), ..Game::NOON };
+    let club = Game { interior: 5, ..Game::NOON };
+    let quiet = Settings { sky: false, interior: false, speed: false, neon: false, sound_music_only: true, ..Settings::default() };
+    let with = |station: &str, equalizer: &str, clubs: &str| {
+        let mut fx = quiet.clone();
+        assert!(fx.set("radio_at", station) && fx.set("sound_radio_at", equalizer) && fx.set("sound_indoors_at", clubs));
+        fx
+    };
+    let frame = |fx: &Settings, game: &Game| {
+        let mut show = Show::default();
+        (0..=150).map(|i| show.frame(f64::from(i) / 25.0, Some(game), fx, &leds, Some(&Levels::synthetic(f64::from(i) / 25.0)), None)).last().unwrap()
+    };
+    let (all_station, all_equalizer) = (frame(&with("keyboard, mouse, lamps", "", ""), &drive), frame(&with("", "keyboard, mouse, lamps", ""), &drive));
+    let mixed = frame(&with("keyboard, floor", "mouse, lamps", ""), &drive);
+    assert_eq!((&mixed.colors[..30], &mixed.colors[30..]), (&all_station.colors[..30], &all_equalizer.colors[30..]));
+    let (a, b) = (mixed.looks.unwrap(), all_equalizer.looks.unwrap());
+    assert!(a.left == b.left && a.floor.is_some() && b.floor.is_none());
+    // in a club only what was chosen for clubs
+    let clubs = frame(&with("keyboard", "", "mouse, sky"), &club);
+    let looks = clubs.looks.unwrap();
+    assert!(clubs.colors[..30].iter().all(|c| c[3] == 0) && clubs.colors[30..].iter().all(|c| c[3] > 0) && looks.sky.is_some() && looks.left.is_none());
+    // the radio in headphones goes before the club
+    let both = Game { headphones: true, radio: drive.radio, ..club };
+    assert_eq!(frame(&with("keyboard", "", "mouse, keyboard"), &both).colors[..30], all_station.colors[..30]);
+    assert_eq!(equalizer_at(&drive, &Settings { sound: false, ..Settings::default() }), Places::NONE);
+}
+

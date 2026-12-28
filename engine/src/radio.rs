@@ -1,0 +1,163 @@
+//! The car radio's own sound, taken inside the game before it is mixed with engines, shots and voices.
+//! Where it is was found by c4k3ss/GTA-VI-Spotify-Radio (MIT) for game build 1.0.2.1: the function that decodes a
+//! station's wave is slot 0 of the wave player's vtable. Ours calls the game's, then copies what it decoded.
+//! The game's sound is never changed. On any other build, or with that slot taken by another mod, nothing is done.
+use std::ffi::c_void;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU16, AtomicU32, AtomicUsize, Ordering};
+
+const TIMESTAMP: u32 = 0x6AF7_83D4;
+const VT_WAVE_PLAYER: usize = 0x65f4e20;
+const FN_GENERATE: usize = 0x34eb0;
+const G_OUT: usize = 0xa923120;
+const G_AUDIO: usize = 0xa924088;
+const RADIO: usize = 0xab5cdf8;
+const RADIO_VTABLE: usize = 0x61da110;
+const MEDIA_VOLUME: usize = 0x9F15E98;
+/// The game mixes at this rate, in blocks of `FRAMES`.
+pub const RATE: f64 = 48000.0;
+const FRAMES: usize = 256;
+const RING: usize = 1 << 15;
+const NONE: u16 = 0xffff;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentProcess() -> *mut c_void;
+    fn ReadProcessMemory(p: *mut c_void, from: *const c_void, to: *mut c_void, n: usize, got: *mut usize) -> i32;
+    fn VirtualProtect(at: *const c_void, n: usize, protect: u32, old: *mut u32) -> i32;
+    fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+    fn GetModuleHandleExW(flags: u32, address: *const u16, module: *mut *mut c_void) -> i32;
+}
+
+static IMAGE: AtomicUsize = AtomicUsize::new(0);
+static WANTED: AtomicU16 = AtomicU16::new(NONE);
+static SAMPLES: [[AtomicU32; 2]; RING] = [const { [const { AtomicU32::new(0) }; 2] }; RING];
+static WRITTEN: AtomicUsize = AtomicUsize::new(0);
+static TICK: AtomicU32 = AtomicU32::new(u32::MAX);
+static CHOSEN: AtomicUsize = AtomicUsize::new(0);
+static INSTALL: OnceLock<bool> = OnceLock::new();
+
+fn read<T: Copy + Default>(at: usize) -> Option<T> {
+    let mut value = T::default();
+    let mut got = 0;
+    let n = size_of::<T>();
+    let ok = unsafe { ReadProcessMemory(GetCurrentProcess(), at as *const c_void, (&raw mut value).cast(), n, &mut got) };
+    (ok != 0 && got == n).then_some(value)
+}
+
+/// Whether this is the game this was made for.
+fn game() -> Option<usize> {
+    let base = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+    let pe = read::<u32>(base + 0x3c)? as usize;
+    (read::<u32>(base + pe + 8)? == TIMESTAMP).then_some(base)
+}
+
+/// Puts the copy in, once. False when it cannot be done here.
+pub fn install() -> bool {
+    if let Some(&done) = INSTALL.get() {
+        return done;
+    }
+    let Some(base) = game() else { return *INSTALL.get_or_init(|| false) };
+    *INSTALL.get_or_init(|| {
+        let slot = base + VT_WAVE_PLAYER;
+        if read::<usize>(slot) != Some(base + FN_GENERATE) {
+            return false;
+        }
+        let mut module = std::ptr::null_mut();
+        // the game will call into this module from now on: it must never be unloaded (0x4 by address, 0x1 pin)
+        if unsafe { GetModuleHandleExW(0x4 | 0x1, generate as *const () as *const u16, &mut module) } == 0 {
+            return false;
+        }
+        IMAGE.store(base, Ordering::SeqCst);
+        let mut old = 0;
+        if unsafe { VirtualProtect(slot as *const c_void, 8, 0x04, &mut old) } == 0 {
+            return false;
+        }
+        unsafe { (slot as *mut usize).write_volatile(generate as *const () as usize) };
+        let mut was = 0;
+        unsafe { VirtualProtect(slot as *const c_void, 8, old, &mut was) };
+        true
+    })
+}
+
+unsafe extern "system" fn generate(player: usize) -> usize {
+    let base = IMAGE.load(Ordering::Relaxed);
+    let original: unsafe extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(base + FN_GENERATE) };
+    let result = unsafe { original(player) };
+    if result & 0xff != 0 {
+        unsafe { copy(base, player) };
+    }
+    result
+}
+
+/// On the game's sound thread: no locks, no memory asked for.
+unsafe fn copy(base: usize, player: usize) {
+    let wanted = WANTED.load(Ordering::Relaxed);
+    let at = |address: usize| unsafe { (address as *const usize).read_unaligned() };
+    let short = |address: usize| unsafe { (address as *const u16).read_unaligned() };
+    if wanted == NONE || short(player + 0x34) != wanted {
+        return;
+    }
+    let (out, audio) = (at(base + G_OUT), at(base + G_AUDIO));
+    if out == 0 || audio == 0 {
+        return;
+    }
+    let buffers = at(out + 0x28);
+    if buffers == 0 {
+        return;
+    }
+    // Several players can play one station: stay with one, so the sound is not pieced together from two,
+    // and take another only when it has been silent for a tick
+    let tick = unsafe { ((audio + 0x1548) as *const u32).read_unaligned() };
+    let last = TICK.load(Ordering::Acquire);
+    if tick == last || (CHOSEN.load(Ordering::Relaxed) != player && tick.wrapping_sub(last) <= 1) {
+        return;
+    }
+    if TICK.compare_exchange(last, tick, Ordering::AcqRel, Ordering::Relaxed).is_err() {
+        return;
+    }
+    CHOSEN.store(player, Ordering::Relaxed);
+    let channels = short(player + 0x78).min(8) as usize;
+    let mut slots = (0..channels).map(|i| short(player + 0x08 + 2 * i)).filter(|&s| s != NONE);
+    let Some(left) = slots.next() else { return };
+    let right = slots.next().unwrap_or(left);
+    let from = WRITTEN.load(Ordering::Relaxed);
+    for (side, slot) in [left, right].into_iter().enumerate() {
+        let source = (buffers + slot as usize * 0x400) as *const f32;
+        for k in 0..FRAMES {
+            SAMPLES[(from + k) % RING][side].store(unsafe { source.add(k).read() }.to_bits(), Ordering::Relaxed);
+        }
+    }
+    WRITTEN.store(from + FRAMES, Ordering::Release);
+}
+
+/// Looks which station plays and follows it. False while there is nothing to hear: no radio, or its volume is 0.
+pub fn follow() -> bool {
+    let base = IMAGE.load(Ordering::Relaxed);
+    let station = || {
+        let radio = read::<usize>(base + RADIO).filter(|&r| read::<usize>(r) == Some(base + RADIO_VTABLE))?;
+        let current = read::<usize>(radio + 0xF60).filter(|&s| s != 0)?;
+        (read::<u8>(radio + 0x1000)? == 1).then(|| read::<u16>(current + 8))?
+    };
+    let id = station().filter(|_| read::<i32>(base + MEDIA_VOLUME) != Some(0)).unwrap_or(NONE);
+    WANTED.store(id, Ordering::Relaxed);
+    id != NONE
+}
+
+/// Stops copying.
+pub fn rest() {
+    WANTED.store(NONE, Ordering::Relaxed);
+}
+
+pub fn written() -> usize {
+    WRITTEN.load(Ordering::Acquire)
+}
+
+/// The samples from `from` on, one window for each side.
+pub fn window(from: usize, left: &mut [f64], right: &mut [f64]) {
+    for (i, (l, r)) in left.iter_mut().zip(right).enumerate() {
+        let sample = &SAMPLES[(from + i) % RING];
+        let value = |s: &AtomicU32| Some(f64::from(f32::from_bits(s.load(Ordering::Relaxed)))).filter(|v| v.is_finite()).unwrap_or(0.0);
+        (*l, *r) = (value(&sample[0]), value(&sample[1]));
+    }
+}

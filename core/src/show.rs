@@ -43,7 +43,9 @@ impl Show {
         if !fx.enabled || game.paused {
             return dark("off");
         }
-        let listen = effects::sound_wanted(game, fx);
+        let follow = effects::radio_wanted(game, fx);
+        let listen = follow || effects::sound_wanted(game, fx);
+        self.director.beat.hear(now, levels.filter(|l| follow && (l.pure || !fx.sound_music_only)), fx.calm);
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
         let watch = fx.ambilight && fx.ambilight_at != Places::NONE && dancing.is_none();
         let screen = screen.filter(|_| watch);
@@ -67,7 +69,7 @@ impl Show {
     fn lights(&mut self, now: f64, game: &Game, fx: &Settings, leds: &Leds, dancing: Option<&Levels>, screen: Option<&Grid>) -> (Looks, Vec<Rgba>) {
         let pc = |at: Places| at.has(Places::PC);
         let base = match (dancing, screen) {
-            (Some(levels), _) if pc(fx.sound_at) => Some(effects::pc_sound(levels, leds, game, now)),
+            (Some(levels), _) if pc(effects::equalizer_at(game, fx)) => Some(effects::pc_sound(levels, leds, game, now)),
             (_, Some(screen)) if pc(fx.ambilight_at) => effects::pc_screen(screen, leds).map(|mut colors| {
                 effects::dim(&mut colors, fx.ambilight_brightness);
                 colors

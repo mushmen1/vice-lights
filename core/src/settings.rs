@@ -112,6 +112,8 @@ settings! {
     neon: bool = true,
     /// Every station has its own colours.
     radio: bool = true,
+    /// ... and moves with what it plays. Off: at a pace of its own.
+    radio_live: bool = true,
     /// The floor is the speedometer.
     speed: bool = true,
     /// km/h at which the speedometer is red.
@@ -128,12 +130,14 @@ settings! {
     rain: bool = true,
     lightning: bool = true,
     interior: bool = true,
-    /// Music turns the lights into an equalizer ...
+    /// Music turns lights into an equalizer. Off: nowhere, whatever the next two say.
     sound: bool = true,
-    /// ... while the radio plays in a vehicle,
+    /// While the radio plays, in a vehicle or in headphones. Where a station's colours were chosen as well, this shows.
     sound_radio: bool = true,
-    /// ... indoors, where music with a steady bass plays (a club).
+    /// Indoors, where music with a steady bass plays (a club).
     sound_indoors: bool = true,
+    /// Lights that go with music listen to the radio itself, and elsewhere wait for a regular beat. Off: to all the PC plays.
+    sound_music_only: bool = false,
     /// The lights show what is on the screen ...
     ambilight: bool = false,
     police_at: Places = Places::ALL,
@@ -158,7 +162,8 @@ settings! {
     rain_at: Places = Places::ROOM,
     lightning_at: Places = Places::SKY,
     interior_at: Places = Places::ROOM,
-    sound_at: Places = Places::ALL,
+    sound_radio_at: Places = Places::ALL,
+    sound_indoors_at: Places = Places::ALL,
     ambilight_at: Places = Places::ALL,
     /// Every light of the PC by itself: patterns that move, and colours as the eye sees them. Off: plain colours.
     gradient: bool = true,
@@ -182,7 +187,7 @@ impl Settings {
         let mut fx = self.clone();
         for at in [
             &mut fx.police_at, &mut fx.low_health_at, &mut fx.hit_at, &mut fx.shots_at, &mut fx.blasts_at, &mut fx.escaped_at, &mut fx.dead_at, &mut fx.cash_at, &mut fx.character_at, &mut fx.sky_at, &mut fx.neon_at, &mut fx.radio_at,
-            &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_at, &mut fx.ambilight_at,
+            &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_radio_at, &mut fx.sound_indoors_at, &mut fx.ambilight_at,
         ] {
             *at = at.as_pc(own);
         }

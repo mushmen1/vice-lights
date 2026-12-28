@@ -48,9 +48,9 @@ pub fn defaults() -> Value {
         "effects": {
             "enabled": true, "calm": false, "room": true, "gradient": true, "announce": true, "room_brightness": 100, "pc_brightness": 100,
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
-            "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true,
+            "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true, "radio_live": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "sound": true, "sound_radio": true, "sound_indoors": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
+            "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -74,7 +74,8 @@ pub fn defaults() -> Value {
             "rain_at": ["sky", "lamps", "floor"],
             "lightning_at": ["sky"],
             "interior_at": ["sky", "lamps", "floor"],
-            "sound_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "sound_radio_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "sound_indoors_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "ambilight_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
         },
     })
@@ -155,8 +156,8 @@ fn migrate(data: &mut Value, had: &Value) {
             }
         }
     }
-    for effect in ["sound", "ambilight"] {
-        if let Some(places) = data["effects"][format!("{effect}_at")].as_array_mut() {
+    for (effect, key) in [("sound", "sound_radio_at"), ("sound", "sound_indoors_at"), ("ambilight", "ambilight_at")] {
+        if let Some(places) = data["effects"][key].as_array_mut() {
             places.retain(|p| fx[format!("{effect}_{}", if ["pc", "mouse", "keyboard"].iter().any(|own| p == own) { "pc" } else { "room" })] != false);
         }
     }
@@ -177,6 +178,46 @@ fn split_devices(data: &mut Value, had: &Value) {
             }
         }
     }
+}
+
+/// Settings from when the equalizer had the same places for the radio and for clubs. Nothing changes with them: where it
+/// was to play as well as the colours of the stations, it was the one that showed.
+fn split_sound(data: &mut Value, had: &Value) {
+    let at = &had["effects"]["sound_at"];
+    if at.is_array() && had["effects"].get("sound_radio_at").is_none() {
+        for key in ["sound_radio_at", "sound_indoors_at"] {
+            data["effects"][key] = at.clone();
+        }
+    }
+}
+
+/// Whether the equalizer plays with the radio (`sound_radio`) or in clubs (`sound_indoors`).
+pub fn equalizer_on(effects: &Value, key: &str) -> bool {
+    effects["sound"] != false && effects[key] == true
+}
+
+/// Where the lights show the colours of the station: where they were chosen, but for where the equalizer shows instead.
+pub fn station_at(effects: &Value) -> Vec<&str> {
+    let covered: Vec<&str> = if equalizer_on(effects, "sound_radio") { texts(&effects["sound_radio_at"]).collect() } else { vec![] };
+    texts(&effects["radio_at"]).filter(|p| !covered.contains(p)).collect()
+}
+
+/// A change of one of the effects' settings, with what goes with it: a light shows one thing while the radio plays, the
+/// station or the equalizer; and the equalizer of one kind does not bring back that of the other.
+pub fn with_its_like(effects: &Value, key: &str, value: Value) -> Value {
+    let without = |list: &str| texts(&effects[list]).filter(|p| !texts(&value).any(|n| n == *p)).collect::<Vec<_>>();
+    let mut changes = json!({});
+    match key {
+        "radio_at" => changes["sound_radio_at"] = without("sound_radio_at").into(),
+        "sound_radio_at" => changes["radio_at"] = without("radio_at").into(),
+        "sound_radio" | "sound_indoors" if value == true && effects["sound"] == false => {
+            changes["sound"] = true.into();
+            changes[if key == "sound_radio" { "sound_indoors" } else { "sound_radio" }] = false.into();
+        }
+        _ => {}
+    }
+    changes[key] = value;
+    changes
 }
 
 /// What the .ini beside the plugin holds: only what a mod manager is to show. The rest is in the settings file.
@@ -382,6 +423,7 @@ impl Store {
         let mut data = defaults();
         migrate(&mut data, &had);
         merge(&mut data, &had);
+        split_sound(&mut data, &had);
         split_devices(&mut data, &had);
         for (part, key) in SECRETS {
             data[part][key] = unseal(data[part][key].as_str().unwrap_or_default()).into();
@@ -555,7 +597,7 @@ mod tests {
         let store = Store::open(dir.clone(), vec![]);
         let fx = effects(&store.get());
         assert!(fx.calm && fx.neon_at == Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD) && fx.sky_at == Places::ALL && fx.hit_at == Places::PC.and(Places::LAMPS).and(Places::MOUSE).and(Places::KEYBOARD));
-        assert_eq!((fx.sound_at, fx.ambilight_at), (Places::ROOM, Places::PC.and(Places::MOUSE).and(Places::KEYBOARD)));
+        assert_eq!((fx.sound_radio_at, fx.sound_indoors_at, fx.ambilight_at), (Places::ROOM, Places::ROOM, Places::PC.and(Places::MOUSE).and(Places::KEYBOARD)));
         store.update(&json!({"effects": {"neon_at": ["floor"]}})).unwrap(); // and only once
         assert_eq!(effects(&Store::open(dir.clone(), vec![]).get()).neon_at, Places::FLOOR);
         fs::remove_dir_all(dir).unwrap();
@@ -575,6 +617,34 @@ mod tests {
         replace(&path, "whole").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "whole");
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn the_equalizer_s_places_carry_over_and_a_light_shows_one_thing() {
+        let dir = folder("equalizer");
+        fs::write(dir.join("config.json"), r#"{"effects": {"split_devices": true, "police_at": ["pc"], "sound_at": ["keyboard", "sky"], "sound_radio": false, "sound_music_only": true, "radio_at": ["keyboard", "mouse"]}}"#).unwrap();
+        let store = Store::open(dir.clone(), vec![]);
+        let fx = effects(&store.get());
+        assert_eq!((fx.sound_radio_at, fx.sound_indoors_at, fx.radio_at), (Places::KEYBOARD.and(Places::SKY), Places::KEYBOARD.and(Places::SKY), Places::KEYBOARD.and(Places::MOUSE)));
+        assert!(!fx.sound_radio && fx.sound_indoors && fx.sound_music_only);
+        // what shows: nothing covers the stations as long as the equalizer is off with the radio
+        let mut now = store.get()["effects"].clone();
+        assert_eq!(station_at(&now), ["keyboard", "mouse"]);
+        now["sound_radio"] = true.into();
+        assert_eq!(station_at(&now), ["mouse"]);
+        // one light more for the station is one less for the equalizer, and the other way around
+        assert_eq!(with_its_like(&now, "radio_at", json!(["mouse", "sky"])), json!({"radio_at": ["mouse", "sky"], "sound_radio_at": ["keyboard"]}));
+        assert_eq!(with_its_like(&now, "sound_radio_at", json!(["mouse"])), json!({"sound_radio_at": ["mouse"], "radio_at": ["keyboard"]}));
+        assert_eq!(with_its_like(&now, "sound_indoors_at", json!([])), json!({"sound_indoors_at": []}));
+        // switched off in the .ini: the clubs do not come back with the radio
+        now["sound"] = false.into();
+        assert!(!equalizer_on(&now, "sound_radio") && station_at(&now) == ["keyboard", "mouse"]);
+        assert_eq!(with_its_like(&now, "sound_radio", json!(true)), json!({"sound_radio": true, "sound": true, "sound_indoors": false}));
+        // saved once, the old list is gone
+        store.update(&json!({"effects": {"sound_indoors_at": ["mouse"]}})).unwrap();
+        let again = Store::open(dir.clone(), vec![]).get();
+        assert_eq!((&again["effects"]["sound_indoors_at"], &again["effects"]["sound_at"]), (&json!(["mouse"]), &Value::Null));
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

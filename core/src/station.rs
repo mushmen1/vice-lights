@@ -1,19 +1,20 @@
-//! The radio stations of GTA VI: two colours and a way to move for each.
+//! The radio stations of GTA VI: two colours and a way to move for each, and what of their music moves it.
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use crate::effects::{Rgb, hue, mix};
+use crate::sound::Levels;
 
 /// How a station's light moves.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Moves {
-    /// All of it, as with a beat.
+    /// All of it, with the beat.
     Pulse,
     /// The same in all colours.
     Rainbow,
-    /// Out of the middle, as a bass does.
+    /// Out of the middle, with the bass.
     Bass,
-    /// Single lights, as guitars and drums.
+    /// Single lights, with guitars and drums.
     Shards,
     /// A light that goes from side to side.
     Sway,
@@ -110,6 +111,52 @@ impl Station {
     }
 }
 
+impl Station {
+    /// What of the sound its light goes with, 0 to 1.
+    pub fn follows(&self, beat: &Beat) -> f64 {
+        match self.moves {
+            Moves::Pulse | Moves::Rainbow | Moves::Bass => beat.bass,
+            Moves::Shards => beat.treble,
+            Moves::Voice => beat.voice,
+            Moves::Sway | Moves::Wave => beat.loud,
+        }
+    }
+}
+
+/// What the lights follow in the station's own sound, each 0 to 1.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Beat {
+    /// How far the music leads, 0 to 1. The rest goes by the clock.
+    pub live: f64,
+    pub bass: f64,
+    pub treble: f64,
+    pub voice: f64,
+    pub loud: f64,
+    /// No flashes: slow for all.
+    pub calm: bool,
+    at: Option<f64>,
+}
+
+impl Beat {
+    /// Once a frame. `levels`: what is heard, None if it is not to be followed.
+    pub fn hear(&mut self, now: f64, levels: Option<&Levels>, calm: bool) {
+        let dt = self.at.map_or(0.0, |at| (now - at).clamp(0.0, 0.2));
+        (self.at, self.calm) = (Some(now), calm);
+        let levels = levels.filter(|_| !calm);
+        // a word's pause is none; after a longer one it goes by the clock until there is something to hear
+        let heard = levels.is_some_and(|l| l.music_for(now) > 0.0);
+        self.live = (self.live + if heard { dt } else { -dt } / 0.8).clamp(0.0, 1.0);
+        let b = levels.map_or([0.0; crate::sound::BANDS], |l| l.bands);
+        let top = |range: std::ops::Range<usize>| b[range].iter().copied().fold(0.0, f64::max).min(1.0);
+        // up at once, down softly: speech would flicker
+        let follow = |v: &mut f64, to: f64, down: f64| *v += (to - *v) * (dt / if to > *v { 0.03 } else { down }).min(1.0);
+        follow(&mut self.bass, top(0..2), 0.12);
+        follow(&mut self.treble, top(4..8), 0.15);
+        follow(&mut self.voice, top(2..6), 0.35);
+        follow(&mut self.loud, levels.map_or(0.0, |l| ((l.left + l.right) * 0.75).max(top(0..8) * 0.7).min(1.0)), 0.5);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,5 +181,19 @@ mod tests {
         for (i, s) in STATIONS.iter().enumerate() {
             assert!(STATIONS[..i].iter().all(|o| o.colors != s.colors && o.name != s.name), "{}", s.name);
         }
+    }
+
+    #[test]
+    fn what_is_heard_is_followed() {
+        let mut beat = Beat::default();
+        let mut run = |from: i32, to: i32, levels: &dyn Fn(f64) -> Option<Levels>, calm: bool| {
+            (from..to).for_each(|i| beat.hear(f64::from(i) / 50.0, levels(f64::from(i) / 50.0).as_ref(), calm));
+            beat
+        };
+        assert_eq!(run(0, 100, &|_| None, false).live, 0.0);
+        let on = run(200, 300, &|t| Some(Levels::synthetic(t)), false);
+        assert!(on.live == 1.0 && on.voice > 0.0 && on.loud > 0.0);
+        assert_eq!(run(300, 400, &|_| Some(Levels::default()), false).live, 0.0); // silence
+        assert_eq!(run(400, 500, &|t| Some(Levels::synthetic(t)), true).live, 0.0); // no flashes
     }
 }
