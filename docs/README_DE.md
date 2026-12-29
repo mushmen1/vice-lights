@@ -1,8 +1,11 @@
 # Vice Lights
 
+> [!NOTE]
+> Inoffizielle Variante von [Vice Lights](https://github.com/corgan2222/vice-lights) von corgan2222 (MIT-Lizenz). Die ursprüngliche Mod ist ganz sein Verdienst. Meine Ergänzungen sind mit Hilfe von Claude (KI) entstanden. Bitte melde ihm keine Probleme mit dieser Version. Was anders ist: siehe [Changelog](../CHANGELOG.md) (auf Englisch).
+
 **Dein PC und dein Zimmer leuchten mit GTA VI.** Polizeilicht, der Himmel über Leonida, ein Herzschlag, wenn du fast tot bist.
 
-[English](../README.md) · [Changelog](../CHANGELOG.md) · [Video mit Ton](media/tour.mp4) · **[Effekte im Browser ausprobieren](https://corgan2222.github.io/vice-lights/)**
+[English](../README.md) · [Français](README_FR.md) · [Changelog](../CHANGELOG.md) · [Video mit Ton](media/tour.mp4) · **[Effekte im Browser ausprobieren](https://corgan2222.github.io/vice-lights/)**
 
 <img src="media/header.webp" width="100%" alt="Ein Schreibtisch mit PC, Tastatur und Lampen, die sich mit dem Spiel ändern: Ambilight, Audio, Explosion, Polizei, wenig Gesundheit">
 
