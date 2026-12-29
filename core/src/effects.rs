@@ -706,7 +706,6 @@ impl Director {
             add(true, fx.rain_at, Places::ROOM, gusts, Paint::Wind(wind));
         }
         let warm = [255, 170, 90]; // lamps instead of the sky
-        add(fx.interior && g.interior > 0, fx.interior_at, Places::ROOM, day(warm, 130.0, look(warm, 60.0, 2.0)), Paint::Interior);
         let drift = (t / 6.0) as usize % 4; // a new shade every six seconds, blended by the lamp itself
         let pair = |a: f64, b: f64, level: f64| {
             let (left, right) = (look(hue(a), level, 4.0), look(hue(b), level, 4.0));
@@ -714,6 +713,8 @@ impl Director {
         };
         // pink on the left, cyan on the right
         add(fx.neon && night, fx.neon_at, Places::LAMPS, pair([0.90, 0.87, 0.83, 0.87][drift], [0.50, 0.53, 0.58, 0.53][drift], 170.0), Paint::Neon);
+        // indoors the neon of the street stays outside
+        add(fx.interior && g.interior > 0, fx.interior_at, Places::ROOM, day(warm, 130.0, look(warm, 60.0, 2.0)), Paint::Interior);
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));

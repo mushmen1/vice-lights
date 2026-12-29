@@ -540,3 +540,23 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
 }
+
+/// At night the light indoors goes over the neon, on the lights it was chosen for. Outside nothing changes.
+#[test]
+fn the_neon_of_the_street_stays_outside() {
+    let night = Game { hour: 23, ..Game::NOON };
+    let home = Game { interior: 5, ..night };
+    let frame = |neon: &str, interior: &str, game: &Game| {
+        let mut fx = Settings::default();
+        assert!(fx.set("neon_at", neon) && fx.set("interior_at", interior) && fx.set("sky_at", "pc, lamps"));
+        let frame = Show::default().frame(3.0, Some(game), &fx, &Leds::new((0..20).map(|i| Led { x: f64::from(i) / 19.0, y: 0.5, device: 0 }).collect()), None, None);
+        (frame.colors, frame.looks)
+    };
+    let all = "pc, lamps";
+    assert!(frame(all, all, &home) == frame("", all, &home));
+    assert!(frame(all, "", &home) != frame("", all, &home));
+    // the PC without the light indoors keeps the neon, and the lamps do not
+    let mixed = frame(all, "lamps", &home);
+    assert!(mixed.0 == frame(all, "", &home).0 && mixed.1 == frame("", all, &home).1);
+    assert!(frame(all, all, &night) == frame(all, "", &night) && frame(all, all, &night) != frame("", all, &night));
+}
