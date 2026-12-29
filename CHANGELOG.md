@@ -2,35 +2,63 @@
 
 ## Unofficial variant v49, based on 0.9.35
 
-Made for GTA VI build 1.0.2.1.
+Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
-**Tested in the game** (v41 to v48, with a Razer Huntsman Elite keyboard and a Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB): the radio stations, the clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
+### New
 
-**Not tested in the game yet:** the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity". These have only run in automatic tests.
+**Keyboard and mouse**
+- The keyboard and the mouse are places of their own for every effect, beside the other lights of the PC.
 
-Since v39:
+**Police**
+- The wanted stars on F1 to F6, as the game draws them: grey, white or red, hollow or flashing. The red ones, for an area the police still watch, have a switch of their own.
+- "Busted": two seconds of fast red and blue in four blocks, then all stands still, bars close over it, and it goes over into a cold blue. No green wave after an arrest.
 
-- A station fills the whole keyboard: between what moves its colour stays on, also in the lowest row while the speedometer is not full.
-- The page "Music" of the menu in the game has a line for each light: the station's animation, the music, or nothing.
-- Clubs: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret and The Rusty Anchor are known by their interior. There the lights follow all that is heard, and nowhere else indoors. The bars are evened out, so that the treble shows as well.
-- New: "Sensitivity", how high the bars of the music go.
-- "Busted": two seconds of fast red and blue in four blocks once they have you, for the game says it no sooner. Red and blue stay on behind the bars.
-- "The lights show now" in the menu names the station, the music or the light indoors.
-- The log RadioCapture.log notes what is heard in a club.
-- At night the light indoors goes over "Neon nights". The neon stays outside.
-- Known gap: podcasts all look the same. The game only says that its media player is on, not which podcast plays.
+**Radio**
+- Every radio station has two colours and a way to move of its own. They fill the whole keyboard.
+- The stations move with their own sound, or at a fixed rhythm.
+- Also in headphones on foot, and not while the radio of the vehicle is off.
+- "Listen to": music only, which is the radio without engines and shots, or all sounds of the PC.
 
-In v39:
+**Music and clubs**
+- Each light shows what you choose while the radio plays: the station, the music as bars or brightness, or nothing. On the settings page and on a page "Music" of the menu in the game.
+- Five clubs are known: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret and The Rusty Anchor. The lights follow what is heard there, with places of their own.
+- "Sensitivity", 50 to 200 percent: how high the bars of the music go.
 
-- Keyboard and mouse are places of their own, beside the other lights of the PC.
-- The wanted stars on F1 to F6: grey, white or red, hollow or flashing, as the game draws them.
-- New effect "Busted".
-- Every radio station and podcast has two colours and a way to move, with the radio's own sound. Also in headphones, and not while the radio of the vehicle is off.
-- The settings for music are in one place: what each light shows while the radio plays, and which lights take part in clubs.
+**Language and menu**
 - French, on the settings page and in the menu in the game.
-- The settings page fits a small window.
+- Options in the menu can be clicked.
+
+### Changed
+
+- The lights dance indoors in the five clubs only. Before, any steady bass indoors would do, also at home.
+- In clubs the bars are evened out, so that the treble shows as well and loud hits reach the top.
+- The lowest row of the keyboard keeps the colour of the rest while the speedometer is not full. It was black.
+- At night the light indoors goes over "Neon nights". The neon stays outside.
+- The police lights and the green wave go by the stars on the screen, which end sooner than the game's own count.
+- "The lights show now" in the menu names the station, the music or the light indoors.
+- The menu shows the version of this variant.
+
+### Fixed
+
 - "Money" plays only for a gain, not after loading or a change of character.
-- The log files can be switched off.
+- The settings page fits a small window.
+
+### Log files
+
+- StarStates.log, RadioStations.log and RadioCapture.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
+
+### Tested
+
+Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
+
+- **Seen in the game** (v41 to v48): 21 radio stations, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
+- **Only in automatic tests so far:** the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+
+### Known gaps
+
+- Podcasts all have the same colours. The game only says that its media player is on, not which podcast plays.
+- The Mud Club is in the open, so its music is not followed.
+- The stars, "Busted" and the radio's own sound read the memory of the game, at places that hold for build 1.0.2.1 only.
 
 ## 0.9.35
 
