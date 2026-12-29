@@ -1162,6 +1162,9 @@ fn each_light_shows_what_was_chosen_for_it() {
     assert_eq!((&mixed.colors[..30], &mixed.colors[30..]), (&all_station.colors[..30], &all_equalizer.colors[30..]));
     let (a, b) = (mixed.looks.unwrap(), all_equalizer.looks.unwrap());
     assert!(a.left == b.left && a.floor.is_some() && b.floor.is_none());
+    // a bar the player calls a club is one, and is none outside of it
+    let own = Game { interior_name: 5, own_club: true, ..club };
+    assert!(own.in_club() && !Game { own_club: false, ..own }.in_club() && !Game { interior: 0, ..own }.in_club());
     // in a club only what was chosen for clubs
     let clubs = frame(&with("keyboard", "", "mouse, sky"), &club);
     let looks = clubs.looks.unwrap();

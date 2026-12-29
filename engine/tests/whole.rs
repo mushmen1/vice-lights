@@ -433,6 +433,9 @@ fn one_effect_plays_until_it_is_stopped_and_keys_turn_switches_over() {
     let before = s.ha.count("light/turn_on");
     plugin.tell(Command::Set("ambilight", true.into()));
     assert!(wait(3, || s.store.get()["effects"]["ambilight"] == true));
+    // a club the player adds is kept beside the effects
+    plugin.tell(Command::Set("clubs", json!(["0x0000000000000005"])));
+    assert!(wait(3, || s.store.get()["clubs"] == json!(["0x0000000000000005"]) && s.store.get()["effects"]["clubs"].is_null()));
     assert_eq!((effect(&plugin).as_str(), &s.store.get()["effects"]["ambilight"], s.ha.count("light/turn_on")), ("normal", &json!(true), before));
 }
 

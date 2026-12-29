@@ -30,6 +30,7 @@ pub fn defaults() -> Value {
         "menu_key": "end",
         "menu_pad": "none",        // the buttons of a controller that open the menu together, such as "ls+rs"
         "menu": true,              // whether the menu in the game can be opened
+        "clubs": [],               // places the user added as clubs, by the name of their interior as `place` writes it
         "logs": true,              // whether the plugin writes its .log files beside itself
         "ha": {"url": "", "client_id": "", "refresh_token": "", "token": "",
             "values": ""},         // whether the game's values go there: "" not asked yet, "on", "off", or "hidden": no word about the integration they need
@@ -65,7 +66,7 @@ pub fn defaults() -> Value {
             "character_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "sky_at": ["sky", "lamps", "floor"],
             "neon_at": ["lamps"],
-            "radio_at": ["lamps"],
+            "radio_at": ["lamps", "mouse", "keyboard"],
             "speed_at": ["floor"],
             "damage_at": ["pc", "floor", "mouse", "keyboard"],
             "flying_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -76,7 +77,7 @@ pub fn defaults() -> Value {
             "rain_at": ["sky", "lamps", "floor"],
             "lightning_at": ["sky"],
             "interior_at": ["sky", "lamps", "floor"],
-            "sound_radio_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
+            "sound_radio_at": ["pc", "sky", "lamps", "floor"], // the stations show on the keyboard and the mouse
             "sound_indoors_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "ambilight_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
         },
@@ -128,6 +129,11 @@ fn limit(data: &mut Value) {
     data["lights"] = lights.into();
 }
 
+/// The name of an interior as it is in "clubs". A text: a page in the browser cannot keep such a long number.
+pub fn place(name: i64) -> String {
+    format!("{name:#018x}")
+}
+
 /// The texts of a list.
 pub fn texts(list: &Value) -> impl Iterator<Item = &str> {
     list.as_array().into_iter().flatten().filter_map(Value::as_str)
@@ -168,8 +174,8 @@ fn migrate(data: &mut Value, had: &Value) {
 /// Settings from before the mouse and the keyboard were chosen apart: they did what the rest of the PC did.
 /// Runs after the saved settings are laid over the defaults, for it is their lists that lack the two.
 fn split_devices(data: &mut Value, had: &Value) {
-    if had["effects"].get("split_devices").is_some() {
-        return;
+    if had["effects"].get("split_devices").is_some() || !had["effects"].is_object() {
+        return; // the second is someone new
     }
     for (key, value) in data["effects"].as_object_mut().into_iter().flatten() {
         if let Some(places) = value.as_array_mut().filter(|places| key.ends_with("_at") && places.iter().any(|p| p == "pc")) {
@@ -613,6 +619,31 @@ mod tests {
         let fx = effects(&Store::open(dir.clone(), vec![]).get());
         assert_eq!((fx.police_at, fx.hit_at), (Places::PC.and(Places::SKY).and(Places::MOUSE).and(Places::KEYBOARD), Places::LAMPS));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Someone new sees the stations on the keyboard and the mouse, and settings from before stay what they are.
+    #[test]
+    fn the_stations_show_from_the_start_and_only_for_someone_new() {
+        let shows = |fx: &Value| ["keyboard", "mouse", "pc", "lamps"].map(|p| radio_shows(fx, p));
+        assert_eq!(shows(&defaults()["effects"]), ["station", "station", "equalizer", "equalizer"]);
+        let dir = folder("stations");
+        for start in ["", r#"{"language": "fr"}"#] {
+            _ = fs::remove_file(dir.join("config.json"));
+            if !start.is_empty() {
+                fs::write(dir.join("config.json"), start).unwrap();
+            }
+            for _ in 0..2 {
+                let store = Store::open(dir.clone(), vec![]);
+                assert_eq!(shows(&store.get()["effects"]), ["station", "station", "equalizer", "equalizer"]);
+                store.update(&json!({"port": 1})).unwrap(); // saves it, for the second round
+            }
+        }
+        for lists in [r#""sound_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"]"#, r#""sound_radio_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"]"#] {
+            fs::write(dir.join("config.json"), format!(r#"{{"effects": {{"split_devices": true, "sound": true, "radio_at": ["lamps"], {lists}}}}}"#)).unwrap();
+            assert_eq!(shows(&Store::open(dir.clone(), vec![]).get()["effects"]), ["equalizer"; 4]);
+        }
+        fs::remove_dir_all(dir).unwrap();
+        assert_eq!([place(5), place(-2)], ["0x0000000000000005", "0xfffffffffffffffe"]);
     }
 
     #[test]

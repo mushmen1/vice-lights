@@ -248,7 +248,7 @@ impl Plugin {
             }
         }
         let progress = began.elapsed() - before;
-        let Some(game) = game else { return };
+        let Some(mut game) = game else { return };
         if !std::mem::replace(&mut self.seen, true) {
             host.say(vise::INFO, &format!("Vice Lights: first values {game:?}"));
         }
@@ -262,6 +262,11 @@ impl Plugin {
             host.say(vise::INFO, &format!("Vice Lights: shows {}, {} shots so far", said.0, said.1));
             self.said = (said, Some(Instant::now()));
         }
+        if game.interior > 0 && game.interior_name != 0 {
+            let here = config::place(game.interior_name);
+            game.own_club = config::texts(&data["clubs"]).any(|c| c == here);
+        }
+        self.menu.here = (game.interior > 0 && game.interior_name != 0).then_some(game.interior_name);
         let logs = data["logs"] != false;
         vice_lights_engine::radio::LOGS.store(logs, std::sync::atomic::Ordering::Relaxed);
         if logs {

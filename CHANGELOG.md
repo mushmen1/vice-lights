@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v49, based on 0.9.35
+## Unofficial variant v50, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -22,15 +22,17 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 **Music and clubs**
 - Each light shows what you choose while the radio plays: the station, the music as bars or brightness, or nothing. On the settings page and on a page "Music" of the menu in the game.
 - Five clubs are known: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret and The Rusty Anchor. The lights follow what is heard there, with places of their own.
+- "This place is a club", on the page "Music" of the menu in the game: go into a bar the mod does not know and switch it on, and the lights follow the music there from then on.
 - "Sensitivity", 50 to 200 percent: how high the bars of the music go.
 
 **Language and menu**
 - French, on the settings page and in the menu in the game.
-- Options in the menu can be clicked.
+- Options in the menu can be clicked, and so can the bars for brightness and sensitivity.
 
 ### Changed
 
-- The lights dance indoors in the five clubs only. Before, any steady bass indoors would do, also at home.
+- Someone who installs this variant for the first time sees the animation of the station on the keyboard and the mouse, and the music on the other lights. Settings from before stay as they are.
+- The lights dance indoors only in the five clubs and in places added as a club. Before, any steady bass indoors would do, also at home.
 - In clubs the bars are evened out, so that the treble shows as well and loud hits reach the top.
 - The lowest row of the keyboard keeps the colour of the rest while the speedometer is not full. It was black.
 - At night the light indoors goes over "Neon nights". The neon stays outside.
@@ -52,12 +54,12 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
 - **Seen in the game** (v41 to v48): 21 radio stations, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
-- **Only in automatic tests so far:** the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** what is new in v50 ("This place is a club", the bars that can be clicked, the first start), the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 
 - Podcasts all have the same colours. The game only says that its media player is on, not which podcast plays.
-- The Mud Club is in the open, so its music is not followed.
+- The Mud Club is in the open, so its music is not followed. "This place is a club" does not help there: it needs an interior.
 - The stars, "Busted" and the radio's own sound read the memory of the game, at places that hold for build 1.0.2.1 only.
 
 ## 0.9.35

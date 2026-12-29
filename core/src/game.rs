@@ -47,6 +47,8 @@ pub struct Game {
     pub interior: i64,
     /// The name of that interior as a number, the same in every session. 0: not known.
     pub interior_name: i64,
+    /// The player has said that this place is a club.
+    pub own_club: bool,
     pub cash: i64,
     /// As the game says it: about 2 on a usual day, 15 in a thunderstorm.
     pub wind: i64,
@@ -87,13 +89,13 @@ pub const CLUBS: [i64; 5] = [
 
 impl Game {
     pub fn in_club(&self) -> bool {
-        self.interior > 0 && CLUBS.contains(&self.interior_name)
+        self.interior > 0 && (self.own_club || CLUBS.contains(&self.interior_name))
     }
 
     /// No game yet.
     pub const NONE: Self = Self {
         paused: false, wanted: 0, info: -1, heat: -1, known: -1, alert: -1, screen: -1, count: -1, blink: false, arrest: 0, evasion: -1, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, cash: -1,
+        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, own_club: false, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.
