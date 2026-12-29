@@ -166,7 +166,7 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 
 <img src="media/menu.webp" width="100%" alt="Le menu de Vice Lights avec des interrupteurs pour l'égaliseur, l'ambilight et la luminosité">
 
-<sub>Le menu tel que le mod le dessine, sur une image à nous.</sub>
+<sub>Le menu tel que la version originale le dessine, sur une image à nous.</sub>
 
 - **Fin** (End) ouvre le menu, au clavier, à la souris ou à la manette. Tu peux choisir une autre touche
 - La page **Musique** règle ce que chaque lumière montre quand la radio joue

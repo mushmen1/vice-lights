@@ -5,7 +5,7 @@
 
 **Dein PC und dein Zimmer leuchten mit GTA VI.** Polizeilicht, der Himmel über Leonida, ein Herzschlag, wenn du fast tot bist.
 
-[English](../README.md) · [Français](README_FR.md) · [Changelog](../CHANGELOG.md) · [Video mit Ton](media/tour.mp4) · **[Effekte im Browser ausprobieren](https://corgan2222.github.io/vice-lights/)**
+[English](../README.md) · [Français](README_FR.md) · [Changelog](../CHANGELOG.md) · [Video mit Ton](media/tour.mp4) · **[Effekte im Browser ausprobieren](https://corgan2222.github.io/vice-lights/)** (Originalversion)
 
 <img src="media/header.webp" width="100%" alt="Ein Schreibtisch mit PC, Tastatur und Lampen, die sich mit dem Spiel ändern: Ambilight, Audio, Explosion, Polizei, wenig Gesundheit">
 
@@ -24,6 +24,17 @@ Vice Lights liest zwanzigmal pro Sekunde mit, was in GTA VI passiert, und antwor
 - Razer geht auch über Synapse (Razer Chroma), als Experiment
 
 Nimm nur den PC, nur den Raum oder beides.
+
+## Was diese Variante hinzufügt
+
+- **Tastatur und Maus** einzeln wählbar für jeden Effekt
+- **Fahndungssterne** auf F1 bis F6, so wie das Spiel sie zeichnet
+- **Radiosender:** jeder hat zwei Farben und eine eigene Animation
+- **Clubs:** Die Lichter folgen in fünf Clubs des Spiels der Musik
+- **„Busted“:** ein eigener Effekt, wenn du verhaftet wirst
+- **Französisch** in den Einstellungen und im Menü im Spiel
+
+Die ganze Liste, auch was getestet wurde, steht im [Changelog](../CHANGELOG.md) (auf Englisch).
 
 ## Was du siehst
 
@@ -80,15 +91,16 @@ Du spielst auch auf einer PS5? Sie bekommt dieselben Karten.
 
 ## Einrichten
 
-Du brauchst Windows und GTA VI auf einem PC-Runner mit VISE oder ViceHook.
+Du brauchst Windows und GTA VI auf einem PC-Runner mit VISE oder ViceHook. Diese Variante wurde auf Darner mit VISE getestet.
 
 ### 1. Mod installieren
 
-Lade die `.zip` vom [neuesten Release](https://github.com/corgan2222/vice-lights/releases/latest) herunter.
+> [!IMPORTANT]
+> Für diese Variante gibt es noch keinen fertigen Download: Du musst sie [selbst bauen](../README.md#build-it) (auf Englisch). Die `.zip` auf der [Seite von corgan2222](https://github.com/corgan2222/vice-lights/releases/latest) ist die **originale** Mod, ohne die Ergänzungen oben.
 
-- Mit einem Mod-Manager wie Palm: gib ihm die `.zip`
-- Von Hand: kopiere den Inhalt des Ordners `plugins` aus der `.zip` zu den Plugins deines Loaders
 - Mit `ViceLights.exe`: öffnen und neben deinem Runner auf **Installieren** klicken
+- Von Hand: kopiere `ViceLights.asi` zu den Plugins deines Loaders
+- Mit einem Mod-Manager wie Palm: gib ihm die `.zip`, die beim Bauen entsteht
 
 ### 2. Einstellungen öffnen
 
@@ -155,10 +167,11 @@ Nimm nur die Mod, wenn du einen Mod-Manager benutzt. Nimm das Programm dazu, wen
 
 <img src="media/menu-de.webp" width="100%" alt="Das Menü von Vice Lights mit Schaltern für Equalizer, Ambilight und Helligkeit">
 
-<sub>Das Menü, wie die Mod es zeichnet, über einem selbst gebauten Bild.</sub>
+<sub>Das Menü, wie die Originalversion es zeichnet, über einem selbst gebauten Bild.</sub>
 
 - **Ende** öffnet das Menü, bedienbar mit Tastatur, Maus oder Controller. Die Taste kannst du ändern
-- **Ambilight** und **Equalizer** (Audio) schaltest du hier ein und aus
+- **Ambilight** schaltest du hier ein und aus
+- Die Seite **Musik** legt fest, was jedes Licht zeigt, während das Radio läuft
 
 ## Gut zu wissen
 
