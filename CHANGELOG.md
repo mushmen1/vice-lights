@@ -4,7 +4,7 @@
 
 Made for GTA VI build 1.0.2.1.
 
-**Tested in the game** (v48, with a Razer keyboard and mouse): the radio stations, the clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
+**Tested in the game** (v41 to v48, with a Razer keyboard and mouse): the radio stations, the clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
 
 **Not tested in the game yet:** the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity". These have only run in automatic tests.
 
