@@ -13,6 +13,7 @@ use crate::key;
 use crate::mouse::Moves;
 use crate::vicehook::{self, ViceHook};
 use crate::vise::Draw;
+use vice_lights_core::game::CLUBS;
 use vice_lights_engine::config;
 
 /// The size of the overlay as last drawn, in whole pixels: the mouse is told in parts of it.
@@ -112,6 +113,7 @@ static PAGES: [Page; 6] = [
         choice("music_floor", BRIGHT, ["Floor", "Boden"], RADIO_SHOWS),
         choice("radio_live", &[("true", ["Follows the sound", "Folgt dem Ton"]), ("false", ["Fixed rhythm", "Fester Rhythmus"])], ["Station animation", "Senderanimation"], ["The animation moves with the music or the voice of the station, or always at the same speed.", "Die Animation bewegt sich mit der Musik oder der Stimme des Senders, oder immer gleich schnell."]),
         switch("sound_indoors", ["Clubs: music", "Clubs: Musik"], ["When a club plays music, these lights show it: bars on the keyboard, brightness on the others.", "Wenn in einem Club Musik läuft, zeigen diese Lichter sie: Balken auf der Tastatur, Helligkeit auf den anderen."]),
+        switch("club_here", ["This place is a club", "Hier ist ein Club"], ["For a bar or club with music that the mod does not know. Go inside and switch it on here: from then on the lights follow the music there.", "Für eine Bar oder einen Club mit Musik, den die Mod nicht kennt. Geh hinein und schalte es hier ein: Ab dann folgen die Lichter dort der Musik."]),
         level("sound_strength", 50, ["Sensitivity", "Empfindlichkeit"], ["How high the bars of the music go, in clubs and with the radio. 100 % is as it was measured.", "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio. 100 % ist wie gemessen."]),
         choice("sound_music_only", &[("true", ["Music only", "Nur Musik"]), ("false", ["All PC sounds", "Alle Töne des PCs"])], ["Listen to", "Hören auf"], ["Music only: the game's radio alone, and in clubs all that is heard there. All sounds: engines, shots and other programs count as well.", "Nur Musik: das Radio des Spiels, und in Clubs alles, was dort zu hören ist. Alle Töne: auch Motoren, Schüsse und andere Programme."]),
     ] },
@@ -160,10 +162,18 @@ fn trial(line: &Line) -> Option<&'static str> {
 
 /// Which of a line's options lies there, in parts of the screen.
 fn option_at(x: f32, y: f32, line: &Line) -> Option<usize> {
-    let Kind::Choice(options) = line.kind else { return None };
     let (u, v) = place_of(x, y);
+    let options = match line.kind {
+        Kind::Choice(options) => options,
+        Kind::Level(_) => return Some(((u - BAR.0) / BAR_STEP) as usize).filter(|i| u >= BAR.0 && *i < 20 && (BAR.1 - 6.0..BAR.1 + 36.0).contains(&v)),
+        _ => return None,
+    };
     (0..options.len()).find(|i| (748.0..1000.0).contains(&u) && (0.0..OPTION_HIGH).contains(&(v - OPTION_FIRST - OPTION_STEP * *i as f32)))
 }
+
+/// The twenty parts of a level, side by side.
+const BAR: (f32, f32) = (748.0, 282.0);
+const BAR_STEP: f32 = 19.5;
 
 /// The options of a line, one below the other.
 const OPTION_FIRST: f32 = 266.0;
@@ -348,8 +358,10 @@ pub struct Menu {
     pub playstation: bool,
     /// The effect that is tried out, and whether the lights are still to be told.
     pub testing: Option<&'static str>,
-    /// The option the mouse has just clicked.
+    /// The option, or the part of a level, that the mouse has just clicked.
     option: Option<usize>,
+    /// The interior the player is in, by its name.
+    pub here: Option<i64>,
     pub test_changed: bool,
     /// The player asked for a measurement on the Debug page.
     pub measure: bool,
@@ -365,7 +377,7 @@ pub struct Menu {
 impl Default for Menu {
     fn default() -> Self {
         let keys = KEYS.into_iter().map(|(code, press)| Held { code, press, since: None, fired: Instant::now() }).collect();
-        Self { option: None, open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), shows: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
+        Self { option: None, here: None, open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), shows: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
     }
 }
 
@@ -406,12 +418,23 @@ fn german(data: &Value) -> bool {
 }
 
 impl Menu {
+    /// What a setting is by now: what was just chosen here, else what is saved.
+    fn value_of(&self, data: &Value, key: &str) -> Value {
+        let saved = if key == "clubs" { &data[key] } else { &data["effects"][key] };
+        self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v).clone()
+    }
+
     fn value(&self, data: &Value, line: &Line) -> Shown {
         let saved = &data["effects"][line.key];
         let value = self.set.get(line.key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v);
         match line.kind {
             // switched off for both in the .ini
             Kind::Switch if line.key.starts_with("sound_") && line.key != "sound_music_only" && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
+            Kind::Switch if line.key == "club_here" => match self.here {
+                None => Shown::Text(["OUTSIDE", "DRAUSSEN"][usize::from(german(data))].into()),
+                Some(here) if CLUBS.contains(&here) => Shown::Text(["KNOWN", "BEKANNT"][usize::from(german(data))].into()),
+                Some(here) => Shown::Switch(config::texts(&self.value_of(data, "clubs")).any(|c| c == config::place(here))),
+            },
             Kind::Switch => Shown::Switch(value == true),
             Kind::Level(_) => Shown::Level(value.as_i64().unwrap_or(100)),
             Kind::Choice(options) => {
@@ -519,6 +542,16 @@ impl Menu {
         }
         let change = match (press, line.kind, self.value(data, line)) {
             _ if self.tabs => None,
+            (Press::Enter | Press::Left | Press::Right, Kind::Switch, Shown::Switch(on)) if line.key == "club_here" => {
+                if on == (press == Press::Right) && press != Press::Enter {
+                    return None;
+                }
+                let here = config::place(self.here?);
+                let all = self.value_of(data, "clubs");
+                let clubs: Value = config::texts(&all).filter(|c| *c != here).chain((!on).then_some(here.as_str())).collect();
+                self.set.insert("clubs", (clubs.clone(), Instant::now()));
+                return Some(("clubs", clubs));
+            }
             (Press::Enter, Kind::Switch, Shown::Switch(on)) => Some((!on).into()),
             (Press::Left | Press::Right, Kind::Switch, Shown::Switch(on)) if on != (press == Press::Right) => Some((!on).into()),
             (Press::Enter | Press::Left | Press::Right, Kind::Choice(options), Shown::Choice(now)) => {
@@ -681,8 +714,15 @@ impl Menu {
             changes.extend(self.act(press, data));
         }
         let line = &PAGES[self.page].lines[self.line];
-        if let (Some(which), Kind::Choice(options)) = (self.option.take().filter(|_| self.open), line.kind) {
+        let option = self.option.take().filter(|_| self.open);
+        if let (Some(which), Kind::Choice(options)) = (option, line.kind) {
             changes.push(self.choose(line, options, which));
+        } else if let (Some(which), Kind::Level(low)) = (option, line.kind) {
+            let value: Value = ((which as i64 + 1) * high(line) / 20).max(low).into();
+            if value != self.value_of(data, line.key) {
+                self.set.insert(line.key, (value.clone(), Instant::now()));
+                changes.push((line.key, value));
+            }
         }
         if !self.open && self.testing.take().is_some() {
             self.test_changed = true;
@@ -876,7 +916,7 @@ pub fn draw(d: &Draw, v: &View) {
             pen.text(748.0, 250.0, word(if chosen.key == "sound_strength" { ["SENSITIVITY", "EMPFINDLICHKEIT"] } else { ["BRIGHTNESS", "HELLIGKEIT"] }), 12.0, 1, SOFT, 0);
             for i in 0..20 {
                 let lit = (i + 1) * high(chosen) / 20 <= *now;
-                pen.slab(748.0 + 19.5 * i as f32, 282.0, 14.0, 30.0, [if lit { blend(PINK, VIOLET, i as f32 / 19.0) } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
+                pen.slab(BAR.0 + BAR_STEP * i as f32, BAR.1, 14.0, 30.0, [if lit { blend(PINK, VIOLET, i as f32 / 19.0) } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
             }
         }
         (None, Some(Shown::Switch(now))) => {
@@ -897,7 +937,7 @@ pub fn draw(d: &Draw, v: &View) {
             }
         }
         (None, Some(Shown::Text(now))) => {
-            pen.text(748.0, 250.0, word(match chosen.key { "version" => ["VERSION", "VERSION"], "settings" => ["ADDRESS", "ADRESSE"], _ => ["KEY", "TASTE"] }), 12.0, 1, SOFT, 0);
+            pen.text(748.0, 250.0, word(match chosen.key { "version" => ["VERSION", "VERSION"], "settings" => ["ADDRESS", "ADRESSE"], "club_here" => ["THIS PLACE", "DIESER ORT"], _ => ["KEY", "TASTE"] }), 12.0, 1, SOFT, 0);
             pen.text(748.0, 276.0, now, 34.0, 2, ROSE, 0);
         }
         _ => {}
@@ -1155,6 +1195,7 @@ mod tests {
         for line in PAGES.iter().flat_map(|p| p.lines) {
             let there = match line.kind {
                 Kind::Action => true,
+                _ if line.key == "club_here" => data["clubs"].is_array(),
                 Kind::Text => line.key == "version" || data[line.key].is_string(),
                 Kind::Choice(_) if line.key.starts_with("music_") => PLACES.iter().any(|p| line.key == format!("music_{}", p.0)),
                 _ => !data["effects"][line.key].is_null(),
@@ -1204,7 +1245,7 @@ mod tests {
         menu.set.clear();
         let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_music_only": false}});
         let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
-        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Level(100), Shown::Choice(1)]);
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Choice(1)]);
         assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
         assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
         assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
@@ -1219,7 +1260,28 @@ mod tests {
         }
         menu.pointer = over(1100.0, 300.0);
         assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
+        // a level is clicked where it is to go, and no lower than it may
+        let level = PAGES[2].lines.iter().position(|l| l.key == "sound_strength").unwrap();
+        menu.line = level;
+        for (part, percent) in [(12, 130), (19, 200), (0, 50)] {
+            menu.pointer = over(BAR.0 + BAR_STEP * part as f32 + 5.0, BAR.1 + 10.0);
+            assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("sound_strength", json!(percent))]);
+            assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
+            assert_eq!(menu.line, level);
+        }
         (menu.open, menu.pointer) = (false, None);
+        // a bar the mod does not know becomes a club, and is none any more
+        menu.line = PAGES[2].lines.iter().position(|l| l.key == "club_here").unwrap();
+        let line = &PAGES[2].lines[menu.line];
+        assert_eq!(menu.act(Press::Enter, &music), None); // outside
+        menu.here = Some(CLUBS[0]);
+        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, line)), (None, Shown::Text("KNOWN".into())));
+        menu.here = Some(-2);
+        assert_eq!((menu.act(Press::Left, &music), menu.value(&music, line)), (None, Shown::Switch(false)));
+        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, line)), (Some(("clubs", json!(["0xfffffffffffffffe"]))), Shown::Switch(true)));
+        menu.here = Some(5);
+        assert_eq!(menu.act(Press::Right, &music), Some(("clubs", json!(["0xfffffffffffffffe", "0x0000000000000005"]))));
+        assert_eq!(menu.act(Press::Left, &music), Some(("clubs", json!(["0xfffffffffffffffe"]))));
         menu.line = 6;
         assert_eq!((menu.act(Press::Enter, &music), menu.act(Press::Enter, &music)), (Some(("radio_live", json!(false))), Some(("radio_live", json!(true)))));
         assert!(PLACE_KEYS.iter().all(|key| data["effects"][*key].is_array() && PAGES.iter().flat_map(|p| p.lines).any(|l| place_key(l) == Some(*key))));

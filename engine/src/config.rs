@@ -30,6 +30,7 @@ pub fn defaults() -> Value {
         "menu_key": "end",
         "menu_pad": "none",        // the buttons of a controller that open the menu together, such as "ls+rs"
         "menu": true,              // whether the menu in the game can be opened
+        "clubs": [],               // places the user added as clubs, by the name of their interior as `place` writes it
         "ha": {"url": "", "client_id": "", "refresh_token": "", "token": "",
             "values": ""},         // whether the game's values go there: "" not asked yet, "on", "off", or "hidden": no word about the integration they need
         "room_source": "",         // "ha" or "hue": the one way to the lights of the room
@@ -124,6 +125,11 @@ fn limit(data: &mut Value) {
     }).collect();
     data["positions"] = spots.into();
     data["lights"] = lights.into();
+}
+
+/// The name of an interior as it is in "clubs". A text: a page in the browser cannot keep such a long number.
+pub fn place(name: i64) -> String {
+    format!("{name:#018x}")
 }
 
 /// The texts of a list.
@@ -640,6 +646,11 @@ mod tests {
         replace(&path, "whole").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "whole");
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_place_is_written_as_a_text_that_keeps_every_digit() {
+        assert_eq!([place(5), place(-2)], ["0x0000000000000005", "0xfffffffffffffffe"]);
     }
 
     #[test]

@@ -291,7 +291,8 @@ impl Reader {
             Part::Body => {
                 g.headphones = !g.vehicle && yes(n.own_radio, &[]);
                 (g.focus, g.interior, g.max_health) = (yes(n.focus, &[a, b, 0]), int(n.interior, &ped), int(n.max_health, &[a, b, 0]));
-                if g.interior != self.inside {
+                // right after the door it may not be there yet: then once more, for else the club stays unknown
+                if g.interior != self.inside || g.interior > 0 && g.interior_name == 0 {
                     self.inside = g.interior;
                     // where it is, 16 bytes, and its name, 8: with room to spare
                     let (mut place, mut name) = (Room([0; 4]), Room([0; 4]));
@@ -336,6 +337,7 @@ pub mod tests {
     // Each test has its own game: tests run side by side
     thread_local! {
         static CALLS: Cell<usize> = const { Cell::new(0) };
+        static NAMED: Cell<usize> = const { Cell::new(0) }; // how often a name was asked for
         static HEALTH: Cell<i32> = const { Cell::new(150) };
         static HOUR: Cell<i32> = const { Cell::new(9) };
         static WHO: Cell<i32> = const { Cell::new(1) };
@@ -344,6 +346,7 @@ pub mod tests {
         static INSIDE: Cell<i32> = const { Cell::new(0) };
         static LISTENS: Cell<i32> = const { Cell::new(0) };
         static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
+        static PLACE: Cell<(i32, u32)> = const { Cell::new((0, 0)) }; // the interior and its name
     }
 
     /// A function's number, made of its name.
@@ -377,6 +380,12 @@ pub mod tests {
             () if is("AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON") => LISTENS.get(),
             () if is("AUDIO::_GET_ENTITY_RADIO_IS_ON") => CAR_RADIO.get(),
             () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => 0x8AA1_5692_u32 as i32,
+            () if is("INTERIOR::GET_INTERIOR_FROM_ENTITY") => PLACE.get().0,
+            () if is("INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH") => {
+                NAMED.set(NAMED.get() + 1);
+                unsafe { ((*call).args[2] as *mut u64).write(PLACE.get().1.into()) };
+                0
+            }
             () if is("PED::IS_PED_SHOOTING") => SHOOTS.get(),
             () if is("ENTITY::GET_ENTITY_HEALTH") => HEALTH.get(),
             () if is("CLOCK::GET_CLOCK_HOURS") => HOUR.get(),
@@ -411,6 +420,23 @@ pub mod tests {
         PED.set(9);
         (0..ORDER.len() * 6).for_each(|_| _ = reader.step(&host));
         assert_eq!(reader.ped, Some([9, 1]));
+    }
+
+    /// Right after the door the game may not know the name yet. It was asked for once, and a club stayed dark.
+    #[test]
+    fn the_name_of_an_interior_is_asked_for_until_it_is_there() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        let mut rounds = |n: usize| (0..ORDER.len() * n).fold(0, |last, _| reader.step(&host).map_or(last, |g| g.interior_name));
+        PLACE.set((5, 0));
+        assert_eq!(rounds(6), 0);
+        assert!(NAMED.get() > 1);
+        PLACE.set((5, 77));
+        assert_eq!(rounds(6), 77);
+        let asked = NAMED.get();
+        assert_eq!((rounds(6), NAMED.get()), (77, asked)); // and no more once it is known
+        PLACE.set((0, 77));
+        assert_eq!((rounds(6), NAMED.get()), (0, asked));
     }
 
     #[test]

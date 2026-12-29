@@ -532,7 +532,11 @@ impl Driver {
                     self.look_for_lights(true);
                 }
                 Command::Set(name, value) => {
-                    if let Err(why) = self.store.update(&serde_json::json!({"effects": config::with_its_like(&self.store.get()["effects"], name, value)})) {
+                    let changes = match name {
+                        "clubs" => serde_json::json!({"clubs": value}),
+                        _ => serde_json::json!({"effects": config::with_its_like(&self.store.get()["effects"], name, value)}),
+                    };
+                    if let Err(why) = self.store.update(&changes) {
                         self.s.note(why);
                     }
                 }
