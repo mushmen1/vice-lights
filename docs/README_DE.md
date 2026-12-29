@@ -1,7 +1,9 @@
 # Vice Lights
 
 > [!NOTE]
-> Inoffizielle Variante von [Vice Lights](https://github.com/corgan2222/vice-lights) von corgan2222 (MIT-Lizenz). Die ursprüngliche Mod ist ganz sein Verdienst. Meine Ergänzungen sind mit Hilfe von Claude (KI) entstanden. Bitte melde ihm keine Probleme mit dieser Version. Was anders ist: siehe [Changelog](../CHANGELOG.md) (auf Englisch).
+> Inoffizielle Variante von [Vice Lights](https://github.com/corgan2222/vice-lights) von corgan2222 (MIT-Lizenz). Die ursprüngliche Mod ist ganz sein Verdienst. Meine Ergänzungen sind mit Hilfe von Claude (KI) entstanden. Was anders ist: siehe [Changelog](../CHANGELOG.md) (auf Englisch).
+>
+> Ein Problem mit dieser Version? [Melde es hier](https://github.com/mushmen1/vice-lights/issues), nicht bei corgan2222. Nenne bitte deine Version der Mod, deinen Runner und deine Geräte.
 
 **Dein PC und dein Zimmer leuchten mit GTA VI.** Polizeilicht, der Himmel über Leonida, ein Herzschlag, wenn du fast tot bist.
 
