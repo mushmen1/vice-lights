@@ -718,7 +718,7 @@ impl Director {
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         let known = station::find(g.radio);
-        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
             // the lamps drift slowly between the two
             let k = [0.0, 0.15, 0.3, 0.15][drift];

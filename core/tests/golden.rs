@@ -571,3 +571,31 @@ fn stations_have_their_colours_and_move() {
     let on = |vehicle, headphones, radio| Game { vehicle, headphones, radio, ..Game::NOON }.radio_on();
     assert_eq!([on(true, false, radio), on(false, true, radio), on(false, false, radio), on(true, false, OFF)], [true, true, false, false]);
 }
+
+/// With a station on, no key looks as if it were off: not between what moves, nor in the row of the speedometer.
+#[test]
+fn a_station_fills_the_keyboard() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect());
+    let mut fx = Settings { sound: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "pc") && fx.set("sky_at", "pc"));
+    let brightest = |c: &[u8; 4]| c[..3].iter().copied().max().unwrap();
+    let least = |radio: i64, speed: i64, music: bool| {
+        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, speed, ..Game::NOON });
+        (0..300).filter_map(|i| {
+            let t = f64::from(i) / 25.0;
+            let levels = if music { Levels::synthetic(t) } else { Levels::default() };
+            let f = show.frame(t, Some(&game), &fx, &leds, Some(&levels), None);
+            (i > 50).then(|| f.colors.iter().map(brightest).min().unwrap())
+        }).min().unwrap()
+    };
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
+        for (speed, music) in [(0, false), (0, true), (60, true), (400, true)] {
+            let least = least(radio, speed, music);
+            // as it is sent, so with less of it than the eye sees; most were at 0 to 4 before
+            assert!(least >= 15, "{radio:#x} at {speed}, music {music}: {least}");
+        }
+    }
+    // without a radio its row has the colour of the others as well
+    assert!(least(-1, 0, false) > 0);
+}
