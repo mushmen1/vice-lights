@@ -564,6 +564,44 @@ fn music_only_needs_a_beat_unless_the_sound_is_the_radio_itself() {
     assert!(vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
 }
 
+/// A song in a club that turns quiet: a known club goes on, another for half a minute, and a hum starts nothing.
+#[test]
+fn a_club_keeps_its_lights_through_the_quiet_parts() {
+    use vice_lights_core::{effects::sound_on, game::Game, settings::Settings, sound::{Levels, WINDOW}};
+    let known = Game { interior: 7, interior_name: 0xb72c_8e35_42d5_07ee_u64 as i64, ..Game::NOON };
+    let other = Game { interior_name: 5, ..known };
+    let tau = std::f64::consts::TAU;
+    let kick = |t: f64| 0.3 * (tau * 65.0 * t).sin() * (-(t % 0.5) * 18.0).exp();
+    let hat = |t: f64| 0.02 * (tau * 4000.0 * t).sin() * (-((t + 0.25) % 0.5) * 30.0).exp();
+    let hum = |t: f64| 0.01 * (tau * 300.0 * t).sin();
+    for only in ["true", "false"] {
+        let mut fx = Settings::default();
+        assert!(fx.set("sound_music_only", only));
+        let (mut levels, mut hummed) = (Levels::default(), Levels::default());
+        let (mut plain, mut evened) = (0.0f64, 0.0f64);
+        for window in 0..(60 * 48000 / WINDOW) {
+            let at = |i: usize| (window * WINDOW + i) as f64 / 48000.0;
+            let now = at(WINDOW);
+            let side: Vec<f64> = (0..WINDOW).map(|i| if at(i) < 20.0 { kick(at(i)) + hat(at(i)) } else { hum(at(i)) }).collect();
+            levels.feed(&side, &side, 48000.0, now, false);
+            let side: Vec<f64> = (0..WINDOW).map(|i| hum(at(i))).collect();
+            hummed.feed(&side, &side, 48000.0, now, false);
+            if (10.0..20.0).contains(&now) {
+                (plain, evened) = (plain.max(levels.bands[6]), evened.max(levels.evened().bands[6]));
+            }
+            if now > 6.0 {
+                assert!(sound_on(&known, &fx, &levels, now), "known, {now}");
+                assert!(!sound_on(&other, &fx, &hummed, now), "a hum, {now}");
+            }
+            if (8.0..45.0).contains(&now) || now > 56.0 {
+                assert_eq!(sound_on(&other, &fx, &levels, now), now < 50.0, "other, {now}, only music {only}");
+            }
+        }
+        assert!(plain < 0.2 && evened > 0.9, "treble {plain} {evened}"); // above 0.9 the top row is lit
+        assert!(levels.clone().times(2.0).bands.iter().zip(levels.bands).all(|(a, b)| *a == (b * 2.0).min(1.0)));
+    }
+}
+
 #[test]
 fn the_mouse_has_its_own_choice_of_effects() {
     use vice_lights_core::effects::{Led, Leds};
@@ -883,16 +921,17 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
         _ => '?',
     };
     let line = |since: f64| at(since).iter().map(|c| is(*c)).collect::<String>();
-    // as long as they arrest him: fast, four changes a second
-    let (rb, br) = ("rrrrrrrrrrrrbbbbbbbbbbbb", "bbbbbbbbbbbbrrrrrrrrrrrr");
-    for from in [0.0, 1.5, 3.0] {
-        assert_eq!([0.1, 0.35, 0.6, 0.85].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
+    // as long as they arrest him: fast, six changes a second
+    let (rb, br) = ("rrrrrrbbbbbbrrrrrrbbbbbb", "bbbbbbrrrrrrbbbbbbrrrrrr");
+    for from in [0.0, 1.0, 3.0] {
+        assert_eq!([0.05, 0.25, 0.4, 0.6].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
     }
     // they have him: still at once, and then the bars
     assert_eq!([line(0.0), line(0.35), line(0.7)], [rb; 3]);
     let (half, all) = (line(1.5), line(2.6));
     assert!(half.starts_with("w") && half.contains("rr") && half.contains("bb"), "{half}");
-    assert!(all.chars().all(|c| c == 'w' || c == '-') && all.matches("w-").count() >= 5, "{all}");
+    // red and blue stay behind them
+    assert!(all.chars().filter(|c| *c == 'w').count() >= 8 && all.contains("wr") && all.contains("wb") && !all.contains('-'), "{all}");
     assert_eq!([line(6.0), line(8.9)], ["b".repeat(24), "b".repeat(24)]);
     let long = |seen: &Seen, name: &str| seen.iter().filter(|s| s.1 == name).count() as f64 / 20.0;
     // said for a moment only, all of it plays; also without the first part, and if the game never says that they have him
@@ -904,9 +943,15 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
     }
     // said for ever, it ends, and not again
     let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 2, ..free })]);
-    assert_eq!(names(&ever), ["police x3", "busted", "normal"]);
+    assert_eq!(names(&ever), ["police x3", "arrest", "busted", "normal"]);
+    assert!((2.0..2.1).contains(&long(&ever, "arrest"))); // the game says it only once they have him: the fast part plays all the same
     let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 1, ..free })]);
     assert_eq!(names(&ever), ["police x3", "arrest", "normal"]);
+    // as in a real arrest: both at once, 7.5 seconds, and all of it plays before the picture goes black
+    let real = play(&fx, &[(5.0, chase), (7.5, Game { arrest: 2, ..free }), (2.0, free)]);
+    let line = |since: f64| real[((5.0 + since) * 20.0).round() as usize].2.iter().map(|c| is(*c)).collect::<String>();
+    assert_eq!([0.05, 0.25, 0.4, 0.6, 0.75, 1.75].map(line), [rb, br, rb, br, rb, rb]);
+    assert!(line(4.6).contains("wr") && line(7.1) == "b".repeat(24), "{} {}", line(4.6), line(7.1));
     // he runs: the chase is back at once, without bars, and getting away counts again
     let runs = play(&fx, &[(5.0, chase), (2.0, hands), (3.0, chase), (8.0, free)]);
     assert_eq!(names(&runs), ["police x3", "arrest", "police x3", "escaped", "normal"]);
@@ -923,7 +968,7 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
     assert_eq!(names(&next).iter().filter(|n| *n == "escaped").count(), 2, "{:?}", names(&next)); // said too late: only the wave of that one plays
     // the wave began before the game said it
     let late = play(&fx, &[(5.0, chase), (1.5, free), (9.0, Game { arrest: 2, ..free })]);
-    assert_eq!(names(&late), ["police x3", "escaped", "busted"]);
+    assert_eq!(names(&late), ["police x3", "escaped", "arrest", "busted"]);
     // switched off: neither, and dead is dead
     let off = Settings { busted: false, ..Settings::default() };
     assert_eq!(names(&play(&off, &[(5.0, chase), (3.0, hands), (9.0, caught), (8.0, free)])), ["police x3", "normal"]);
@@ -1046,6 +1091,34 @@ fn stations_move_with_what_they_play() {
     assert!(!only_radio(&Game { radio: 0x077E_9145, ..drive }, &fx)); // off
 }
 
+/// With a station on, no key looks as if it were off: not between what moves, nor in the row of the speedometer.
+#[test]
+fn a_station_fills_the_keyboard() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect()).with_keyboards(vec![0]);
+    let mut fx = Settings { sound: false, sound_music_only: true, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard") && fx.set("sky_at", "keyboard"));
+    let brightest = |c: &[u8; 4]| c[..3].iter().copied().max().unwrap();
+    let least = |radio: i64, speed: i64, music: bool| {
+        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, speed, ..Game::NOON });
+        (0..300).filter_map(|i| {
+            let t = f64::from(i) / 25.0;
+            let levels = if music { Levels::synthetic(t) } else { Levels::default() };
+            let f = show.frame(t, Some(&game), &fx, &leds, Some(&levels), None);
+            (i > 50).then(|| f.colors.iter().map(brightest).min().unwrap())
+        }).min().unwrap()
+    };
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
+        for (speed, music) in [(0, false), (0, true), (60, true), (400, true)] {
+            let least = least(radio, speed, music);
+            // as it is sent, so with less of it than the eye sees; most were at 0 to 4 before
+            assert!(least >= 15, "{radio:#x} at {speed}, music {music}: {least}");
+        }
+    }
+    // without a radio its row has the colour of the others as well
+    assert!(least(-1, 0, false) > 0);
+}
+
 /// One light shows the station and another the equalizer, clubs have places of their own, and nothing gets in the way of
 /// anything else.
 #[test]
@@ -1073,6 +1146,13 @@ fn each_light_shows_what_was_chosen_for_it() {
     let clubs = frame(&with("keyboard", "", "mouse, sky"), &club);
     let looks = clubs.looks.unwrap();
     assert!(clubs.colors[..30].iter().all(|c| c[3] == 0) && clubs.colors[30..].iter().all(|c| c[3] > 0) && looks.sky.is_some() && looks.left.is_none());
+    // and the words for it say what each of the lights shows
+    let words = |fx: &Settings, game: &Game, dancing| vice_lights_core::effects::in_words("normal", game, fx, &leds, dancing);
+    let inside = |fx: Settings| Settings { interior: true, interior_at: Places::KEYBOARD, ..fx };
+    assert_eq!(words(&with("keyboard", "mouse", ""), &drive, true), format!("{} + music", STATIONS[0].name));
+    assert_eq!(words(&with("keyboard", "sky", ""), &drive, true), STATIONS[0].name); // no light on the ceiling
+    assert_eq!((words(&inside(with("", "", "keyboard")), &club, true), words(&inside(with("", "", "keyboard")), &club, false)), ("music".into(), "indoors".into()));
+    assert_eq!((words(&with("", "", ""), &drive, true), words(&with("", "", ""), &club, false)), ("normal".into(), "normal".into()));
     // the radio in headphones goes before the club
     let both = Game { headphones: true, radio: drive.radio, ..club };
     assert_eq!(frame(&with("keyboard", "", "mouse, keyboard"), &both).colors[..30], all_station.colors[..30]);

@@ -285,6 +285,9 @@ struct Driver {
     room_way: Value,
     account: Arc<Account>,
     listener: Listener,
+    /// What was last written about a club, and when.
+    club: (i64, i64, bool, bool),
+    club_at: f64,
     watcher: Watcher,
     play: Option<Play>,
     /// The user switched every light of the PC off.
@@ -365,6 +368,7 @@ impl Driver {
             room_way: way(&store.get()),
             account,
             listener: Listener::start(clock),
+            club: (0, 0, false, false), club_at: f64::NEG_INFINITY,
             watcher: Watcher::start(),
             s, store, clock, show: Show::default(), rig: Rig::default(), usb: vec![], scan: None, devices: Value::Null, shown: vec![],
             play: None, dark: false, following: None, turning: None, again: false, tools: None, tool_problems: vec![], sweep: true, launched: HashMap::new(), alive_at: f64::NEG_INFINITY,
@@ -675,6 +679,19 @@ impl Driver {
         // The sound is only listened to, and the screen only read, while it can matter.
         let radio = options.plugin && self.play.is_none() && game.is_some_and(|g| vice_lights_core::effects::only_radio(&g, &fx));
         self.listener.want(frame.listen && !scenes, fx.calm, radio);
+        // Why the lights dance in a club or do not: a line when that changes, and now and then
+        if let Some(g) = game.filter(|g| options.plugin && !g.vehicle && !g.radio_on() && !g.paused) {
+            let on = vice_lights_core::effects::sound_on(&g, &fx, &levels, now);
+            let state = (g.interior, g.interior_name, frame.listen, on);
+            if self.club != state || now - self.club_at > 15.0 {
+                (self.club, self.club_at) = (state, now);
+                crate::radio::note(&format!(
+                    "club, {now:.0} s: interior {} {:#018x}, chosen: {} on {}, listens: {}, music for {:.0} s, bass {:.2}, bands {:.2?}, loudest {:.4}, beat: {}, only music: {}, dances: {on}{}",
+                    g.interior, g.interior_name, fx.sound && fx.sound_indoors, data["effects"]["sound_indoors_at"], frame.listen, levels.music_for(now), levels.thump, levels.bands, levels.loudest(), levels.beating(now), fx.sound_music_only,
+                    match self.listener.problem() { p if p.is_empty() => p, p => format!(", problem: {p}") },
+                ));
+            }
+        }
         self.watcher.want(frame.watch && !scenes, data["effects"]["ambilight_screen"].as_u64().unwrap_or(0) as usize);
         let paused = game.is_some_and(|g| g.paused);
         if frame.looks.is_some() || !fx.enabled || paused || now - self.alive_at > HOLD_SECONDS {
@@ -698,6 +715,7 @@ impl Driver {
             let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { "Equalizer" } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
             self.announce(following, data["effects"]["announce"] != false);
         }
+        let shows = vice_lights_core::effects::in_words(&frame.name, &game.unwrap_or(Game::NONE), &fx, &self.rig.leds, dancing);
         let looks = frame.looks.unwrap_or(Looks::default());
         let looks: serde_json::Map<String, Value> = [("sky", looks.sky), ("left", looks.left), ("right", looks.right), ("floor", looks.floor)]
             .into_iter()
@@ -711,7 +729,7 @@ impl Driver {
             "tour": matches!(self.play, Some(Play::Tour(_))),
             "devices": devices,
             "status": {
-                "alive": alive || single.is_some(), "device": single.as_ref().and_then(|s| s.0.as_ref()), "dark": self.dark, "effect": frame.name, "title": title, "paused": paused, "room": self.room.status(),
+                "alive": alive || single.is_some(), "device": single.as_ref().and_then(|s| s.0.as_ref()), "dark": self.dark, "effect": frame.name, "shows": shows, "title": title, "paused": paused, "room": self.room.status(),
                 "sound": self.listener.problem(), "screen": self.watcher.problem(), "trial": trial,
                 // while the ambilight is tried out: which picture was asked for, which one shows, and what is seen
                 "picture": drawn.as_ref().map(|d| json!([d.0, d.1.0])),

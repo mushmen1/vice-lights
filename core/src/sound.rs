@@ -77,6 +77,8 @@ pub struct Levels {
     /// Taken from the radio itself: nothing but music, so no beat has to be looked for.
     pub pure: bool,
     peak: f64,
+    /// The loudest of each band lately, before it is scaled.
+    tops: [f64; BANDS],
     /// The rise of the bass in each slice of the last seconds, a ring.
     hits: [f64; SLICES],
     slice: i64,
@@ -91,7 +93,7 @@ pub struct Levels {
 
 impl Default for Levels {
     fn default() -> Self {
-        Self { bands: [0.0; BANDS], left: 0.0, right: 0.0, thump: 0.0, pure: false, peak: SILENT * 4.0, hits: [0.0; SLICES], slice: 0, bass: 0.0, beat_at: f64::NEG_INFINITY, heard_at: f64::NEG_INFINITY, since: None }
+        Self { bands: [0.0; BANDS], left: 0.0, right: 0.0, thump: 0.0, pure: false, peak: SILENT * 4.0, tops: [0.0; BANDS], hits: [0.0; SLICES], slice: 0, bass: 0.0, beat_at: f64::NEG_INFINITY, heard_at: f64::NEG_INFINITY, since: None }
     }
 }
 
@@ -102,6 +104,9 @@ impl Levels {
         let raw = bands(&left.iter().zip(right).map(|(a, b)| (a + b) / 2.0).collect::<Vec<_>>(), rate);
         let loudest = raw.iter().copied().fold(0.0, f64::max);
         self.peak = (self.peak * 0.998).max(loudest).max(SILENT * 4.0);
+        for (top, value) in self.tops.iter_mut().zip(raw) {
+            *top = (*top * 0.998).max(value);
+        }
         let fall = if calm { 0.93 } else { 0.75 };
         for (band, value) in self.bands.iter_mut().zip(raw) {
             let level = if value > SILENT { (value / self.peak).min(1.0) } else { 0.0 };
@@ -143,9 +148,40 @@ impl Levels {
         }
     }
 
+    /// The loudest of the last half minute, before it is scaled. For the log.
+    pub fn loudest(&self) -> f64 {
+        self.peak
+    }
+
     /// Whether a regular beat was heard lately: most songs have one, engines, shots and talk do not.
     pub fn beating(&self, now: f64) -> bool {
         now - self.beat_at < 4.0
+    }
+
+    /// Whether there was one in the last `seconds` of music.
+    pub fn beat_within(&self, now: f64, seconds: f64) -> bool {
+        now - self.beat_at < seconds && self.since.is_some_and(|since| self.beat_at >= since)
+    }
+
+    /// The same with each band measured by its own loudest: through the walls and the crowd of a club hardly any
+    /// treble comes through, and the right half of the lights would stand still.
+    pub fn evened(&self) -> Self {
+        let mut all = self.clone();
+        for (band, top) in all.bands.iter_mut().zip(self.tops) {
+            if top > 0.0 {
+                // a loud hit of any band goes all the way up
+                *band = (0.25 * *band + 1.05 * (*band * self.peak / top.max(SILENT * 3.0)).min(1.0)).min(1.0);
+            }
+        }
+        all
+    }
+
+    /// All of it so many times as high.
+    pub fn times(mut self, strength: f64) -> Self {
+        for level in self.bands.iter_mut().chain([&mut self.left, &mut self.right]) {
+            *level = (*level * strength).min(1.0);
+        }
+        self
     }
 
     /// No sound arrived: everything sinks.

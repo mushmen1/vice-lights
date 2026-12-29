@@ -18,7 +18,8 @@ pub enum Paint {
     Interior,
     Neon,
     /// The colour of a station that is not known.
-    Radio(f64),
+    /// ... and whether no light is to look as if it were off.
+    Radio(f64, bool),
     Station(&'static Station, Beat),
     /// 0 to 1, of the top speed.
     Speed(f64),
@@ -107,7 +108,10 @@ impl Paint {
                 let sign = turn(x * 2.0 - t / 7.0).powi(2);
                 full(hue(0.92 - 0.42 * (x + 0.08 * (t / 3.0).sin()).clamp(0.0, 1.0)), 0.08 + 0.8 * sign)
             }
-            Self::Radio(h) => full(hue(h + 0.35 * x + 0.03 * (t / 2.0).sin()), 0.12 + 0.7 * turn(x * 1.5 + y * 0.3 - t / 2.5)),
+            Self::Radio(h, filled) => {
+                let k = 0.12 + 0.7 * turn(x * 1.5 + y * 0.3 - t / 2.5);
+                full(hue(h + 0.35 * x + 0.03 * (t / 2.0).sin()), if filled { on_ground(k) } else { k })
+            }
             Self::Station(station, beat) => {
                 // By the clock, or by what is heard
                 let by = |clock: f64, heard: f64| clock + (heard - clock) * beat.live;
@@ -137,7 +141,7 @@ impl Paint {
                     Moves::Wave => (turn(x * 0.7 - t / 9.0), 0.2 + 0.8 * turn(x + y * 0.3 - t / 6.0) * by(1.0, steady)),
                     Moves::Voice => (((x - 0.4) / 0.2).clamp(0.0, 1.0), by(0.45 + 0.35 * smooth_chance(t * 4.0) * turn(t / 3.1), 0.15 + 0.85 * beat.voice)),
                 };
-                full(station.color(color, t), k)
+                full(station.color(color, t), on_ground(k))
             }
             Self::Speed(k) => {
                 // A gauge that fills up: along a strip, and in the lowest row of a keyboard
@@ -145,7 +149,7 @@ impl Paint {
                     return below;
                 }
                 let edge = ((k + 0.02 - x) / 0.04).clamp(0.0, 1.0);
-                let rest = mix(BLACK, below, if tall { 0.0 } else { 0.35 });
+                let rest = if tall { below } else { mix(BLACK, below, 0.35) }; // no key goes dark for it
                 mix(rest, full(hue(0.5 - 0.5 * x), 1.0), edge)
             }
             Self::Lightning(since) => {
@@ -201,6 +205,14 @@ impl Paint {
             }
         }
     }
+}
+
+/// The least light of a station: below this a key looks as if it were off.
+pub const GROUND: f64 = 0.45;
+
+/// How bright a light is over that ground.
+fn on_ground(k: f64) -> f64 {
+    GROUND + (1.0 - GROUND) * k
 }
 
 /// The colour of an engine that is this far gone, 0 to 1: amber to deep red.
@@ -263,22 +275,25 @@ pub fn dead(led: &Led, tall: bool, since: f64) -> Rgba {
 /// go over into blue.
 pub const BUSTED: [f64; 3] = [0.8, 2.3, 3.0];
 /// The end of the last part. From then on it stays as it is.
-pub const BUSTED_BLUE: f64 = 5.5;
+pub const BUSTED_BLUE: f64 = 5.0;
 
-/// Red on one side and blue on the other. They change sides twice a second, there and back, as fast as the police get.
+/// Four blocks, red and blue in turn, that change places three times a second, there and back. Faster than the police ever
+/// get, and hard where those glide, so that it is not taken for the chase; but no faster, for the sake of who cannot take
+/// more than three flashes a second.
 pub fn arrest(led: &Led, since: f64, calm: bool) -> Rgb {
-    if (led.x < 0.5) != (!calm && (since * 4.0) as i64 % 2 == 1) { RED } else { BLUE }
+    let block = ((led.x * 4.0) as i64).min(3);
+    if (block % 2 == 0) != (!calm && (since * 6.0) as i64 % 2 == 1) { RED } else { BLUE }
 }
 
 /// They have him: the police lights freeze, bars close in front of them, and all goes over into a cold blue.
 pub fn busted(led: &Led, since: f64) -> Rgb {
     let [close, closed, melt] = BUSTED;
-    let lights = mix(arrest(led, 0.0, true), BLACK, 0.6 * (since / close).clamp(0.0, 1.0));
+    let lights = arrest(led, 0.0, true); // they stay on behind the bars
     // from the edges, 0, to the middle, 1
     let place = 1.0 - (led.x - 0.5).abs() * 2.0;
     let there = (((since - close) / (closed - close) * 1.15 - place) / 0.15).clamp(0.0, 1.0);
     let bar = (led.x * 6.0 + 0.2).rem_euclid(1.0) < 0.4;
-    let bars = mix(lights, if bar { [235, 235, 245] } else { BLACK }, there);
+    let bars = if bar { mix(lights, [235, 235, 245], there) } else { lights };
     let cold = mix([10, 40, 150], [15, 70, 190], turn(led.x - since / 6.0));
     let k = ((since - melt) / (BUSTED_BLUE - melt)).clamp(0.0, 1.0);
     mix(bars, cold, k * k * (3.0 - 2.0 * k))

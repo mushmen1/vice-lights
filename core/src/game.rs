@@ -45,6 +45,8 @@ pub struct Game {
     pub fire: bool,
     pub focus: bool,
     pub interior: i64,
+    /// The name of that interior as a number, the same in every session. 0: not known.
+    pub interior_name: i64,
     pub cash: i64,
     /// As the game says it: about 2 on a usual day, 15 in a thunderstorm.
     pub wind: i64,
@@ -77,7 +79,7 @@ impl Game {
     /// No game yet.
     pub const NONE: Self = Self {
         paused: false, wanted: 0, info: -1, heat: -1, known: -1, alert: -1, screen: -1, count: -1, blink: false, arrest: 0, evasion: -1, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
+        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.

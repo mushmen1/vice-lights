@@ -19,6 +19,8 @@ const COUNTED_AFTER: f64 = 4.0;
 /// How long the arrest shows at most, and how long it stays blue after it.
 const ARREST_MAX: f64 = 60.0;
 const BUSTED_MAX: f64 = 20.0;
+/// The fast red and blue plays for so long at least: the game often says that they arrest him only once they have him.
+const ARREST_MIN: f64 = 2.0;
 pub const POLICE_MAX_HZ: f64 = 2.0;
 
 pub type Rgb = [u8; 3];
@@ -312,7 +314,8 @@ pub struct Alerts {
     phase: f64,
     last_t: Option<f64>,
     dead: bool,
-    /// Since when they are arresting him, and since when they have him. Neither: they are not after his hands.
+    /// Since when they are arresting him, and since when they have him, which may be a moment ahead: see `ARREST_MIN`.
+    /// Neither: they are not after his hands.
     cuffed_at: Option<f64>,
     busted_at: Option<f64>,
     /// This chase ended with him caught: that is no escape.
@@ -387,7 +390,9 @@ impl Alerts {
         // Let go without a chase and without a word that they have him: they do
         let quiet = g.arrest == 0 && before == 1 && !chase && self.busted_at.is_none() && self.cuffed_at.is_some_and(|at| (1.0..ARREST_MAX).contains(&(t - at)));
         if (g.arrest == 2 && before != 2 || quiet) && self.busted_at.is_none_or(|at| t - at > BUSTED_MAX) {
-            (self.busted_at, self.freed_at, self.escaped_at, self.caught) = (Some(t), None, f64::NEG_INFINITY, true);
+            let from = self.cuffed_at.filter(|_| self.busted_at.is_none()).unwrap_or(t);
+            (self.cuffed_at, self.busted_at) = (Some(from), Some(t.max(from + ARREST_MIN)));
+            (self.freed_at, self.escaped_at, self.caught) = (None, f64::NEG_INFINITY, true);
         } else if g.arrest == 1 && before == 0 && self.busted_at.is_none() {
             (self.cuffed_at, self.freed_at, self.escaped_at) = (Some(t), None, f64::NEG_INFINITY);
         }
@@ -403,6 +408,11 @@ impl Alerts {
         if runs || self.freed_at.is_some_and(|at| t - at >= 1.0) {
             (self.cuffed_at, self.busted_at) = (None, None);
         }
+    }
+
+    /// For how long they have had him. None: not yet.
+    fn had_for(&self, t: f64) -> Option<f64> {
+        self.busted_at.map(|at| t - at).filter(|since| *since >= 0.0)
     }
 
     /// Whether the arrest plays on the PC, or on the devices these settings are for.
@@ -520,7 +530,7 @@ impl Alerts {
         }
         match self {
             Self { dead: true, .. } => "dead".into(),
-            _ if self.is_busted() => if self.busted_at.is_some() { "busted" } else { "arrest" }.into(),
+            _ if self.is_busted() => if self.had_for(t).is_some() { "busted" } else { "arrest" }.into(),
             Self { switching: true, .. } | Self { arrived: true, .. } => "character".into(),
             Self { hit: true, .. } => "hit".into(),
             Self { blast: true, .. } => "explosion".into(),
@@ -573,7 +583,7 @@ impl Alerts {
                 _ => mix([235, 235, 245], [0, 20, 110], ((since - paint::BUSTED[2]) / (paint::BUSTED_BLUE - paint::BUSTED[2])).clamp(0.0, 1.0)),
             };
             return over(&|led, _| {
-                let [r, g, b] = match self.busted_at.map(|at| t - at) {
+                let [r, g, b] = match self.had_for(t) {
                     None => paint::arrest(led, t - self.cuffed_at.unwrap_or(t), fx.calm),
                     Some(since) if fx.gradient => paint::busted(led, since),
                     Some(since) => plain(led, since),
@@ -653,15 +663,58 @@ pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
     equalizer_at(g, fx) != Places::NONE
 }
 
-/// Whether the lights dance right now. Indoors only a steady bass counts: a shop's hum is not a club.
+/// The clubs that are known, by the name of their interior. There any music counts.
+const CLUBS: [i64; 5] = [
+    0xb72c_8e35_42d5_07ee_u64 as i64, // Nineonenine
+    0x9121_a41e_2241_a178_u64 as i64, // The Vault
+    0xce36_abd4_777c_722a_u64 as i64, // Jack of Heart
+    0xcb58_fa30_4711_df48_u64 as i64, // Delight Cabaret
+    0xd201_e42a_94e5_651a_u64 as i64, // Rusty Anchor
+];
+
+/// Elsewhere the lights go on for so long after the last regular beat: a song has quiet parts, and another one begins.
+const BEAT_HOLDS: f64 = 30.0;
+
+/// Whether the lights dance right now. Indoors only a steady bass or a beat counts: a shop's hum is not a club.
 pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
         return false;
     }
-    if fx.sound_music_only && !levels.pure && !levels.beating(t) {
-        return false;
+    if g.radio_on() {
+        return levels.music_for(t) > 0.3 && (!fx.sound_music_only || levels.pure || levels.beating(t));
     }
-    if g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+    if CLUBS.contains(&g.interior_name) {
+        return levels.music_for(t) > 0.5;
+    }
+    levels.music_for(t) > 3.0 && (levels.beat_within(t, BEAT_HOLDS) || !fx.sound_music_only && levels.thump > 0.3)
+}
+
+/// What the lights show, in words: `name` of the status line, but for "music" and "normal", which say too little. Only
+/// what a light that is there shows.
+pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool) -> String {
+    if !matches!(name, "music" | "normal") {
+        return name.into();
+    }
+    let (keys, mouse) = (!leds.keyboards().is_empty(), !leds.mice().is_empty());
+    let others = leds.tall.len() > leds.keyboards().len() + leds.mice().len();
+    let there = |at: Places| if keys || mouse || others {
+        at.has(Places::KEYBOARD) && keys || at.has(Places::MOUSE) && mouse || at.has(Places::PC) && others
+    } else {
+        at != Places::NONE
+    };
+    let music = if dancing { equalizer_at(g, fx) } else { Places::NONE };
+    let left = [Places::KEYBOARD, Places::MOUSE, Places::PC, Places::SKY, Places::LAMPS, Places::FLOOR].into_iter().filter(|p| !music.has(*p));
+    let mut parts = vec![];
+    if g.radio_on() && fx.radio && left.clone().any(|p| fx.radio_at.has(p) && there(p)) {
+        parts.push(station::find(g.radio).map_or("radio", |s| s.name));
+    }
+    if there(music) {
+        parts.push("music");
+    }
+    if parts.is_empty() && g.interior > 0 && fx.interior && left.clone().any(|p| fx.interior_at.has(p) && there(p)) {
+        parts.push("indoors");
+    }
+    if parts.is_empty() { "normal".into() } else { parts.join(" + ") }
 }
 
 /// Whether the colours of a station move with what it plays.
@@ -890,7 +943,7 @@ impl Director {
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         let known = station::find(g.radio);
-        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
             // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small
             // changes send nothing
@@ -1020,7 +1073,7 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
             let (a, b) = if swap { (BLUE, RED) } else { (RED, BLUE) };
             Looks { left: look(a, 255.0, fade), right: look(b, 255.0, fade), sky: look(b, 200.0, fade.max(0.1)), floor: look(a, 200.0, fade.max(0.1)) }
         };
-        let looks = match alerts.busted_at.map(|at| t - at) {
+        let looks = match alerts.had_for(t) {
             // no faster than the police in the room: bridges and lamps need their time
             None => halves(!fx.calm && ((t - alerts.cuffed_at.unwrap_or(t)) / fx.police_seconds) as i64 % 2 == 1, 0.0),
             Some(since) if since < close => halves(false, 0.0),

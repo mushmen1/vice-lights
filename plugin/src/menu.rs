@@ -29,7 +29,11 @@ enum Kind {
     Text,
     /// Enter does something.
     Action,
+    /// One of a few, each with what it is in the settings.
+    Choice(Options),
 }
+
+type Options = &'static [(&'static str, [&'static str; 3])];
 
 struct Line {
     key: &'static str,
@@ -45,8 +49,15 @@ const fn switch(key: &'static str, name: [&'static str; 3], about: [&'static str
 const fn level(key: &'static str, low: i64, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Level(low) }
 }
+/// The highest value of a level.
+fn high(line: &Line) -> i64 {
+    if line.key == "sound_strength" { 200 } else { 100 }
+}
 const fn action(key: &'static str, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Action }
+}
+const fn choice(key: &'static str, options: Options, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
+    Line { key, name, about, kind: Kind::Choice(options) }
 }
 const fn text(key: &'static str, name: [&'static str; 3], about: [&'static str; 3]) -> Line {
     Line { key, name, about, kind: Kind::Text }
@@ -57,6 +68,13 @@ struct Page {
     lines: &'static [Line],
 }
 
+/// What a light can show while the radio plays: see `config::radio_shows`.
+const STATION: (&str, [&str; 3]) = ("station", ["Station animation", "Senderanimation", "Animation de la station"]);
+const NOTHING: (&str, [&str; 3]) = ("none", ["Nothing", "Nichts", "Rien"]);
+const BARS: Options = &[STATION, ("equalizer", ["Music bars", "Musikbalken", "Barres de musique"]), NOTHING];
+const BRIGHT: Options = &[STATION, ("equalizer", ["Music brightness", "Musikhelligkeit", "Intensité de la musique"]), NOTHING];
+const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays: the station's colours with its own animation, the music, or nothing of the radio.", "Was dieses Licht zeigt, solange das Radio läuft: die Farben des Senders mit seiner eigenen Animation, die Musik, oder nichts vom Radio.", "Ce que cette lumière montre quand la radio joue : les couleurs de la station avec sa propre animation, la musique, ou rien de la radio."];
+
 static PAGES: [Page; 6] = [
     // what the lights follow, then the light itself
     Page { name: ["Mode + light", "Modus + Licht", "Mode + lumière"], lines: &[
@@ -64,7 +82,7 @@ static PAGES: [Page; 6] = [
         switch("enabled", ["Lights on", "Lichter an", "Lumières allumées"], ["Everything Vice Lights does. Off: all lights are your own again.", "Alles, was Vice Lights macht. Aus: Alle Lichter gehören wieder dir.", "Tout ce que fait Vice Lights. Éteint : toutes tes lumières sont de nouveau à toi."]),
         switch("room", ["Use the room's lights", "Lichter im Raum nutzen", "Lumières de la pièce"], ["The lamps of your room. Off: only the PC's lights take part.", "Die Lampen im Raum. Aus: Nur die PC-Lichter machen mit.", "Les lampes de ta pièce. Éteint : seulement les lumières du PC participent."]),
         switch("calm", ["No flashes", "Ohne Blitze", "Sans flashs"], ["Slow fades instead of flashes: no lightning, no flash when you shoot or get hurt, slow police lights. Stars do not flash, stations do not follow the sound.", "Sanfte Übergänge statt Blitze: kein Gewitter, kein Blitz bei Schüssen oder Treffern, langsames Polizeilicht. Sterne blinken nicht, Sender folgen nicht dem Ton.", "Des fondus lents à la place des flashs : pas d'éclairs, pas de flash pour les tirs ou les blessures, gyrophares lents. Les étoiles ne clignotent pas, les stations ne suivent pas le son."]),
-        switch("announce", ["Message on mode change", "Meldung beim Wechsel", "Message de changement"], ["A short word on the screen when the lights turn to the equalizer, to the ambilight or back to the game's world.", "Eine kurze Meldung auf dem Bildschirm, wenn die Lichter zum Equalizer, zum Ambilight oder zurück zur Spielwelt wechseln.", "Un mot à l'écran quand les lumières passent à l'égaliseur, à l'ambilight ou reviennent au monde du jeu."]),
+        switch("announce", ["Message on mode change", "Meldung beim Wechsel", "Message de changement"], ["A short word on the screen when the lights turn to the equalizer, to the ambilight or back to the game's world.", "Eine kurze Meldung auf dem Bildschirm, wenn die Lichter zum Equalizer, zum Ambilight oder zurück zur Spielwelt wechseln.", "Un mot à l'écran quand les lumières passent à la musique, à l'ambilight ou reviennent au monde du jeu."]),
         switch("gradient", ["Moving patterns on the PC", "Bewegte Muster am PC", "Motifs animés sur le PC"], ["Off: plain, full colours, also for the animations of the radio stations.", "Aus: einfache, volle Farben, auch bei den Animationen der Radiosender.", "Éteint : des couleurs unies, même pour les animations des stations de radio."]),
         level("room_brightness", 10, ["All room lights", "Alle Lichter im Raum", "Toute la pièce"], ["How bright the lamps of the room get.", "Wie hell die Lampen im Raum werden.", "La luminosité maximale des lampes de la pièce."]),
         level("pc_brightness", 5, ["All PC lights", "Alle PC-Lichter", "Tout le PC"], ["How bright the PC's lights get.", "Wie hell die PC-Lichter werden.", "La luminosité maximale des lumières du PC."]),
@@ -87,13 +105,18 @@ static PAGES: [Page; 6] = [
         switch("cash", ["Money", "Geld", "Argent"], ["Gold when your wallet grows.", "Gold, wenn dein Geld mehr wird.", "Doré quand ton argent augmente."]),
         switch("character", ["Character switch", "Figurenwechsel", "Changement de perso"], ["Teal and pink circle around each other. Then Jason's teal or Lucia's pink fills the room.", "Türkis und Pink umkreisen sich. Dann füllt Jasons Türkis oder Lucias Pink den Raum.", "Turquoise et rose tournent l'un autour de l'autre. Puis le turquoise de Jason ou le rose de Lucia remplit la pièce."]),
     ] },
-    // the same as under Music on the settings page: a light shows the station or the equalizer
+    // the same as under Music on the settings page: each light shows one thing
     Page { name: ["Music", "Musik", "Musique"], lines: &[
-        switch("radio", ["Radio: station colours", "Radio: Senderfarben", "Radio : style station"], ["When the radio plays, these lights show the station's colours and its own animation. A light shows this or the equalizer.", "Wenn das Radio läuft, zeigen diese Lichter die Farben des Senders und seine eigene Animation. Ein Licht zeigt dies oder den Equalizer.", "Quand la radio joue, ces lumières montrent les couleurs et l'animation de la station. Une lumière montre soit ça, soit l'égaliseur."]),
-        switch("sound_radio", ["Radio: equalizer", "Radio: Equalizer", "Radio : égaliseur"], ["When the radio plays, these lights show the equalizer: bars on the keyboard, brightness on the others.", "Wenn das Radio läuft, zeigen diese Lichter den Equalizer: Balken auf der Tastatur, Helligkeit auf den anderen.", "Quand la radio joue, ces lumières montrent l'égaliseur : des barres sur le clavier, l'intensité sur les autres."]),
-        switch("radio_live", ["Station follows the sound", "Sender folgt dem Ton", "La station suit le son"], ["The station's animation follows the music or the voice. Off: a fixed rhythm.", "Die Animation des Senders folgt der Musik oder der Stimme. Aus: ein fester Rhythmus.", "L'animation de la station suit la musique ou la voix. Éteint : un rythme fixe."]),
-        switch("sound_indoors", ["Clubs: equalizer", "Clubs: Equalizer", "Clubs : égaliseur"], ["When a club plays music, these lights show the equalizer.", "Wenn in einem Club Musik läuft, zeigen diese Lichter den Equalizer.", "Quand un club joue de la musique, ces lumières montrent l'égaliseur."]),
-        switch("sound_music_only", ["Listen to: music only", "Hören auf: nur Musik", "Écoute : musique seule"], ["The lights listen to the game's radio alone, and in clubs wait for a regular beat. Off: to all sounds of the PC.", "Die Lichter hören nur das Radio des Spiels und warten in Clubs auf einen Takt. Aus: alle Töne des PCs.", "Les lumières écoutent seulement la radio du jeu, et dans les clubs elles attendent un rythme régulier. Éteint : tous les sons du PC."]),
+        choice("music_keyboard", BARS, ["Keyboard", "Tastatur", "Clavier"], RADIO_SHOWS),
+        choice("music_mouse", BRIGHT, ["Mouse", "Maus", "Souris"], RADIO_SHOWS),
+        choice("music_pc", BRIGHT, ["Other PC", "Rest PC", "Autre PC"], RADIO_SHOWS),
+        choice("music_sky", BRIGHT, ["Ceiling", "Decke", "Plafond"], RADIO_SHOWS),
+        choice("music_lamps", BRIGHT, ["Sides", "Seiten", "Côtés"], RADIO_SHOWS),
+        choice("music_floor", BRIGHT, ["Floor", "Boden", "Sol"], RADIO_SHOWS),
+        choice("radio_live", &[("true", ["Follows the sound", "Folgt dem Ton", "Suit le son"]), ("false", ["Fixed rhythm", "Fester Rhythmus", "Rythme fixe"])], ["Station animation", "Senderanimation", "Animation des stations"], ["The animation moves with the music or the voice of the station, or always at the same speed.", "Die Animation bewegt sich mit der Musik oder der Stimme des Senders, oder immer gleich schnell.", "L'animation bouge avec la musique ou la voix de la station, ou toujours à la même vitesse."]),
+        switch("sound_indoors", ["Clubs: music", "Clubs: Musik", "Clubs : musique"], ["When a club plays music, these lights show it: bars on the keyboard, brightness on the others.", "Wenn in einem Club Musik läuft, zeigen diese Lichter sie: Balken auf der Tastatur, Helligkeit auf den anderen.", "Quand un club joue de la musique, ces lumières la montrent : des barres sur le clavier, l'intensité sur les autres."]),
+        level("sound_strength", 50, ["Sensitivity", "Empfindlichkeit", "Sensibilité"], ["How high the bars of the music go, in clubs and with the radio. 100 % is as it was measured.", "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio. 100 % ist wie gemessen.", "Jusqu'où montent les barres de musique, dans les clubs et avec la radio. Plus haut : elles montent plus facilement."]),
+        choice("sound_music_only", &[("true", ["Music only", "Nur Musik", "Musique seule"]), ("false", ["All PC sounds", "Alle Töne des PCs", "Tous les sons du PC"])], ["Listen to", "Hören auf", "Écoute"], ["Music only: the game's radio alone, and in clubs a regular beat. All sounds: engines, shots and other programs count as well.", "Nur Musik: das Radio des Spiels, und in Clubs ein Takt. Alle Töne: auch Motoren, Schüsse und andere Programme.", "Musique seule : la radio du jeu, et dans les clubs un rythme régulier. Tous les sons : les moteurs, les tirs et les autres programmes comptent aussi."]),
     ] },
     Page { name: ["World", "Welt", "Monde"], lines: &[
         switch("sky", ["Time of day", "Tageszeit", "Heure du jour"], ["The colour of the sky over Leonida, whenever nothing else plays.", "Die Farbe des Himmels über Leonida, immer wenn nichts anderes läuft.", "La couleur du ciel de Leonida, quand rien d'autre ne joue."]),
@@ -123,9 +146,9 @@ static PAGES: [Page; 6] = [
 const PLACES: [(&str, [&str; 3]); 6] = [("pc", ["Other PC", "Rest PC", "Autre PC"]), ("sky", ["Ceiling", "Decke", "Plafond"]), ("lamps", ["Sides", "Seiten", "Côtés"]), ("floor", ["Floor", "Boden", "Sol"]), ("mouse", ["Mouse", "Maus", "Souris"]), ("keyboard", ["Keyboard", "Tastatur", "Clavier"])];
 
 /// The settings that say where an effect plays.
-const PLACE_KEYS: [&str; 26] = [
-    "police_at", "low_health_at", "hit_at", "shots_at", "blasts_at", "escaped_at", "dead_at", "busted_at", "cash_at", "character_at", "sky_at", "neon_at", "radio_at", "speed_at", "damage_at", "flying_at", "jump_at", "water_at",
-    "focus_at", "fire_at", "rain_at", "lightning_at", "interior_at", "sound_radio_at", "sound_indoors_at", "ambilight_at",
+const PLACE_KEYS: [&str; 24] = [
+    "police_at", "low_health_at", "hit_at", "shots_at", "blasts_at", "escaped_at", "dead_at", "busted_at", "cash_at", "character_at", "sky_at", "neon_at", "speed_at", "damage_at", "flying_at", "jump_at", "water_at",
+    "focus_at", "fire_at", "rain_at", "lightning_at", "interior_at", "sound_indoors_at", "ambilight_at",
 ];
 
 /// The one of a line, None for a line without places.
@@ -133,11 +156,30 @@ fn place_key(line: &Line) -> Option<&'static str> {
     PLACE_KEYS.into_iter().find(|key| key.strip_suffix("_at") == Some(line.key))
 }
 
+/// The effect that shows what a line changes, None for a line that cannot be tried out.
+fn trial(line: &Line) -> Option<&'static str> {
+    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else { place_key(line).map(|_| line.key) }
+}
+
+/// Which of a line's options lies there, in parts of the screen.
+fn option_at(x: f32, y: f32, line: &Line) -> Option<usize> {
+    let Kind::Choice(options) = line.kind else { return None };
+    let (u, v) = place_of(x, y);
+    (0..options.len()).find(|i| (748.0..1000.0).contains(&u) && (0.0..OPTION_HIGH).contains(&(v - OPTION_FIRST - OPTION_STEP * *i as f32)))
+}
+
+/// The options of a line, one below the other.
+const OPTION_FIRST: f32 = 266.0;
+const OPTION_STEP: f32 = 25.0;
+const OPTION_HIGH: f32 = 22.0;
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Shown {
     Switch(bool),
     Level(i64),
     Text(String),
+    /// Which of the options.
+    Choice(usize),
 }
 
 #[derive(Clone)]
@@ -258,13 +300,17 @@ fn pitch(lines: usize) -> f32 {
     (412.0 / lines as f32).min(41.0)
 }
 
-/// `lines`: how many the page has.
-fn at(x: f32, y: f32, lines: usize) -> Over {
+/// A place of the screen as `Pen` counts, the other way round.
+fn place_of(x: f32, y: f32) -> (f32, f32) {
     let [width, height] = [0, 1].map(|i| SCREEN[i].load(std::sync::atomic::Ordering::Relaxed) as f32);
     let scale = height / 720.0;
-    // as `Pen` puts things, the other way round
     let v = y * height / scale;
-    let u = (x * width - (width - 1280.0 * scale) / 2.0) / scale - (368.0 - v) * LEAN;
+    ((x * width - (width - 1280.0 * scale) / 2.0) / scale - (368.0 - v) * LEAN, v)
+}
+
+/// `lines`: how many the page has.
+fn at(x: f32, y: f32, lines: usize) -> Over {
+    let (u, v) = place_of(x, y);
     let row = |first: f32, pitch: f32| Some(((v - first) / pitch) as usize).filter(|_| v >= first && (v - first) % pitch < pitch.min(41.0) - 3.0);
     match (row(168.0, pitch(lines)), row(156.0, 45.0)) {
         (Some(line), _) if (318.0..700.0).contains(&u) => Over::Line(line),
@@ -300,10 +346,14 @@ pub struct Menu {
     /// What was just set here, until the settings have it too.
     set: HashMap<&'static str, (Value, Instant)>,
     pub now: String,
+    /// The same in more detail, for the menu itself.
+    pub shows: String,
     /// The controller is a PlayStation one.
     pub playstation: bool,
     /// The effect that is tried out, and whether the lights are still to be told.
     pub testing: Option<&'static str>,
+    /// The option the mouse has just clicked.
+    option: Option<usize>,
     pub test_changed: bool,
     /// The player asked for a measurement on the Debug page.
     pub measure: bool,
@@ -319,7 +369,7 @@ pub struct Menu {
 impl Default for Menu {
     fn default() -> Self {
         let keys = KEYS.into_iter().map(|(code, press)| Held { code, press, since: None, fired: Instant::now() }).collect();
-        Self { open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
+        Self { option: None, open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), shows: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
     }
 }
 
@@ -333,7 +383,7 @@ fn menu_key(data: &Value) -> Option<String> {
 /// What the engine says to the player, in their language, and with the key of the menu behind it.
 pub fn said(text: &str, data: &Value) -> String {
     const WORDS: [[&str; 3]; 3] = [
-        ["Lights: Equalizer", "Lichter: Equalizer", "Lumières : égaliseur"], ["Lights: Ambilight", "Lichter: Ambilight", "Lumières : ambilight"], ["Lights: Game world", "Lichter: Spielwelt", "Lumières : monde du jeu"],
+        ["Lights: Equalizer", "Lichter: Equalizer", "Lumières : musique"], ["Lights: Ambilight", "Lichter: Ambilight", "Lumières : ambilight"], ["Lights: Game world", "Lichter: Spielwelt", "Lumières : monde du jeu"],
     ];
     let text = WORDS.iter().find(|w| w[0] == text).map_or(text, |w| w[language(data)]);
     menu_key(data).map_or(text.into(), |key| format!("{text}  ·  {key}"))
@@ -367,10 +417,10 @@ fn language(data: &Value) -> usize {
 
 /// What the lights show now, as the engine names it: "police x3 + low health".
 fn showing(now: &str, language: usize) -> String {
-    const WORDS: [[&str; 3]; 17] = [
+    const WORDS: [[&str; 3]; 19] = [
         ["police", "Polizei", "police"], ["low health", "wenig Gesundheit", "santé basse"], ["hit", "Treffer", "blessé"], ["shot", "Schuss", "tir"], ["explosion", "Explosion", "explosion"], ["dead", "tot", "mort"],
         ["busted", "verhaftet", "arrêté"], ["arrest", "Verhaftung", "arrestation"], ["character", "Figurenwechsel", "changement de personnage"], ["escaped", "entkommen", "police semée"], ["money", "Geld", "argent"], ["jump", "Sprung", "saut"],
-        ["music", "Equalizer", "égaliseur"], ["normal", "normal", "normal"], ["black", "schwarzes Bild", "écran noir"], ["waiting", "wartet", "en attente"], ["off", "aus", "éteint"],
+        ["music", "Equalizer", "musique"], ["normal", "Spielwelt", "monde du jeu"], ["indoors", "drinnen", "lumière d'intérieur"], ["radio", "Radio", "radio"], ["black", "schwarzes Bild", "écran noir"], ["waiting", "wartet", "en attente"], ["off", "aus", "éteint"],
     ];
     let part = |part: &str| {
         let (name, stars) = part.split_once(" x").unwrap_or((part, ""));
@@ -389,6 +439,14 @@ impl Menu {
             Kind::Switch if line.key.starts_with("sound_") && line.key != "sound_music_only" && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
             Kind::Switch => Shown::Switch(value == true),
             Kind::Level(_) => Shown::Level(value.as_i64().unwrap_or(100)),
+            Kind::Choice(options) => {
+                let now = match (value, line.key.strip_prefix("music_")) {
+                    (Value::String(chosen), _) => chosen.as_str(),
+                    (_, Some(light)) => config::radio_shows(&data["effects"], light),
+                    (value, None) => if value == true { "true" } else { "false" },
+                };
+                Shown::Choice(options.iter().position(|o| o.0 == now).unwrap_or(0))
+            }
             Kind::Text if line.key == "version" => Shown::Text(vice_lights_engine::VERSION.into()),
             Kind::Text => Shown::Text(data[line.key].as_str().unwrap_or_default().to_uppercase()),
             Kind::Action if line.key == "settings" => Shown::Text(if self.address.is_empty() { "…".into() } else { self.address.clone() }),
@@ -426,8 +484,19 @@ impl Menu {
     fn places(&self, data: &Value) -> Option<[bool; 6]> {
         let key = place_key(&PAGES[self.page].lines[self.line]).filter(|_| !self.tabs)?;
         let set = self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map(|(v, _)| v.clone());
-        let value = set.unwrap_or_else(|| if key == "radio_at" { config::station_at(&data["effects"]).into() } else { data["effects"][key].clone() });
+        let value = set.unwrap_or_else(|| data["effects"][key].clone());
         value.as_array().map(|at| PLACES.map(|(place, _)| at.iter().any(|p| p == place)))
+    }
+
+    /// Takes one of the options of a line.
+    fn choose(&mut self, line: &'static Line, options: Options, which: usize) -> (&'static str, Value) {
+        let value: Value = match options[which].0 {
+            "true" => true.into(),
+            "false" => false.into(),
+            other => other.into(),
+        };
+        self.set.insert(line.key, (value.clone(), Instant::now()));
+        (line.key, value)
     }
 
     /// One press. What is to be changed in the effects' settings. Up and down go through the lines and
@@ -461,7 +530,7 @@ impl Menu {
         }
         if press == Press::Test {
             // the same effect once more ends it, and so does a line that is none
-            self.testing = Some(line.key).filter(|key| !self.tabs && place_key(line).is_some() && self.testing != Some(key));
+            self.testing = trial(line).filter(|key| !self.tabs && self.testing != Some(key));
             self.test_changed = true;
             return None;
         }
@@ -477,8 +546,13 @@ impl Menu {
             _ if self.tabs => None,
             (Press::Enter, Kind::Switch, Shown::Switch(on)) => Some((!on).into()),
             (Press::Left | Press::Right, Kind::Switch, Shown::Switch(on)) if on != (press == Press::Right) => Some((!on).into()),
+            (Press::Enter | Press::Left | Press::Right, Kind::Choice(options), Shown::Choice(now)) => {
+                let n = options.len();
+                return Some(self.choose(line, options, (now + if press == Press::Left { n - 1 } else { 1 }) % n));
+            }
             (Press::Left | Press::Right, Kind::Level(low), Shown::Level(now)) => {
-                let new = (now + if press == Press::Right { 5 } else { -5 }).clamp(low, 100);
+                let step = high(line) / 20;
+                let new = (now + if press == Press::Right { step } else { -step }).clamp(low, high(line));
                 (new != now).then(|| new.into())
             }
             _ => None,
@@ -503,7 +577,7 @@ impl Menu {
 
     fn view(&self, data: &Value) -> View {
         let lines = PAGES[self.page].lines;
-        View { language: language(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing == Some(lines[self.line].key), now: self.now.clone() }
+        View { language: language(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing.is_some() && self.testing == trial(&lines[self.line]), now: if self.shows.is_empty() { &self.now } else { &self.shows }.clone() }
     }
 
     /// The presses since the last tick, with whether each came from the controller, and whether the buttons
@@ -564,6 +638,11 @@ impl Menu {
             self.pointer = Some(((x + moves.x).clamp(0.0, 1.0), (y + moves.y).clamp(0.0, 1.0)));
         }
         let over = self.pointer.map(|(x, y)| at(x, y, PAGES[self.page].lines.len()));
+        // an option on the right is taken at once
+        let option = self.pointer.filter(|_| moves.left && !self.tabs).and_then(|(x, y)| option_at(x, y, &PAGES[self.page].lines[self.line]));
+        if let Some(which) = option {
+            self.option = Some(which);
+        }
         if let Some(over) = over.filter(|_| moved || moves.left) {
             match over {
                 Over::Line(line) if line < PAGES[self.page].lines.len() => (self.tabs, self.line, self.side, self.by_mouse) = (false, line, None, true),
@@ -577,6 +656,7 @@ impl Menu {
         if moves.left {
             match over {
                 Some(Over::Page(page)) => (self.page, self.line, self.tabs, self.side, self.by_mouse) = (page, 0, true, None, true),
+                _ if option.is_some() => {}
                 Some(Over::Nothing) => {}
                 Some(Over::Place(_)) if self.side.is_none() => {}
                 _ => all.push((Press::Enter, By::Mouse)),
@@ -624,6 +704,10 @@ impl Menu {
                 self.notes.push(format!("menu: {press:?} by {by:?}"));
             }
             changes.extend(self.act(press, data));
+        }
+        let line = &PAGES[self.page].lines[self.line];
+        if let (Some(which), Kind::Choice(options)) = (self.option.take().filter(|_| self.open), line.kind) {
+            changes.push(self.choose(line, options, which));
         }
         if !self.open && self.testing.take().is_some() {
             self.test_changed = true;
@@ -775,6 +859,9 @@ pub fn draw(d: &Draw, v: &View) {
             }
             Shown::Level(now) => pen.text(684.0, y + 9.0, &format!("<  {now} %  >"), 17.0, 1, if on { WHITE } else { ROSE }, 2),
             Shown::Text(now) => pen.text(684.0, y + 10.0, now, 15.0, 1, if on { WHITE } else { ROSE }, 2),
+            Shown::Choice(now) => if let Kind::Choice(options) = line.kind {
+                pen.text(684.0, y + 11.0, &format!("<  {}  >", word(options[*now].1)), 14.0, 1, if on { WHITE } else { ROSE }, 2);
+            },
         }
     }
     if v.debug.is_some() {
@@ -811,15 +898,28 @@ pub fn draw(d: &Draw, v: &View) {
             }
         }
         (None, Some(Shown::Level(now))) => {
-            pen.text(748.0, 250.0, word(["BRIGHTNESS", "HELLIGKEIT", "LUMINOSITÉ"]), 12.0, 1, SOFT, 0);
+            pen.text(748.0, 250.0, word(if chosen.key == "sound_strength" { ["SENSITIVITY", "EMPFINDLICHKEIT", "SENSIBILITÉ"] } else { ["BRIGHTNESS", "HELLIGKEIT", "LUMINOSITÉ"] }), 12.0, 1, SOFT, 0);
             for i in 0..20 {
-                let lit = (i + 1) * 5 <= *now;
+                let lit = (i + 1) * high(chosen) / 20 <= *now;
                 pen.slab(748.0 + 19.5 * i as f32, 282.0, 14.0, 30.0, [if lit { blend(PINK, VIOLET, i as f32 / 19.0) } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
             }
         }
         (None, Some(Shown::Switch(now))) => {
             pen.text(748.0, 250.0, word(["NOW", "JETZT", "MAINTENANT"]), 12.0, 1, SOFT, 0);
             pen.text(748.0, 276.0, word(if *now { ["ON", "AN", "OUI"] } else { ["OFF", "AUS", "NON"] }), 34.0, 2, if *now { ROSE } else { SOFT }, 0);
+        }
+        (None, Some(Shown::Choice(now))) => {
+            let Kind::Choice(options) = chosen.kind else { return };
+            pen.text(748.0, 247.0, word(["CHOOSE", "AUSWAHL", "AU CHOIX"]), 12.0, 1, SOFT, 0);
+            for (i, (_, name)) in options.iter().enumerate() {
+                let (y, lit) = (OPTION_FIRST + OPTION_STEP * i as f32, i == *now);
+                pen.slab(748.0, y, 252.0, OPTION_HIGH, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
+                pen.text(758.0, y + 4.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
+            }
+            if trial(chosen).is_some() {
+                let wide = icon(&pen, 1016.0, 304.0, if v.pad { v.button(8) } else { Icon::Key("T") });
+                pen.text(1022.0 + wide, 297.5, word(if v.testing { ["STOP TEST", "TEST STOPPEN", "ARRÊTER"] } else { ["TEST", "TESTEN", "TESTER"] }), 12.0, if v.testing { 2 } else { 1 }, ROSE, 0);
+            }
         }
         (None, Some(Shown::Text(now))) => {
             pen.text(748.0, 250.0, word(match chosen.key { "version" => ["VERSION", "VERSION", "VERSION"], "settings" => ["ADDRESS", "ADRESSE", "ADRESSE"], _ => ["KEY", "TASTE", "TOUCHE"] }), 12.0, 1, SOFT, 0);
@@ -1081,6 +1181,7 @@ mod tests {
             let there = match line.kind {
                 Kind::Action => true,
                 Kind::Text => line.key == "version" || data[line.key].is_string(),
+                Kind::Choice(_) if line.key.starts_with("music_") => PLACES.iter().any(|p| line.key == format!("music_{}", p.0)),
                 _ => !data["effects"][line.key].is_null(),
             };
             assert!(there, "{} is no setting", line.key);
@@ -1123,21 +1224,34 @@ mod tests {
         menu.act(Press::Right, &data);
         assert_eq!((menu.act(Press::Down, &data), menu.side, menu.line), (None, None, 1));
         menu.open = false;
-        // the station shows where the equalizer does not cover it, and one switched off in the .ini is off
+        // each light has one of three, and what was just chosen shows at once
         (menu.page, menu.line, menu.tabs) = (2, 0, false);
         menu.set.clear();
-        let mut music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true}});
-        assert_eq!((PAGES[2].lines.iter().map(|l| l.key).collect::<Vec<_>>(), menu.view(&music).places), (vec!["radio", "sound_radio", "radio_live", "sound_indoors", "sound_music_only"], Some([false, false, false, false, false, true])));
-        menu.act(Press::Right, &music);
-        assert_eq!(menu.act(Press::Enter, &music), Some(("radio_at", json!(["pc", "keyboard"]))));
-        assert_eq!(menu.value(&music, &PAGES[2].lines[3]), Shown::Switch(true));
-        music["effects"]["sound"] = false.into();
-        assert_eq!((menu.value(&music, &PAGES[2].lines[1]), menu.value(&music, &PAGES[2].lines[3])), (Shown::Switch(false), Shown::Switch(false)));
+        let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_music_only": false}});
+        let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Level(100), Shown::Choice(1)]);
+        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
+        assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
+        assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
+        assert_eq!((menu.act(Press::Test, &music), menu.testing, menu.view(&music).testing), (None, Some("radio"), true));
+        menu.testing = None;
+        // a click on an option takes it, whichever was on
+        menu.open = true;
+        let over = |u: f32, v: f32| Some(((u + (368.0 - v) * LEAN) / 1280.0, v / 720.0));
+        for (which, what) in [(2, "none"), (0, "station"), (1, "equalizer")] {
+            menu.pointer = over(800.0, OPTION_FIRST + OPTION_STEP * which as f32 + 10.0);
+            assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("music_keyboard", json!(what))]);
+        }
+        menu.pointer = over(1100.0, 300.0);
+        assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
+        (menu.open, menu.pointer) = (false, None);
+        menu.line = 6;
+        assert_eq!((menu.act(Press::Enter, &music), menu.act(Press::Enter, &music)), (Some(("radio_live", json!(false))), Some(("radio_live", json!(true)))));
         assert!(PLACE_KEYS.iter().all(|key| data["effects"][*key].is_array() && PAGES.iter().flat_map(|p| p.lines).any(|l| place_key(l) == Some(*key))));
         assert_eq!(menu.view(&json!({"language": "de"})).language, 1);
         assert_eq!((menu.view(&json!({"language": "fr"})).language, menu.view(&json!({"language": "en"})).language), (2, 0));
         assert_eq!((showing("police x3 + low health", 2), showing("police x3", 0), showing("something", 1)), ("police x3 + santé basse".into(), "police x3".into(), "something".into()));
-        assert_eq!(said("Lights: Equalizer", &json!({"language": "fr", "menu_key": "f9"})), "Lumières : égaliseur  ·  Menu: F9");
+        assert_eq!(said("Lights: Equalizer", &json!({"language": "fr", "menu_key": "f9"})), "Lumières : musique  ·  Menu: F9");
         // short enough for the place each has on the screen
         for line in PAGES.iter().flat_map(|p| p.lines) {
             assert!(line.name.iter().all(|n| n.chars().count() <= 26) && line.about.iter().all(|a| a.chars().count() <= 200), "{}", line.key);
