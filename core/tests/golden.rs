@@ -783,16 +783,17 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
         _ => '?',
     };
     let line = |since: f64| at(since).iter().map(|c| is(*c)).collect::<String>();
-    // as long as they arrest him: fast, four changes a second
-    let (rb, br) = ("rrrrrrrrrrrrbbbbbbbbbbbb", "bbbbbbbbbbbbrrrrrrrrrrrr");
-    for from in [0.0, 1.5, 3.0] {
-        assert_eq!([0.1, 0.35, 0.6, 0.85].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
+    // as long as they arrest him: fast, six changes a second
+    let (rb, br) = ("rrrrrrbbbbbbrrrrrrbbbbbb", "bbbbbbrrrrrrbbbbbbrrrrrr");
+    for from in [0.0, 1.0, 3.0] {
+        assert_eq!([0.05, 0.25, 0.4, 0.6].map(|since| line(from - 4.0 + since)), [rb, br, rb, br], "{from}");
     }
     // they have him: still at once, and then the bars
     assert_eq!([line(0.0), line(0.35), line(0.7)], [rb; 3]);
     let (half, all) = (line(1.5), line(2.6));
     assert!(half.starts_with("w") && half.contains("rr") && half.contains("bb"), "{half}");
-    assert!(all.chars().all(|c| c == 'w' || c == '-') && all.matches("w-").count() >= 5, "{all}");
+    // red and blue stay behind them
+    assert!(all.chars().filter(|c| *c == 'w').count() >= 8 && all.contains("wr") && all.contains("wb") && !all.contains('-'), "{all}");
     assert_eq!([line(6.0), line(8.9)], ["b".repeat(24), "b".repeat(24)]);
     let long = |seen: &Seen, name: &str| seen.iter().filter(|s| s.1 == name).count() as f64 / 20.0;
     // said for a moment only, all of it plays; also without the first part, and if the game never says that they have him
@@ -804,9 +805,15 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
     }
     // said for ever, it ends, and not again
     let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 2, ..free })]);
-    assert_eq!(names(&ever), ["police x3", "busted", "normal"]);
+    assert_eq!(names(&ever), ["police x3", "arrest", "busted", "normal"]);
+    assert!((2.0..2.1).contains(&long(&ever, "arrest"))); // the game says it only once they have him: the fast part plays all the same
     let ever = play(&fx, &[(5.0, chase), (90.0, Game { arrest: 1, ..free })]);
     assert_eq!(names(&ever), ["police x3", "arrest", "normal"]);
+    // as in a real arrest: both at once, 7.5 seconds, and all of it plays before the picture goes black
+    let real = play(&fx, &[(5.0, chase), (7.5, Game { arrest: 2, ..free }), (2.0, free)]);
+    let line = |since: f64| real[((5.0 + since) * 20.0).round() as usize].2.iter().map(|c| is(*c)).collect::<String>();
+    assert_eq!([0.05, 0.25, 0.4, 0.6, 0.75, 1.75].map(line), [rb, br, rb, br, rb, rb]);
+    assert!(line(4.6).contains("wr") && line(7.1) == "b".repeat(24), "{} {}", line(4.6), line(7.1));
     // he runs: the chase is back at once, without bars, and getting away counts again
     let runs = play(&fx, &[(5.0, chase), (2.0, hands), (3.0, chase), (8.0, free)]);
     assert_eq!(names(&runs), ["police x3", "arrest", "police x3", "escaped", "normal"]);
@@ -823,7 +830,7 @@ fn who_is_caught_sees_the_lights_freeze_the_bars_close_and_blue() {
     assert_eq!(names(&next).iter().filter(|n| *n == "escaped").count(), 2, "{:?}", names(&next)); // said too late: only the wave of that one plays
     // the wave began before the game said it
     let late = play(&fx, &[(5.0, chase), (1.5, free), (9.0, Game { arrest: 2, ..free })]);
-    assert_eq!(names(&late), ["police x3", "escaped", "busted"]);
+    assert_eq!(names(&late), ["police x3", "escaped", "arrest", "busted"]);
     // switched off: neither, and dead is dead
     let off = Settings { busted: false, ..catching() };
     assert_eq!(names(&play(&off, &[(5.0, chase), (3.0, hands), (9.0, caught), (8.0, free)])), ["police x3", "normal"]);

@@ -229,22 +229,25 @@ pub fn dead(led: &Led, tall: bool, since: f64) -> Rgba {
 /// go over into blue.
 pub const BUSTED: [f64; 3] = [0.8, 2.3, 3.0];
 /// The end of the last part. From then on it stays as it is.
-pub const BUSTED_BLUE: f64 = 5.5;
+pub const BUSTED_BLUE: f64 = 5.0;
 
-/// Red on one side and blue on the other. They change sides twice a second, there and back, as fast as the police get.
+/// Four blocks, red and blue in turn, that change places three times a second, there and back. Faster than the police ever
+/// get, and hard where those glide, so that it is not taken for the chase; but no faster, for the sake of who cannot take
+/// more than three flashes a second.
 pub fn arrest(led: &Led, since: f64, calm: bool) -> Rgb {
-    if (led.x < 0.5) != (!calm && (since * 4.0) as i64 % 2 == 1) { RED } else { BLUE }
+    let block = ((led.x * 4.0) as i64).min(3);
+    if (block % 2 == 0) != (!calm && (since * 6.0) as i64 % 2 == 1) { RED } else { BLUE }
 }
 
 /// They have him: the police lights freeze, bars close in front of them, and all goes over into a cold blue.
 pub fn busted(led: &Led, since: f64) -> Rgb {
     let [close, closed, melt] = BUSTED;
-    let lights = mix(arrest(led, 0.0, true), BLACK, 0.6 * (since / close).clamp(0.0, 1.0));
+    let lights = arrest(led, 0.0, true); // they stay on behind the bars
     // from the edges, 0, to the middle, 1
     let place = 1.0 - (led.x - 0.5).abs() * 2.0;
     let there = (((since - close) / (closed - close) * 1.15 - place) / 0.15).clamp(0.0, 1.0);
     let bar = (led.x * 6.0 + 0.2).rem_euclid(1.0) < 0.4;
-    let bars = mix(lights, if bar { [235, 235, 245] } else { BLACK }, there);
+    let bars = if bar { mix(lights, [235, 235, 245], there) } else { lights };
     let cold = mix([10, 40, 150], [15, 70, 190], turn(led.x - since / 6.0));
     let k = ((since - melt) / (BUSTED_BLUE - melt)).clamp(0.0, 1.0);
     mix(bars, cold, k * k * (3.0 - 2.0 * k))

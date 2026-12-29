@@ -41,6 +41,8 @@ const MUZZLE: Rgb = [255, 225, 170];
 /// How long the arrest shows at most, and how long it stays blue after it.
 const ARREST_MAX: f64 = 60.0;
 const BUSTED_MAX: f64 = 20.0;
+/// The fast red and blue plays for so long at least: the game often says that they arrest him only once they have him.
+const ARREST_MIN: f64 = 2.0;
 /// How long the new character's colour shows, and the longest a change is shown on its way.
 const ARRIVE_SECONDS: f64 = 2.5;
 const SWITCH_SECONDS: f64 = 20.0;
@@ -277,7 +279,8 @@ pub struct Alerts {
     phase: f64,
     last_t: Option<f64>,
     dead: bool,
-    /// Since when they are arresting him, and since when they have him. Neither: they are not after his hands.
+    /// Since when they are arresting him, and since when they have him, which may be a moment ahead: see `ARREST_MIN`.
+    /// Neither: they are not after his hands.
     cuffed_at: Option<f64>,
     busted_at: Option<f64>,
     /// This chase ended with him caught: that is no escape.
@@ -350,7 +353,9 @@ impl Alerts {
         // Let go without a chase and without a word that they have him: they do
         let quiet = g.arrest == 0 && before == 1 && !chase && self.busted_at.is_none() && self.cuffed_at.is_some_and(|at| (1.0..ARREST_MAX).contains(&(t - at)));
         if (g.arrest == 2 && before != 2 || quiet) && self.busted_at.is_none_or(|at| t - at > BUSTED_MAX) {
-            (self.busted_at, self.freed_at, self.escaped_at, self.caught) = (Some(t), None, f64::NEG_INFINITY, true);
+            let from = self.cuffed_at.filter(|_| self.busted_at.is_none()).unwrap_or(t);
+            (self.cuffed_at, self.busted_at) = (Some(from), Some(t.max(from + ARREST_MIN)));
+            (self.freed_at, self.escaped_at, self.caught) = (None, f64::NEG_INFINITY, true);
         } else if g.arrest == 1 && before == 0 && self.busted_at.is_none() {
             (self.cuffed_at, self.freed_at, self.escaped_at) = (Some(t), None, f64::NEG_INFINITY);
         }
@@ -366,6 +371,11 @@ impl Alerts {
         if runs || self.freed_at.is_some_and(|at| t - at >= 1.0) {
             (self.cuffed_at, self.busted_at) = (None, None);
         }
+    }
+
+    /// For how long they have had him. None: not yet.
+    fn had_for(&self, t: f64) -> Option<f64> {
+        self.busted_at.map(|at| t - at).filter(|since| *since >= 0.0)
     }
 
     /// Whether the arrest plays on the PC, or on the devices these settings are for.
@@ -479,7 +489,7 @@ impl Alerts {
         }
         match self {
             Self { dead: true, .. } => "dead".into(),
-            _ if self.is_busted() => if self.busted_at.is_some() { "busted" } else { "arrest" }.into(),
+            _ if self.is_busted() => if self.had_for(t).is_some() { "busted" } else { "arrest" }.into(),
             Self { switching: true, .. } | Self { arrived: true, .. } => "character".into(),
             Self { hit: true, .. } => "hit".into(),
             Self { blast: true, .. } => "explosion".into(),
@@ -532,7 +542,7 @@ impl Alerts {
                 _ => mix([235, 235, 245], [0, 20, 110], ((since - paint::BUSTED[2]) / (paint::BUSTED_BLUE - paint::BUSTED[2])).clamp(0.0, 1.0)),
             };
             return over(&|led, _| {
-                let [r, g, b] = match self.busted_at.map(|at| t - at) {
+                let [r, g, b] = match self.had_for(t) {
                     None => paint::arrest(led, t - self.cuffed_at.unwrap_or(t), fx.calm),
                     Some(since) if fx.gradient => paint::busted(led, since),
                     Some(since) => plain(led, since),
@@ -936,7 +946,7 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
             let (a, b) = if swap { (BLUE, RED) } else { (RED, BLUE) };
             Looks { left: look(a, 255.0, fade), right: look(b, 255.0, fade), sky: look(b, 200.0, fade.max(0.1)), floor: look(a, 200.0, fade.max(0.1)) }
         };
-        let looks = match alerts.busted_at.map(|at| t - at) {
+        let looks = match alerts.had_for(t) {
             // no faster than the police in the room: bridges and lamps need their time
             None => halves(!fx.calm && ((t - alerts.cuffed_at.unwrap_or(t)) / fx.police_seconds) as i64 % 2 == 1, 0.0),
             Some(since) if since < close => halves(false, 0.0),
