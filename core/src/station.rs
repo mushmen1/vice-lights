@@ -92,6 +92,9 @@ pub const fn hash(name: &str) -> i64 {
 /// The radio is off.
 pub const OFF: i64 = hash("off");
 
+/// The player for podcasts and music of the phone. The game does not tell here which of them plays.
+pub const PLAYER: i64 = hash("radio_media_player");
+
 /// The station with this number, None for one that is not known.
 pub fn find(radio: i64) -> Option<&'static Station> {
     // asked for every light: the names are not turned into numbers each time

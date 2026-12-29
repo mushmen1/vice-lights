@@ -1,5 +1,5 @@
 //! What the tour plays without the game.
-use crate::game::{Game, JASON, LUCIA};
+use crate::game::{CLUBS, Game, JASON, LUCIA};
 use crate::settings::{Places, Settings};
 use crate::station::STATIONS;
 
@@ -88,7 +88,7 @@ pub fn trial(effect: &str) -> Vec<Scene> {
         "lightning" => play(&[(60.0, Game { rain: 100, ..NIGHT })]),
         "interior" => play(&[(4.0, Game { interior: 1, ..DAY }), (4.0, DAY)]),
         "sound" | "sound_radio" => music(DRIVE),
-        "sound_indoors" => music(Game { interior: 1, ..NIGHT }),
+        "sound_indoors" => music(Game { interior: 1, interior_name: CLUBS[0], ..NIGHT }),
         _ => vec![],
     }
 }

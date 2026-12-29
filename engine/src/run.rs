@@ -698,6 +698,7 @@ impl Driver {
             let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { "Equalizer" } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
             self.announce(following, data["effects"]["announce"] != false);
         }
+        let shows = vice_lights_core::effects::in_words(&frame.name, &game.unwrap_or(Game::NONE), &fx, &self.rig.leds, dancing);
         let looks = frame.looks.unwrap_or(Looks::default());
         let looks: serde_json::Map<String, Value> = [("sky", looks.sky), ("left", looks.left), ("right", looks.right), ("floor", looks.floor)]
             .into_iter()
@@ -711,7 +712,7 @@ impl Driver {
             "tour": matches!(self.play, Some(Play::Tour(_))),
             "devices": devices,
             "status": {
-                "alive": alive || single.is_some(), "device": single.as_ref().and_then(|s| s.0.as_ref()), "dark": self.dark, "effect": frame.name, "title": title, "paused": paused, "room": self.room.status(),
+                "alive": alive || single.is_some(), "device": single.as_ref().and_then(|s| s.0.as_ref()), "dark": self.dark, "effect": frame.name, "shows": shows, "title": title, "paused": paused, "room": self.room.status(),
                 "sound": self.listener.problem(), "screen": self.watcher.problem(), "trial": trial,
                 // while the ambilight is tried out: which picture was asked for, which one shows, and what is seen
                 "picture": drawn.as_ref().map(|d| json!([d.0, d.1.0])),

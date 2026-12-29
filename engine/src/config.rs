@@ -50,7 +50,7 @@ pub fn defaults() -> Value {
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true, "radio_live": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
+            "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "sound_strength": 100, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -109,7 +109,7 @@ fn limit(data: &mut Value) {
     data["menu_key"] = key_name(data["menu_key"].as_str().unwrap_or_default()).into();
     let fx = &mut data["effects"];
     fx["police_seconds"] = fx["police_seconds"].as_f64().unwrap_or(0.5).clamp(0.4, 2.0).into(); // seizure risk below 0.4
-    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
+    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("sound_strength", 50.0, 200.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
         fx[key] = (fx[key].as_f64().unwrap_or(low).clamp(low, high) as i64).into();
     }
     let mut lights: Vec<String> = texts(&data["lights"]).filter(|l| l.starts_with("light.") || l.starts_with(crate::hue::PREFIX)).map(str::to_owned).collect();
@@ -202,10 +202,33 @@ pub fn station_at(effects: &Value) -> Vec<&str> {
     texts(&effects["radio_at"]).filter(|p| !covered.contains(p)).collect()
 }
 
+/// What a light shows while the radio plays: "station", "equalizer" or "none".
+pub fn radio_shows(effects: &Value, light: &str) -> &'static str {
+    match () {
+        () if equalizer_on(effects, "sound_radio") && texts(&effects["sound_radio_at"]).any(|p| p == light) => "equalizer",
+        () if effects["radio"] == true && texts(&effects["radio_at"]).any(|p| p == light) => "station",
+        () => "none",
+    }
+}
+
+/// The changes that make a light show that. What the others show, and clubs, stay as they are.
+fn show_with_radio(effects: &Value, light: &str, what: &str) -> Value {
+    let now = |place: &str| if place == light { what.to_string() } else { radio_shows(effects, place).to_string() };
+    let of = |what: &str| ["pc", "sky", "lamps", "floor", "mouse", "keyboard"].into_iter().filter(|p| now(p) == what).collect::<Vec<_>>();
+    let mut changes = json!({"radio": true, "radio_at": of("station"), "sound": true, "sound_radio": true, "sound_radio_at": of("equalizer")});
+    if effects["sound"] == false {
+        changes["sound_indoors"] = false.into(); // it was off with the rest
+    }
+    changes
+}
+
 /// A change of one of the effects' settings, with what goes with it: a light shows one thing while the radio plays, the
 /// station or the equalizer; and the equalizer of one kind does not bring back that of the other.
 pub fn with_its_like(effects: &Value, key: &str, value: Value) -> Value {
     let without = |list: &str| texts(&effects[list]).filter(|p| !texts(&value).any(|n| n == *p)).collect::<Vec<_>>();
+    if let (Some(light), Some(what)) = (key.strip_prefix("music_"), value.as_str()) {
+        return show_with_radio(effects, light, what);
+    }
     let mut changes = json!({});
     match key {
         "radio_at" => changes["sound_radio_at"] = without("sound_radio_at").into(),
@@ -636,6 +659,14 @@ mod tests {
         assert_eq!(with_its_like(&now, "radio_at", json!(["mouse", "sky"])), json!({"radio_at": ["mouse", "sky"], "sound_radio_at": ["keyboard"]}));
         assert_eq!(with_its_like(&now, "sound_radio_at", json!(["mouse"])), json!({"sound_radio_at": ["mouse"], "radio_at": ["keyboard"]}));
         assert_eq!(with_its_like(&now, "sound_indoors_at", json!([])), json!({"sound_indoors_at": []}));
+        // each light by itself, as the menu has it
+        let shows = |fx: &Value| ["keyboard", "mouse", "sky", "pc"].map(|p| radio_shows(fx, p));
+        assert_eq!(shows(&now), ["equalizer", "station", "equalizer", "none"]);
+        for (what, want) in [("station", ["station", "station", "equalizer", "none"]), ("none", ["none", "station", "equalizer", "none"])] {
+            let mut then = now.clone();
+            merge(&mut then, &with_its_like(&now, "music_keyboard", json!(what)));
+            assert_eq!((shows(&then), &then["sound_indoors_at"], then.get("music_keyboard")), (want, &now["sound_indoors_at"], None));
+        }
         // switched off in the .ini: the clubs do not come back with the radio
         now["sound"] = false.into();
         assert!(!equalizer_on(&now, "sound_radio") && station_at(&now) == ["keyboard", "mouse"]);

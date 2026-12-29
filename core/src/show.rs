@@ -47,6 +47,8 @@ impl Show {
         let listen = follow || effects::sound_wanted(game, fx);
         self.director.beat.hear(now, levels.filter(|l| follow && (l.pure || !fx.sound_music_only)), fx.calm);
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
+        let shown = dancing.map(|l| if game.radio_on() { l.clone() } else { l.evened() }.times(fx.sound_strength / 100.0));
+        let dancing = shown.as_ref();
         let watch = fx.ambilight && fx.ambilight_at != Places::NONE && dancing.is_none();
         let screen = screen.filter(|_| watch);
         let (looks, mut colors) = self.lights(now, game, fx, leds, dancing, screen);

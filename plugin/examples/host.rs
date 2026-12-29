@@ -65,7 +65,7 @@ extern "C" fn invoke(_: *mut c_void, hash: u64, c: *mut NativeCall) -> i32 {
         "DISABLE_CONTROL_ACTION" => (3, None),
         "GET_ENTITY_MAX_HEALTH" | "GET_VEHICLE_PED_IS_USING" | "IS_SPECIAL_ABILITY_ACTIVE" => (3, Some(PED)),
         "IS_PED_IN_ANY_VEHICLE" => (5, Some(PED)),
-        "_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID" => (3, None),
+        "_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID" | "GET_INTERIOR_LOCATION_AND_NAMEHASH" => (3, None),
         _ => (2, Some(PED)),
     };
     assert_eq!(args.len(), cells, "{name}");
@@ -74,6 +74,12 @@ extern "C" fn invoke(_: *mut c_void, hash: u64, c: *mut NativeCall) -> i32 {
     match name.as_str() {
         "PLAYER_PED_ID" => c.returns[..2].copy_from_slice(&PED),
         "GET_VEHICLE_PED_IS_USING" => c.returns[..2].copy_from_slice(&CAR),
+        // It writes where the caller says: a place of 16 bytes, which has to lie well, and a name
+        "GET_INTERIOR_LOCATION_AND_NAMEHASH" => unsafe {
+            assert!(args[1] % 16 == 0 && args[0] as u32 > 0);
+            *(args[1] as *mut [u64; 2]) = [u64::MAX; 2];
+            *(args[2] as *mut u64) = 0x1234_5678_9ABC_DEF0;
+        },
         // Rubbish above the 32 bits, as a real cell may hold
         _ => c.returns[0] = 0xDEAD_0000_0000_0000 | value,
     }

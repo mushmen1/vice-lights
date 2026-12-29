@@ -534,7 +534,7 @@ pub fn equalizer_at(g: &Game, fx: &Settings) -> Places {
     match () {
         () if !fx.sound => Places::NONE,
         () if g.radio_on() => if fx.sound_radio { fx.sound_radio_at } else { Places::NONE },
-        () if fx.sound_indoors && g.interior > 0 => fx.sound_indoors_at,
+        () if fx.sound_indoors && g.in_club() => fx.sound_indoors_at,
         () => Places::NONE,
     }
 }
@@ -544,15 +544,43 @@ pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
     equalizer_at(g, fx) != Places::NONE
 }
 
-/// Whether the lights dance right now. Indoors only a steady bass counts: a shop's hum is not a club.
+/// Whether the lights dance right now.
 pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
         return false;
     }
-    if fx.sound_music_only && !levels.pure && !levels.beating(t) {
-        return false;
+    if g.radio_on() {
+        return levels.music_for(t) > 0.3 && (!fx.sound_music_only || levels.pure || levels.beating(t));
     }
-    if g.radio_on() { levels.music_for(t) > 0.3 } else { levels.music_for(t) > 3.0 && levels.thump > 0.3 }
+    levels.music_for(t) > 0.5
+}
+
+/// What the lights show, in words: `name` of the status line, but for "music" and "normal", which say too little. Only
+/// what a light that is there shows.
+pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool) -> String {
+    if !matches!(name, "music" | "normal") {
+        return name.into();
+    }
+    let (keys, mouse) = (!leds.keyboards().is_empty(), !leds.mice().is_empty());
+    let others = leds.tall.len() > leds.keyboards().len() + leds.mice().len();
+    let there = |at: Places| if keys || mouse || others {
+        at.has(Places::KEYBOARD) && keys || at.has(Places::MOUSE) && mouse || at.has(Places::PC) && others
+    } else {
+        at != Places::NONE
+    };
+    let music = if dancing { equalizer_at(g, fx) } else { Places::NONE };
+    let left = [Places::KEYBOARD, Places::MOUSE, Places::PC, Places::SKY, Places::LAMPS, Places::FLOOR].into_iter().filter(|p| !music.has(*p));
+    let mut parts = vec![];
+    if g.radio_on() && fx.radio && left.clone().any(|p| fx.radio_at.has(p) && there(p)) {
+        parts.push(station::find(g.radio).map_or("radio", |s| s.name));
+    }
+    if there(music) {
+        parts.push("music");
+    }
+    if parts.is_empty() && g.interior > 0 && fx.interior && left.clone().any(|p| fx.interior_at.has(p) && there(p)) {
+        parts.push("indoors");
+    }
+    if parts.is_empty() { "normal".into() } else { parts.join(" + ") }
 }
 
 /// Whether the colours of a station move with what it plays.
@@ -781,7 +809,7 @@ impl Director {
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         let known = station::find(g.radio);
-        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h));
+        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
             // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small
             // changes send nothing

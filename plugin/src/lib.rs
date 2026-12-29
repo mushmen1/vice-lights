@@ -172,6 +172,7 @@ impl Plugin {
             }
             if let Some(report) = self.engine.try_report() {
                 self.menu.now = report["status"]["effect"].as_str().unwrap_or_default().into();
+                self.menu.shows = report["status"]["shows"].as_str().unwrap_or_default().into();
                 self.menu.playstation = report["devices"]["controlled"].to_string().contains("DualSense") || self.hook.as_ref().is_some_and(vicehook::ViceHook::playstation);
             }
             for text in std::mem::take(&mut self.menu.notes) {

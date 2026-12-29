@@ -23,6 +23,8 @@ pub struct Game {
     pub fire: bool,
     pub focus: bool,
     pub interior: i64,
+    /// The name of that interior as a number, the same in every session. 0: not known.
+    pub interior_name: i64,
     pub cash: i64,
     /// As the game says it: about 2 on a usual day, 15 in a thunderstorm.
     pub wind: i64,
@@ -51,11 +53,25 @@ pub struct Game {
 pub const JASON: i64 = 0x072B_3FF4;
 pub const LUCIA: i64 = 0xD058_819F;
 
+/// The clubs, by the name of their interior. There any music counts, and nowhere else indoors: a neighbour's radio has a
+/// beat as well.
+pub const CLUBS: [i64; 5] = [
+    0xb72c_8e35_42d5_07ee_u64 as i64, // NINE1NINE
+    0x9121_a41e_2241_a178_u64 as i64, // The Vault
+    0xce36_abd4_777c_722a_u64 as i64, // Jack of Hearts
+    0xcb58_fa30_4711_df48_u64 as i64, // Delights Cabaret
+    0xd201_e42a_94e5_651a_u64 as i64, // The Rusty Anchor
+];
+
 impl Game {
+    pub fn in_club(&self) -> bool {
+        self.interior > 0 && CLUBS.contains(&self.interior_name)
+    }
+
     /// No game yet.
     pub const NONE: Self = Self {
         paused: false, wanted: 0, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, cash: -1,
+        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.

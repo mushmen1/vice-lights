@@ -50,6 +50,7 @@ natives! {
     fire: "FIRE::IS_ENTITY_ON_FIRE",
     focus: "PLAYER::IS_SPECIAL_ABILITY_ACTIVE",
     interior: "INTERIOR::GET_INTERIOR_FROM_ENTITY",
+    interior_name: "INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH",
     inventory: "INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED",
     wind: "MISC::GET_WIND_SPEED",
     snow: "MISC::GET_SNOW_LEVEL",
@@ -111,6 +112,8 @@ pub struct Reader {
     car: Option<[u64; 2]>,
     /// The game has said of a vehicle that its radio is on: from then on its no is believed as well.
     tells_radio: bool,
+    /// The interior whose name was asked for.
+    inside: i64,
     next: usize,
     /// Counts the times the player's turn came.
     rounds: u32,
@@ -129,9 +132,13 @@ pub struct Reader {
     pub slowest: (&'static str, std::time::Duration),
 }
 
+/// Where the game writes something, as it wants it to lie.
+#[repr(C, align(16))]
+struct Room([u64; 4]);
+
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -284,6 +291,15 @@ impl Reader {
             Part::Body => {
                 g.headphones = !g.vehicle && yes(n.own_radio, &[]);
                 (g.focus, g.interior, g.max_health) = (yes(n.focus, &[a, b, 0]), int(n.interior, &ped), int(n.max_health, &[a, b, 0]));
+                if g.interior != self.inside {
+                    self.inside = g.interior;
+                    // where it is, 16 bytes, and its name, 8: with room to spare
+                    let (mut place, mut name) = (Room([0; 4]), Room([0; 4]));
+                    if g.interior > 0 {
+                        call(n.interior_name, &[g.interior as u64, (&raw mut place) as u64, (&raw mut name) as u64]);
+                    }
+                    g.interior_name = unsafe { (&raw const name.0[0]).read_volatile() } as i64;
+                }
                 if let Some([c, d]) = *seat {
                     // 1000 when new, below 0 when it burns
                     let engine = call(n.engine, &[c, d]).map(|r| f32::from_bits(r[0] as u32)).filter(|v| v.is_finite());

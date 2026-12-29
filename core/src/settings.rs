@@ -134,10 +134,12 @@ settings! {
     sound: bool = true,
     /// While the radio plays, in a vehicle or in headphones. Where a station's colours were chosen as well, this shows.
     sound_radio: bool = true,
-    /// Indoors, where music with a steady bass plays (a club).
+    /// In the clubs, see `game::CLUBS`.
     sound_indoors: bool = true,
     /// Lights that go with music listen to the radio itself, and elsewhere wait for a regular beat. Off: to all the PC plays.
     sound_music_only: bool = false,
+    /// How high the bars go, in percent: 100 as they are measured.
+    sound_strength: f64 = 100.0,
     /// The lights show what is on the screen ...
     ambilight: bool = false,
     police_at: Places = Places::ALL,
@@ -198,6 +200,7 @@ impl Settings {
         self.police_seconds = self.police_seconds.clamp(0.4, 2.0); // seizure risk below 0.4
         self.low_health_percent = self.low_health_percent.clamp(5.0, 90.0);
         self.top_speed = self.top_speed.clamp(60.0, 400.0);
+        self.sound_strength = self.sound_strength.clamp(50.0, 200.0);
         for percent in [&mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
             *percent = percent.clamp(5.0, 100.0);
         }

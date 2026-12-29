@@ -107,6 +107,8 @@ fn shows_what_the_first_version_showed() {
             "G" => {
                 let v: Vec<&str> = rest.splitn(4, ' ').collect();
                 let (game, screen) = (game(v[3]), grid(v[2].parse().unwrap()));
+                // to that version every interior could be a club
+                let game = game.map(|g| Game { interior_name: if g.interior > 0 { vice_lights_core::game::CLUBS[0] } else { 0 }, ..g });
                 for _ in 0..v[0].parse::<usize>().unwrap() {
                     let now = 1000.0 + i as f64 / 20.0;
                     let levels = if v[1] == "1" { Levels::synthetic(now) } else { Levels::default() };
@@ -564,6 +566,39 @@ fn music_only_needs_a_beat_unless_the_sound_is_the_radio_itself() {
     assert!(vice_lights_core::effects::sound_on(&game, &fx, &levels, 2.11));
 }
 
+/// A song in a club that turns quiet goes on. At home the same song, from the neighbour, is nothing.
+#[test]
+fn a_club_keeps_its_lights_through_the_quiet_parts() {
+    use vice_lights_core::{effects::sound_on, game::Game, settings::Settings, sound::{Levels, WINDOW}};
+    let known = Game { interior: 7, interior_name: vice_lights_core::game::CLUBS[0], ..Game::NOON };
+    let other = Game { interior_name: 0x790a_c523_0ad6_f1f3, ..known }; // a flat
+    let tau = std::f64::consts::TAU;
+    let kick = |t: f64| 0.3 * (tau * 65.0 * t).sin() * (-(t % 0.5) * 18.0).exp();
+    let hat = |t: f64| 0.02 * (tau * 4000.0 * t).sin() * (-((t + 0.25) % 0.5) * 30.0).exp();
+    let hum = |t: f64| 0.01 * (tau * 300.0 * t).sin();
+    for only in ["true", "false"] {
+        let mut fx = Settings::default();
+        assert!(fx.set("sound_music_only", only));
+        let mut levels = Levels::default();
+        let (mut plain, mut evened) = (0.0f64, 0.0f64);
+        for window in 0..(60 * 48000 / WINDOW) {
+            let at = |i: usize| (window * WINDOW + i) as f64 / 48000.0;
+            let now = at(WINDOW);
+            let side: Vec<f64> = (0..WINDOW).map(|i| if at(i) < 20.0 { kick(at(i)) + hat(at(i)) } else { hum(at(i)) }).collect();
+            levels.feed(&side, &side, 48000.0, now, false);
+            if (10.0..20.0).contains(&now) {
+                (plain, evened) = (plain.max(levels.bands[6]), evened.max(levels.evened().bands[6]));
+            }
+            if now > 6.0 {
+                assert!(sound_on(&known, &fx, &levels, now), "known, {now}");
+                assert!(!sound_on(&other, &fx, &levels, now) && !sound_on(&Game { interior: 0, ..known }, &fx, &levels, now), "elsewhere, {now}");
+            }
+        }
+        assert!(plain < 0.2 && evened > 0.9, "treble {plain} {evened}"); // above 0.9 the top row is lit
+        assert!(levels.clone().times(2.0).bands.iter().zip(levels.bands).all(|(a, b)| *a == (b * 2.0).min(1.0)));
+    }
+}
+
 #[test]
 fn the_mouse_has_its_own_choice_of_effects() {
     use vice_lights_core::effects::{Led, Leds};
@@ -666,7 +701,7 @@ fn each_light_shows_what_was_chosen_for_it() {
     use vice_lights_core::{effects::{Led, Leds, equalizer_at}, game::Game, station::STATIONS};
     let leds = Leds::new((0..30).map(|i| Led { x: f64::from(i % 10) / 9.0, y: f64::from(i / 10) / 2.0, device: 0 }).chain([Led { x: 0.0, y: 0.5, device: 1 }, Led { x: 1.0, y: 0.5, device: 1 }]).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
     let drive = Game { vehicle: true, radio: STATIONS[0].hash(), ..Game::NOON };
-    let club = Game { interior: 5, ..Game::NOON };
+    let club = Game { interior: 5, interior_name: vice_lights_core::game::CLUBS[1], ..Game::NOON };
     let quiet = Settings { sky: false, interior: false, speed: false, neon: false, sound_music_only: true, ..Settings::default() };
     let with = |station: &str, equalizer: &str, clubs: &str| {
         let mut fx = quiet.clone();
@@ -686,9 +721,43 @@ fn each_light_shows_what_was_chosen_for_it() {
     let clubs = frame(&with("keyboard", "", "mouse, sky"), &club);
     let looks = clubs.looks.unwrap();
     assert!(clubs.colors[..30].iter().all(|c| c[3] == 0) && clubs.colors[30..].iter().all(|c| c[3] > 0) && looks.sky.is_some() && looks.left.is_none());
+    // and the words for it say what each of the lights shows
+    let words = |fx: &Settings, game: &Game, dancing| vice_lights_core::effects::in_words("normal", game, fx, &leds, dancing);
+    let inside = |fx: Settings| Settings { interior: true, interior_at: Places::KEYBOARD, ..fx };
+    assert_eq!(words(&with("keyboard", "mouse", ""), &drive, true), format!("{} + music", STATIONS[0].name));
+    assert_eq!(words(&with("keyboard", "sky", ""), &drive, true), STATIONS[0].name); // no light on the ceiling
+    assert_eq!((words(&inside(with("", "", "keyboard")), &club, true), words(&inside(with("", "", "keyboard")), &club, false)), ("music".into(), "indoors".into()));
+    assert_eq!((words(&with("", "", ""), &drive, true), words(&with("", "", ""), &club, false)), ("normal".into(), "normal".into()));
     // the radio in headphones goes before the club
     let both = Game { headphones: true, radio: drive.radio, ..club };
     assert_eq!(frame(&with("keyboard", "", "mouse, keyboard"), &both).colors[..30], all_station.colors[..30]);
     assert_eq!(equalizer_at(&drive, &Settings { sound: false, ..Settings::default() }), Places::NONE);
 }
 
+/// With a station on, no key looks as if it were off: not between what moves, nor in the row of the speedometer.
+#[test]
+fn a_station_fills_the_keyboard() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect());
+    let mut fx = Settings { sound: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "pc") && fx.set("sky_at", "pc"));
+    let brightest = |c: &[u8; 4]| c[..3].iter().copied().max().unwrap();
+    let least = |radio: i64, speed: i64, music: bool| {
+        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, speed, ..Game::NOON });
+        (0..300).filter_map(|i| {
+            let t = f64::from(i) / 25.0;
+            let levels = if music { Levels::synthetic(t) } else { Levels::default() };
+            let f = show.frame(t, Some(&game), &fx, &leds, Some(&levels), None);
+            (i > 50).then(|| f.colors.iter().map(brightest).min().unwrap())
+        }).min().unwrap()
+    };
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
+        for (speed, music) in [(0, false), (0, true), (60, true), (400, true)] {
+            let least = least(radio, speed, music);
+            // as it is sent, so with less of it than the eye sees; most were at 0 to 4 before
+            assert!(least >= 15, "{radio:#x} at {speed}, music {music}: {least}");
+        }
+    }
+    // without a radio its row has the colour of the others as well
+    assert!(least(-1, 0, false) > 0);
+}
