@@ -1116,6 +1116,29 @@ fn a_station_fills_the_keyboard() {
     assert!(least(-1, 0, false) > 0);
 }
 
+/// At night the light indoors goes over the neon, on the lights it was chosen for. Outside nothing changes.
+#[test]
+fn the_neon_of_the_street_stays_outside() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game};
+    let leds = Leds::new((0..30).map(|i| Led { x: f64::from(i % 10) / 9.0, y: f64::from(i / 10) / 2.0, device: 0 }).chain([Led { x: 0.0, y: 0.5, device: 1 }]).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let night = Game { hour: 23, ..Game::NOON };
+    let home = Game { interior: 5, interior_name: 1, ..night };
+    let frame = |neon: &str, interior: &str, game: &Game| {
+        let mut fx = Settings::default();
+        assert!(fx.set("neon_at", neon) && fx.set("interior_at", interior) && fx.set("sky_at", "keyboard, mouse, lamps"));
+        Show::default().frame(3.0, Some(game), &fx, &leds, None, None)
+    };
+    let all = "keyboard, mouse, lamps";
+    let (both, warm, neon) = (frame(all, all, &home), frame("", all, &home), frame(all, "", &home));
+    assert_eq!((&both.colors, both.looks), (&warm.colors, warm.looks));
+    assert_ne!(warm.colors, neon.colors);
+    // the mouse without it keeps the neon
+    let mixed = frame(all, "keyboard", &home);
+    assert_eq!((&mixed.colors[..30], &mixed.colors[30..]), (&warm.colors[..30], &neon.colors[30..]));
+    assert_eq!(frame(all, all, &night).colors, frame(all, "", &night).colors);
+    assert_ne!(frame(all, all, &night).colors, frame("", all, &night).colors);
+}
+
 /// One light shows the station and another the equalizer, clubs have places of their own, and nothing gets in the way of
 /// anything else.
 #[test]

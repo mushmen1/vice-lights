@@ -1,8 +1,8 @@
 # Changelog
 
-## Unofficial variant v48, based on 0.9.35
+## Unofficial variant v49, based on 0.9.35
 
-All of it was used in the game, with a Razer keyboard and mouse. Not seen there yet: more than two stars, the bulbs of a room, and "Sensitivity" in the menu. Made for build 1.0.2.1.
+All of it was used in the game, with a Razer keyboard and mouse. Not seen there yet: the light indoors over the neon, more than two stars, the bulbs of a room, and "Sensitivity" in the menu. Made for build 1.0.2.1.
 
 Since v39:
 
@@ -13,6 +13,7 @@ Since v39:
 - "Busted": two seconds of fast red and blue in four blocks once they have you, for the game says it no sooner. Red and blue stay on behind the bars.
 - "The lights show now" in the menu names the station, the music or the light indoors.
 - The log RadioCapture.log notes what is heard in a club.
+- At night the light indoors goes over "Neon nights". The neon stays outside.
 - Known gap: podcasts all look the same. The game only says that its media player is on, not which podcast plays.
 
 In v39:
