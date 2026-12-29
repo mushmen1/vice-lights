@@ -158,11 +158,6 @@ impl Levels {
         now - self.beat_at < 4.0
     }
 
-    /// Whether there was one in the last `seconds` of music.
-    pub fn beat_within(&self, now: f64, seconds: f64) -> bool {
-        now - self.beat_at < seconds && self.since.is_some_and(|since| self.beat_at >= since)
-    }
-
     /// The same with each band measured by its own loudest: through the walls and the crowd of a club hardly any
     /// treble comes through, and the right half of the lights would stand still.
     pub fn evened(&self) -> Self {

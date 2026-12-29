@@ -139,7 +139,7 @@ settings! {
     sound: bool = true,
     /// While the radio plays, in a vehicle or in headphones. Where a station's colours were chosen as well, this shows.
     sound_radio: bool = true,
-    /// Indoors, where music with a steady bass plays (a club).
+    /// In the clubs, see `game::CLUBS`.
     sound_indoors: bool = true,
     /// Lights that go with music listen to the radio itself, and elsewhere wait for a regular beat. Off: to all the PC plays.
     sound_music_only: bool = false,

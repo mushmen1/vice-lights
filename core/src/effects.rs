@@ -653,7 +653,7 @@ pub fn equalizer_at(g: &Game, fx: &Settings) -> Places {
     match () {
         () if !fx.sound => Places::NONE,
         () if g.radio_on() => if fx.sound_radio { fx.sound_radio_at } else { Places::NONE },
-        () if fx.sound_indoors && g.interior > 0 => fx.sound_indoors_at,
+        () if fx.sound_indoors && g.in_club() => fx.sound_indoors_at,
         () => Places::NONE,
     }
 }
@@ -663,19 +663,7 @@ pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
     equalizer_at(g, fx) != Places::NONE
 }
 
-/// The clubs that are known, by the name of their interior. There any music counts.
-const CLUBS: [i64; 5] = [
-    0xb72c_8e35_42d5_07ee_u64 as i64, // Nineonenine
-    0x9121_a41e_2241_a178_u64 as i64, // The Vault
-    0xce36_abd4_777c_722a_u64 as i64, // Jack of Heart
-    0xcb58_fa30_4711_df48_u64 as i64, // Delight Cabaret
-    0xd201_e42a_94e5_651a_u64 as i64, // Rusty Anchor
-];
-
-/// Elsewhere the lights go on for so long after the last regular beat: a song has quiet parts, and another one begins.
-const BEAT_HOLDS: f64 = 30.0;
-
-/// Whether the lights dance right now. Indoors only a steady bass or a beat counts: a shop's hum is not a club.
+/// Whether the lights dance right now.
 pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
         return false;
@@ -683,10 +671,7 @@ pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if g.radio_on() {
         return levels.music_for(t) > 0.3 && (!fx.sound_music_only || levels.pure || levels.beating(t));
     }
-    if CLUBS.contains(&g.interior_name) {
-        return levels.music_for(t) > 0.5;
-    }
-    levels.music_for(t) > 3.0 && (levels.beat_within(t, BEAT_HOLDS) || !fx.sound_music_only && levels.thump > 0.3)
+    levels.music_for(t) > 0.5
 }
 
 /// What the lights show, in words: `name` of the status line, but for "music" and "normal", which say too little. Only
