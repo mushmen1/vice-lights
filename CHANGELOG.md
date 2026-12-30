@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v57, based on 0.9.35
+## Unofficial variant v58, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -48,6 +48,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 - "Money" plays only for a gain, not after loading or a change of character.
 - The settings page fits a small window.
+- A controller with many sockets, such as a Nollie with 16 or 32, no longer makes the settings page wider than the window: at most eight sockets stand in a line.
 
 ### Log files
 
