@@ -114,6 +114,8 @@ pub struct Reader {
     /// ViceHook tells of the stars, vehicles and the player's figure: the game is not asked for them, except
     /// in one round of many, to see that nothing was missed.
     told: bool,
+    /// It has told something. The ViceHook.dll that comes with VISE takes the wish and never does.
+    spoke: bool,
     /// Everything is read, as at the start.
     all: bool,
     /// How often the game said something else than the events.
@@ -126,7 +128,7 @@ pub struct Reader {
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, next: 0, rounds: 0, renew: false, told: false, spoke: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -155,10 +157,12 @@ impl Reader {
     pub fn listen(&mut self, told: bool) {
         self.renew |= told && !self.told;
         self.told = told;
+        self.spoke &= told;
     }
 
     /// What ViceHook told.
     pub fn hear(&mut self, event: Event) {
+        self.spoke = true;
         match event {
             Event::Wanted(stars) => self.game.wanted = stars.clamp(0, 6),
             Event::Vehicle(inside) => self.game.vehicle = inside,
@@ -167,9 +171,14 @@ impl Reader {
         }
     }
 
+    /// Whether ViceHook's word is enough. Before the first one nobody knows that it comes at all.
+    fn tells(&self) -> bool {
+        self.told && self.spoke
+    }
+
     /// Whether to ask the game for what ViceHook tells.
     fn asks(&self) -> bool {
-        !self.told || self.all || self.rounds % 40 == 0
+        !self.tells() || self.all || self.rounds % 40 == 0
     }
 
     /// In every frame: the game says only in the very frame of a shot that the player shoots.
@@ -199,7 +208,8 @@ impl Reader {
         };
         // An entity handle takes two cells, and so does an argument that is one.
         let entity = |f, args: &[u64]| call(f, args).map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0]);
-        let (asks, compares) = (self.asks(), self.told && !self.all);
+        let tells = self.tells();
+        let (asks, compares) = (self.asks(), self.tells() && !self.all);
         let (n, g, seat) = (&self.natives, &mut self.game, &mut self.car);
         // Asking who the player is took 17 to 27 ms on a runner, every other call a hundredth of a millisecond,
         // and the answer stays the same for a long time: twice a minute is enough, and at once when the health
@@ -207,7 +217,7 @@ impl Reader {
         // but somebody dead may be the figure of before.
         if part == Part::Player {
             self.rounds += 1;
-            if std::mem::take(&mut self.renew) || self.ped.is_none() || self.rounds % if self.told { 160 } else { 40 } == 0 || (g.health == 0 && self.rounds % 4 == 0) || g.health < 0 {
+            if std::mem::take(&mut self.renew) || self.ped.is_none() || self.rounds % if tells { 160 } else { 40 } == 0 || (g.health == 0 && self.rounds % 4 == 0) || g.health < 0 {
                 self.ped = entity(n.player, &[]);
             }
         }
@@ -306,6 +316,7 @@ pub mod tests {
         static HOUR: Cell<i32> = const { Cell::new(9) };
         static WHO: Cell<i32> = const { Cell::new(1) };
         static PED: Cell<i32> = const { Cell::new(7) };
+        static INSIDE: Cell<i32> = const { Cell::new(0) };
         static SHOOTS: Cell<i32> = const { Cell::new(0) };
     }
 
@@ -337,6 +348,7 @@ pub mod tests {
             () if is("PLAYER::PLAYER_PED_ID") || is("PLAYER::GET_PLAYER_PED") => PED.get(),
             () if is("PLAYER::VI_GET_PLAYER_CHARACTER_HASH") => WHO.get(),
             () if is("PED::IS_PED_SHOOTING") => SHOOTS.get(),
+            () if is("PED::IS_PED_IN_ANY_VEHICLE") => INSIDE.get(),
             () if is("ENTITY::GET_ENTITY_HEALTH") => HEALTH.get(),
             () if is("CLOCK::GET_CLOCK_HOURS") => HOUR.get(),
             _ => 0,
@@ -372,6 +384,21 @@ pub mod tests {
         assert_eq!(reader.ped, Some([9, 1]));
     }
 
+    /// With VISE's own ViceHook.dll no event ever comes: getting into a vehicle showed after half a minute.
+    #[test]
+    fn a_vicehook_that_says_nothing_is_not_waited_for() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        reader.listen(true);
+        (0..ORDER.len() * 2).for_each(|_| _ = reader.step(&host));
+        for inside in [true, false, true] {
+            INSIDE.set(inside.into());
+            let steps = (0..ORDER.len()).position(|_| reader.step(&host).unwrap().vehicle == inside);
+            assert!(steps.unwrap() < 5);
+        }
+    }
+
     #[test]
     fn what_vicehook_tells_is_not_asked_for() {
         let host = host();
@@ -379,6 +406,9 @@ pub mod tests {
             let mut reader = Reader::new(Natives::find(&host).0);
             reader.step(&host);
             reader.listen(told);
+            if told {
+                reader.hear(Event::Vehicle(false));
+            }
             reader.step(&host);
             reader.next = 0;
             CALLS.set(0);
