@@ -31,7 +31,8 @@ Use only the PC, only the room, or both.
 
 - **Keyboard and mouse** chosen apart for every effect
 - **Wanted stars** on F1 to F6, as the game draws them
-- **Radio stations:** each has two colours and an animation of its own
+- **Radio stations:** each has two colours, and almost every one a moving picture of its own on the keyboard. The five podcasts too
+- **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
 - **Clubs:** the lights follow the music in five clubs of the game
 - **"Busted":** an effect of its own when you are arrested
 - **French** in the settings and in the menu in the game
@@ -198,5 +199,6 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 ## Credits
 
 - [MIT](LICENSE). Grown out of [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) by KrcBulve
+- The numbers of the podcast episodes come from [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
 - Contains Corsair's iCUE SDK (MIT). Icons from [Simple Icons](https://simpleicons.org) (CC0). The logos of Home Assistant, Philips Hue, iCUE and OpenRGB belong to their owners
 - Brands belong to their owners. Not affiliated with any of them, nor with Rockstar Games or Take-Two Interactive

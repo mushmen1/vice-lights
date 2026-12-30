@@ -6,6 +6,7 @@ use crate::game::{Game, JASON, LUCIA};
 use crate::paint::{self, Paint};
 use crate::settings::{Places, Settings};
 use crate::sound::{BANDS, Levels};
+use crate::scene::{Scene, Stage};
 use crate::station::{self, Beat};
 
 /// Frames per second the lights are meant to run at.
@@ -80,6 +81,8 @@ pub struct Leds {
     keyboards: Vec<usize>,
     /// The lights of the keys F1 to F6, where they are known.
     stars: Vec<usize>,
+    /// The same for F7 to F12.
+    songs: Vec<usize>,
 }
 
 impl Leds {
@@ -92,7 +95,7 @@ impl Leds {
             }
         }
         let count = rows.keys().max().map_or(0, |d| d + 1);
-        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![], stars: vec![] }
+        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![], stars: vec![], songs: vec![] }
     }
 
     pub fn with_mice(mut self, mice: Vec<usize>) -> Self {
@@ -108,6 +111,16 @@ impl Leds {
     pub fn with_star_keys(mut self, stars: Vec<usize>) -> Self {
         self.stars = stars;
         self
+    }
+
+    pub fn with_song_keys(mut self, songs: Vec<usize>) -> Self {
+        self.songs = songs;
+        self
+    }
+
+    /// Which of the keys F7 to F12 this light is, 0 to 5.
+    fn song_key(&self, led: &Led) -> Option<usize> {
+        self.songs.iter().position(|i| self.all.get(*i).is_some_and(|l| std::ptr::eq(l, led))).map(|i| i % 6)
     }
 
     pub fn star_keys(&self) -> &[usize] {
@@ -691,7 +704,7 @@ pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool)
     let left = [Places::KEYBOARD, Places::MOUSE, Places::PC, Places::SKY, Places::LAMPS, Places::FLOOR].into_iter().filter(|p| !music.has(*p));
     let mut parts = vec![];
     if g.radio_on() && fx.radio && left.clone().any(|p| fx.radio_at.has(p) && there(p)) {
-        parts.push(station::find(g.radio).map_or("radio", |s| s.name));
+        parts.push(station::playing(g).map_or("radio", |s| s.name));
     }
     if there(music) {
         parts.push("music");
@@ -704,7 +717,7 @@ pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool)
 
 /// Whether the colours of a station move with what it plays.
 pub fn radio_wanted(g: &Game, fx: &Settings) -> bool {
-    fx.radio && fx.radio_live && !fx.calm && fx.radio_at != Places::NONE && g.radio_on() && station::find(g.radio).is_some()
+    fx.radio && fx.radio_live && !fx.calm && fx.radio_at != Places::NONE && g.radio_on() && (g.radio == station::PLAYER || station::playing(g).is_some())
 }
 
 /// Whether to listen to the radio itself, and not to all the PC plays.
@@ -723,7 +736,7 @@ fn sound_hue(g: &Game, t: f64) -> f64 {
 
 /// A colour of the equalizer, `step` of the way around: between the two of a station that is known.
 fn tone(g: &Game, t: f64, step: f64) -> Rgb {
-    match station::find(g.radio).filter(|_| g.radio_on()) {
+    match station::playing(g).filter(|_| g.radio_on()) {
         Some(station) => station.color(0.5 - 0.5 * (2.0 * PI * step / 0.7).cos(), t),
         None => hue(sound_hue(g, t) + step),
     }
@@ -810,17 +823,61 @@ pub struct Director {
     seed: u64,
     /// What is heard of the radio's station.
     pub beat: Beat,
+    pub stage: Stage,
+    /// The station and the song or episode it played last, and since when there is a new one.
+    song: (i64, i64),
+    song_at: f64,
     /// The shortest and the longest time between two, in seconds.
     pub bolts: (f64, f64),
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), bolts: (9.0, 25.0) }
+        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), stage: Stage::default(), song: (0, 0), song_at: f64::NEG_INFINITY, bolts: (9.0, 25.0) }
     }
 }
 
 impl Director {
+    /// Once a frame: whether another song begins. Not for a jingle or an advertisement, and not when the player
+    /// chooses another station.
+    pub fn song(&mut self, t: f64, g: &Game) {
+        if !g.radio_on() {
+            self.song = (0, 0);
+        } else if g.track > 0 && self.song != (g.radio, g.track) {
+            if self.song.0 == g.radio && (g.length < 0 || g.length >= 60) {
+                self.song_at = t;
+            }
+            self.song = (g.radio, g.track);
+        }
+    }
+
+    /// What a new song and the time it has played add to the picture of its station, in the station's own colours: one
+    /// wave from the middle to both edges, and F7 to F12 that fill up.
+    #[allow(clippy::too_many_arguments)]
+    fn song_on(&self, color: Rgb, paint: &Paint, led: &Led, leds: &Leds, keyboard: bool, t: f64, bright: f64) -> Rgb {
+        let tint = |k: f64, white: f64| {
+            let own = match paint {
+                Paint::Station(station, _) => station.color(k, t),
+                Paint::Radio(h, _) => mix(hue(*h), hue(h + 0.35), k),
+                _ => return None,
+            };
+            Some(mix(BLACK, mix(own, [255; 3], white), bright))
+        };
+        let mut out = color;
+        let at = (t - self.song_at) / 1.9;
+        if (0.0..1.0).contains(&at) && !self.beat.calm {
+            let far = (led.x - 0.5).abs() * 2.0;
+            let wave = 0.78 * (-((far - (at * 1.7 - 0.3)) / 0.2).powi(2)).exp() * ((1.0 - at) / 0.2).min(1.0);
+            if let Some(tint) = tint(far, 0.22) {
+                out = mix(out, tint, wave);
+            }
+        }
+        if keyboard && let Some(key) = leds.song_key(led) && let Some(part) = self.stage.progress(t) && let Some(tint) = tint(key as f64 / 5.0, 0.18) {
+            out = mix(mix(BLACK, out, 0.28), tint, 0.92 * (part * 6.0 - key as f64).clamp(0.0, 1.0));
+        }
+        out
+    }
+
     fn random(&mut self, low: f64, high: f64) -> f64 {
         self.seed ^= self.seed << 13;
         self.seed ^= self.seed >> 7;
@@ -866,7 +923,26 @@ impl Director {
                 if top.is_empty() { below } else { solid(top.iter().fold([below[0], below[1], below[2]], |below, l| l.paint.over(below, led, tall, t, 1.0))) }
             }))
         } else if fx.gradient {
-            (!own.is_empty()).then(|| leds.color(|led, tall| solid(own.iter().fold(BLACK, |below, l| l.paint.over(below, led, tall, t, fx.normal_brightness / 100.0)))))
+            let bright = fx.normal_brightness / 100.0;
+            (!own.is_empty()).then(|| leds.color(|led, tall| {
+                let mouse = leds.mice().contains(&led.device);
+                let keyboard = leds.keyboards().contains(&led.device);
+                solid(own.iter().fold(BLACK, |below, l| {
+                    let scene = match &l.paint {
+                        _ if !keyboard || self.beat.calm => None,
+                        Paint::Station(station, _) => station.scene,
+                        // the player of the phone: podcasts
+                        Paint::Radio(_, true) => Some(Scene::Mic),
+                        _ => None,
+                    };
+                    let color = if let Some(scene) = scene {
+                        mix(BLACK, self.stage.color(scene, led), bright)
+                    } else {
+                        l.paint.flag(led, mouse, t, bright).filter(|_| mouse || keyboard).unwrap_or_else(|| l.paint.over(below, led, tall, t, bright))
+                    };
+                    if mouse || keyboard { self.song_on(color, &l.paint, led, leds, keyboard, t, bright) } else { color }
+                }))
+            }))
         } else {
             let mut view = Looks::default();
             own.iter().for_each(|l| view.lay(&l.looks, l.home));
@@ -928,7 +1004,7 @@ impl Director {
         add(fx.interior && g.interior > 0, fx.interior_at, Places::ROOM, day(warm, 130.0, look(warm, 60.0, 2.0)), Paint::Interior);
         // every station has its own pair of colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
-        let known = station::find(g.radio);
+        let known = station::playing(g);
         add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
             // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small

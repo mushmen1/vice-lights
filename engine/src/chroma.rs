@@ -230,6 +230,21 @@ fn along(kind: &Kind, i: usize) -> (f64, f64) {
     }
 }
 
+impl Chroma {
+    /// Six of the keys F1 to F12, from this one on.
+    fn function_keys(&self, from: usize) -> Vec<usize> {
+        let mut before = 0;
+        for kind in &self.kinds {
+            if kind.path == "keyboard" {
+                // the top row of Razer's grid: F1 is in column 3, F12 in column 14
+                return (before + 3 + from..before + 9 + from).collect();
+            }
+            before += kind.leds();
+        }
+        vec![]
+    }
+}
+
 impl Backend for Chroma {
     fn name(&self) -> &'static str {
         "Chroma"
@@ -254,15 +269,11 @@ impl Backend for Chroma {
     }
 
     fn star_keys(&self) -> Vec<usize> {
-        let mut before = 0;
-        for kind in &self.kinds {
-            if kind.path == "keyboard" {
-                // the top row of Razer's grid: F1 is in column 3
-                return (before + 3..before + 9).collect();
-            }
-            before += kind.leds();
-        }
-        vec![]
+        self.function_keys(0)
+    }
+
+    fn song_keys(&self) -> Vec<usize> {
+        self.function_keys(6)
     }
 
     fn describe(&self) -> Vec<rig::Device> {

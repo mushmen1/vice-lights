@@ -7,8 +7,9 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use crate::heat::{address, bytes, clock, game, log_path, number};
+use crate::read::{Said, Track};
 use vice_lights_core::game::Game;
-use vice_lights_core::station::{OFF, find};
+use vice_lights_core::station::{OFF, PLAYER, find, playing};
 
 /// The game's radio, and what it begins with.
 const RADIO: usize = 0x0AB5_CDF8;
@@ -17,7 +18,7 @@ const VTABLE: usize = 0x061D_A110;
 const NOT_KNOWN: &str = "not known";
 
 fn name(radio: i64) -> &'static str {
-    find(radio).map_or(NOT_KNOWN, |s| s.name)
+    if radio == PLAYER { "the phone's player" } else { find(radio).map_or(NOT_KNOWN, |s| s.name) }
 }
 
 /// The radio's object, if there is one yet.
@@ -51,6 +52,11 @@ pub struct Stations {
     listed: usize,
     looks: u32,
     told: (i64, bool, i64, bool),
+    moment: Option<(Said, bool, bool, bool, String)>,
+    track: Option<(i64, i64)>,
+    /// When the game had the player in a vehicle, and what has followed since: the mod knows, it plays the radio, the
+    /// lights show it.
+    entered: Option<(Instant, [bool; 3])>,
 }
 
 impl Stations {
@@ -83,6 +89,51 @@ impl Stations {
             let place = if now.headphones { "headphones" } else if now.vehicle && now.radio == OFF { "vehicle, its radio is off" } else if now.vehicle { "vehicle" } else { "on foot" };
             self.line(&format!("{}  {place}  station: {}  to be heard: {}", clock(), what(chosen), what(heard)));
         }
+    }
+
+    /// Every sample: a line for each new song or episode, with its number and the game's own times.
+    pub fn track(&mut self, track: Track, now: &Game) {
+        if track.radio == 0 || self.track == Some((track.radio, track.sound)) {
+            return;
+        }
+        self.track = Some((track.radio, track.sound));
+        let what = playing(now).map_or(NOT_KNOWN, |s| s.name);
+        self.line(&format!("{}  track  station: {:#010x} {}  sound: {:#010x}  left: {} s of {} s  shown as: {what}", clock(), track.radio, name(track.radio), track.sound, track.left, track.length));
+    }
+
+    /// Every sample: how long each step takes after the player got into a vehicle.
+    pub fn delay(&mut self, said: Said, now: &Game, shows: &str) {
+        if !said.inside {
+            self.entered = None;
+            return;
+        }
+        let (since, mut done) = self.entered.unwrap_or((Instant::now(), [false; 3]));
+        let steps = [now.vehicle, now.vehicle && now.radio_on(), now.vehicle && now.radio_on() && playing(now).is_some_and(|s| shows.contains(s.name))];
+        for (i, what) in ["the mod knows of the vehicle", "the mod has its radio on", "the lights show the station"].into_iter().enumerate() {
+            if steps[i] && !done[i] {
+                done[i] = true;
+                self.line(&format!("{}  delay  {:.1} s after getting in: {what}", clock(), since.elapsed().as_secs_f64()));
+            }
+        }
+        self.entered = Some((since, done));
+    }
+
+    /// Every sample: a line as soon as the game or the mod says something else of the vehicle and its radio, with the
+    /// time, to see which of them the lights waited for.
+    pub fn moment(&mut self, said: Said, told: bool, now: &Game, shows: &str) {
+        let new = (said, told, now.vehicle, now.radio_on(), shows.to_owned());
+        if self.moment.as_ref() == Some(&new) {
+            return;
+        }
+        let yes = |on: bool| if on { "yes" } else { "no" };
+        let answer = |on: Option<bool>| on.map_or("not asked", yes);
+        let station = match said.station {
+            None => "not asked".into(),
+            Some(n) => format!("{n:#010x} {}", if n == OFF { "off" } else { name(n) }),
+        };
+        self.line(&format!("{}  moment  in a vehicle: game {}, mod {} ({})  station: {station}  its radio on: {}  headphones: {}  mod plays it: {}  lights: {shows}",
+            clock(), yes(said.inside), yes(now.vehicle), if told { "told by ViceHook" } else { "asked" }, answer(said.car), answer(said.own), yes(now.radio_on())));
+        self.moment = Some(new);
     }
 
     fn line(&mut self, text: &str) {

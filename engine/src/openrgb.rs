@@ -34,6 +34,7 @@ pub struct OpenRgb {
     mice: Vec<usize>,
     keyboards: Vec<usize>,
     stars: Vec<usize>,
+    songs: Vec<usize>,
     leds: Vec<Led>,
 }
 
@@ -142,7 +143,7 @@ impl OpenRgb {
         let time = Duration::from_millis(1500);
         let sock = (host, port).to_socket_addrs().ok().into_iter().flatten().find_map(|a| TcpStream::connect_timeout(&a, time).ok());
         let sock = sock.ok_or("No OpenRGB SDK server. Start OpenRGB and switch on its SDK server.")?;
-        let mut rgb = Self { sock, parts: vec![], all: vec![], leds: vec![], mice: vec![], keyboards: vec![], stars: vec![] };
+        let mut rgb = Self { sock, parts: vec![], all: vec![], leds: vec![], mice: vec![], keyboards: vec![], stars: vec![], songs: vec![] };
         rgb.find(choice, time).map_err(|e| format!("OpenRGB answered in a way this mod does not understand ({e})."))?;
         Ok(rgb)
     }
@@ -196,7 +197,7 @@ impl OpenRgb {
                 self.send(index, DATA, &[])?;
                 found = controller(&self.receive(DATA)?).ok_or_else(cut)?;
             }
-            let Controller { mouse, keyboard, stars, name, places, before, zones } = found;
+            let Controller { mouse, keyboard, stars, songs, name, places, before, zones } = found;
             let sockets: Vec<_> = zones.iter().filter(|z| z.most > z.least).map(|z| (z.name.clone(), z.leds, z.most)).collect();
             if places.is_empty() && sockets.is_empty() {
                 continue;
@@ -217,6 +218,7 @@ impl OpenRgb {
             }
             let first = self.leds.len();
             self.stars.extend(stars.into_iter().map(|i| first + i));
+            self.songs.extend(songs.into_iter().map(|i| first + i));
             self.leds.extend(places.into_iter().map(|(x, y)| Led { x, y, device }));
             self.parts.push(Part { index, before });
         }
@@ -256,6 +258,10 @@ impl Backend for OpenRgb {
 
     fn star_keys(&self) -> Vec<usize> {
         self.stars.clone()
+    }
+
+    fn song_keys(&self) -> Vec<usize> {
+        self.songs.clone()
     }
 
     fn describe(&self) -> Vec<rig::Device> {
@@ -323,6 +329,7 @@ struct Zone {
 struct Controller {
     /// The lights of F1 to F6, none unless the device has all six.
     stars: Vec<usize>,
+    songs: Vec<usize>,
     mouse: bool,
     keyboard: bool,
     name: String,
@@ -376,21 +383,21 @@ fn controller(data: &[u8]) -> Option<Controller> {
             }
         }
     }
-    let mut keys = [None; 6];
+    let mut keys = [None; 12];
     for led in 0..r.short()? {
         let light = r.text()?;
         r.take(4)?;
-        if let Some(star) = (0..6).find(|star| light == format!("Key: F{}", star + 1)).filter(|_| led < places.len()) {
-            keys[star] = Some(led);
+        if let Some(key) = (0..12).find(|key| light == format!("Key: F{}", key + 1)).filter(|_| led < places.len()) {
+            keys[key] = Some(led);
         }
     }
-    let stars = keys.into_iter().collect::<Option<Vec<_>>>().unwrap_or_default();
+    let [stars, songs] = [&keys[..6], &keys[6..]].map(|six| six.iter().copied().collect::<Option<Vec<_>>>().unwrap_or_default());
     let mut colors = vec![];
     for _ in 0..r.short()? {
         colors.push(r.take(4)?[..3].try_into().ok()?);
     }
     colors.resize(places.len(), [0; 3]);
-    Some(Controller { stars, mouse, keyboard, name, places, before: colors, zones })
+    Some(Controller { stars, songs, mouse, keyboard, name, places, before: colors, zones })
 }
 
 #[cfg(test)]

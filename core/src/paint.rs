@@ -72,6 +72,37 @@ impl Paint {
         matches!(self, Self::Fire | Self::Blast { .. } | Self::Damage(_) | Self::Jump(_))
     }
 
+    /// The flag of a station that has one, on a keyboard or a mouse: it stands still, with a light wave through it, and
+    /// only the stars go with the voice. A mouse has too few lights: blue, white and red, and the white is the voice.
+    pub fn flag(&self, led: &Led, mouse: bool, t: f64, bright: f64) -> Option<Rgb> {
+        const RED: Rgb = [255, 14, 22];
+        const WHITE: Rgb = [225, 225, 235];
+        const BLUE: Rgb = [14, 40, 215];
+        const STAR: Rgb = [235, 235, 255];
+        let Self::Station(Station { flag: true, .. }, beat) = self else { return None };
+        // keys lie in six rows of 22
+        let (row, column) = ((led.y * 5.0).round(), (led.x * 21.0).round());
+        let canton = !mouse && row < 3.0 && led.x < 0.4;
+        let star = if mouse { (led.x - 0.5).abs() < 0.17 } else { canton && (row + column).rem_euclid(2.0) == 1.0 };
+        let (color, k) = if star {
+            // each at its own pace; without flashes slowly, and not with the voice
+            let own = chance(column + row * 31.0) * 40.0;
+            let clock = 0.35 + 0.45 * smooth_chance(t * 1.5) * turn(t / 3.1);
+            let voice = if beat.calm { 0.4 } else { clock + (beat.speech - clock) * beat.live };
+            let twinkle = if mouse { 0.5 } else { 0.5 + 0.5 * (t * if beat.calm { 1.0 } else { 9.0 } + own).sin() };
+            (STAR, 0.42 + 0.58 * voice * (0.25 + 0.75 * twinkle))
+        } else {
+            let color = match () {
+                () if mouse => if led.x < 0.5 { BLUE } else { RED },
+                () if canton => BLUE,
+                () if row.rem_euclid(2.0) == 0.0 => RED,
+                () => WHITE,
+            };
+            (color, 0.87 + 0.13 * (t * 2.1 - led.x * 9.0 + led.y * 2.2).sin())
+        };
+        Some(mix(BLACK, color, k * bright))
+    }
+
     /// This over a colour below, with `bright` (0 to 1) of its light.
     pub fn over(&self, below: Rgb, led: &Led, tall: bool, t: f64, bright: f64) -> Rgb {
         let (x, y) = (led.x, if tall { led.y } else { 0.5 });

@@ -31,7 +31,8 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 
 - **Clavier et souris** choisis séparément pour chaque effet
 - **Étoiles de recherche** sur F1 à F6, comme le jeu les dessine
-- **Stations de radio :** chacune a ses deux couleurs et sa propre animation
+- **Stations de radio :** chacune a ses deux couleurs, et presque toutes ont leur propre image animée sur le clavier. Les cinq podcasts aussi
+- **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
 - **Clubs :** les lumières suivent la musique dans cinq clubs du jeu
 - **« Busted » :** un effet à lui quand tu te fais arrêter
 - **Français** dans les réglages et dans le menu en jeu
@@ -196,5 +197,6 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 ## Crédits
 
 - [MIT](../LICENSE). Mod original de [corgan2222](https://github.com/corgan2222/vice-lights), né de [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) de KrcBulve
+- Les numéros des épisodes de podcast viennent de [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
 - Contient le SDK iCUE de Corsair (MIT). Icônes de [Simple Icons](https://simpleicons.org) (CC0). Les logos de Home Assistant, Philips Hue, iCUE et OpenRGB appartiennent à leurs propriétaires
 - Les marques appartiennent à leurs propriétaires. Aucun lien avec elles, ni avec Rockstar Games ou Take-Two Interactive

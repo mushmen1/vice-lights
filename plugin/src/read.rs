@@ -45,6 +45,9 @@ natives! {
     radio: "AUDIO::_GET_PLAYER_RADIO_STATION_HASH",
     own_radio: "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON",
     car_radio: "AUDIO::_GET_ENTITY_RADIO_IS_ON",
+    track: "AUDIO::GET_CURRENT_TRACK_SOUND_NAME",
+    track_left: "AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING",
+    track_length: "AUDIO::_GET_CURRENT_TRACK_DURATION",
     swim: "PED::IS_PED_SWIMMING",
     under: "PED::IS_PED_SWIMMING_UNDER_WATER",
     fire: "FIRE::IS_ENTITY_ON_FIRE",
@@ -132,10 +135,41 @@ pub struct Reader {
     all: bool,
     /// How often the game said something else than the events.
     missed: u32,
+    /// Whether to note what the game says word for word, and what it said last.
+    pub notes: bool,
+    pub said: Said,
+    pub track: Track,
     /// What was read last, and how long it took.
     pub last: (Part, std::time::Duration),
     /// The call of it that took longest.
     pub slowest: (&'static str, std::time::Duration),
+}
+
+/// What the game answered about the vehicle and its radio, word for word. For the log only.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Said {
+    /// In a vehicle, asked in this moment and not told by ViceHook.
+    pub inside: bool,
+    /// The station, None while it was not asked for.
+    pub station: Option<i64>,
+    /// Whether the radio of the vehicle is on, and whether what the player carries is.
+    pub car: Option<bool>,
+    pub own: Option<bool>,
+}
+
+/// What a station plays now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Track {
+    pub radio: i64,
+    /// The number of its sound, 0 nothing, -1 without an answer.
+    pub sound: i64,
+    /// In seconds, -1 unknown.
+    pub left: i64,
+    pub length: i64,
+}
+
+impl Track {
+    pub const NONE: Self = Self { radio: 0, sound: -1, left: -1, length: -1 };
 }
 
 /// Where the game writes something, as it wants it to lie.
@@ -144,7 +178,7 @@ struct Room([u64; 4]);
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, notes: false, said: Said::default(), track: Track::NONE, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -208,6 +242,11 @@ impl Reader {
         self.game
     }
 
+    /// Whether vehicles are told by ViceHook, for the log.
+    pub fn told(&self) -> bool {
+        self.told
+    }
+
     /// Whether to ask the game for what ViceHook tells.
     fn asks(&self) -> bool {
         !self.told || self.all || self.rounds % 40 == 0
@@ -242,6 +281,15 @@ impl Reader {
         let entity = |f, args: &[u64]| call(f, args).map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0]);
         let (asks, compares) = (self.asks(), self.told && !self.all);
         let (n, g, seat) = (&self.natives, &mut self.game, &mut self.car);
+        let plays = |radio: i64| {
+            let seconds = |f| call(f, &[radio as u64]).map_or(-1.0, |r| f32::from_bits(r[0] as u32));
+            let (left, length) = (seconds(n.track_left), seconds(n.track_length));
+            // seconds, by what is known of it; no episode has six hours, so more than that would be thousandths
+            let scale = if length > 21600.0 { 0.001 } else { 1.0 };
+            let whole = |v: f32| if v.is_finite() && v >= 0.0 { (v * scale) as i64 } else { -1 };
+            Track { radio, sound: call(n.track, &[radio as u64]).map_or(-1, |r| i64::from(r[0] as u32)), left: whole(left), length: whole(length) }
+        };
+        let mut fresh = false;
         // Asking who the player is took 17 to 27 ms on a runner, every other call a hundredth of a millisecond,
         // and the answer stays the same for a long time: twice a minute is enough, and at once when the health
         // cannot be read any more. Where ViceHook tells of a new figure, seldom;
@@ -283,6 +331,9 @@ impl Reader {
                     self.missed += u32::from(compares && inside != g.vehicle);
                     g.vehicle = inside;
                 }
+                // for the log only: nothing goes by it
+                let mut said = Said { inside: if asks { g.vehicle } else { self.notes && yes(n.in_vehicle, &[a, b, 0, 0, 0]) }, ..Said::default() };
+                let on_before = g.radio;
                 (g.speed, g.siren, g.radio, g.air) = (-1, false, 0, false);
                 let before = *seat;
                 *seat = g.vehicle.then(|| entity(n.vehicle, &[a, b, 0])).flatten();
@@ -300,15 +351,23 @@ impl Reader {
                 // the same question for both: the game answers for what the player carries first, if that is on
                 if g.vehicle || g.headphones {
                     g.radio = call(n.radio, &[]).map_or(-1, |r| i64::from(r[0] as u32));
+                    said.station = Some(g.radio);
                     // the station stays chosen when the radio of a vehicle is switched off. The 1: whether it is on,
                     // not whether it is to be heard
                     if let Some(on) = seat.and_then(|[c, d]| call(n.car_radio, &[c, d, 1])).map(|r| r[0] as u32 != 0) {
                         self.tells_radio |= on;
-                        if !on && self.tells_radio && !yes(n.own_radio, &[]) {
-                            g.radio = OFF;
+                        said.car = Some(on);
+                        if !on && self.tells_radio {
+                            let own = yes(n.own_radio, &[]);
+                            said.own = Some(own);
+                            if !own {
+                                g.radio = OFF;
+                            }
                         }
                     }
                 }
+                self.said = said;
+                fresh = g.radio != on_before;
             }
             Part::Water => {
                 (g.swim, g.under, g.fire) = (yes(n.swim, &ped), yes(n.under, &ped), yes(n.fire, &ped));
@@ -342,12 +401,17 @@ impl Reader {
                 g.cash = match int(n.inventory, &ped) {
                     -1 | 0 => -1,
                     id => int(n.amount, &[id as i32 as u32 as u64, CASH, 1]),
-                }
+                };
+                fresh = true; // once a round, for the next episode
             }
             Part::Sky => {
                 (g.hour, g.minute, g.rain) = (int(n.hour, &[]), int(n.minute, &[]), float(n.rain, &[], 100.0));
                 (g.snow, g.wind) = (float(n.snow, &[], 100.0), float(n.wind, &[], 1.0));
             }
+        }
+        if fresh {
+            self.track = if g.radio_on() { plays(g.radio) } else { Track::NONE };
+            (g.track, g.left, g.length) = (self.track.sound, self.track.left, self.track.length);
         }
         self.slowest = slowest.get();
         // Once can be an event that is still on its way. More often: they do not come, as after a reload of ViceHook
@@ -375,6 +439,8 @@ pub mod tests {
         static SHOOTS: Cell<i32> = const { Cell::new(0) };
         static INSIDE: Cell<i32> = const { Cell::new(0) };
         static LISTENS: Cell<i32> = const { Cell::new(0) };
+        static STATION: Cell<i64> = const { Cell::new(0x8AA1_5692) };
+        static TRACK: Cell<(u32, f32, f32)> = const { Cell::new((0, 0.0, 0.0)) }; // the sound, what is left, how long
         static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
         static PLACE: Cell<(i32, u32)> = const { Cell::new((0, 0)) }; // the interior and its name
     }
@@ -409,7 +475,10 @@ pub mod tests {
             () if is("PED::IS_PED_IN_ANY_VEHICLE") => INSIDE.get(),
             () if is("AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON") => LISTENS.get(),
             () if is("AUDIO::_GET_ENTITY_RADIO_IS_ON") => CAR_RADIO.get(),
-            () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => 0x8AA1_5692_u32 as i32,
+            () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => STATION.get() as i32,
+            () if is("AUDIO::GET_CURRENT_TRACK_SOUND_NAME") => TRACK.get().0 as i32,
+            () if is("AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING") => TRACK.get().1.to_bits() as i32,
+            () if is("AUDIO::_GET_CURRENT_TRACK_DURATION") => TRACK.get().2.to_bits() as i32,
             () if is("INTERIOR::GET_INTERIOR_FROM_ENTITY") => PLACE.get().0,
             () if is("INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH") => {
                 NAMED.set(NAMED.get() + 1);
@@ -481,6 +550,54 @@ pub mod tests {
         };
         // on foot the game still names the station of the last car
         assert_eq!([now(0, 0), now(0, 1), now(1, 1), now(1, 0), now(0, 0)], [(false, false), (true, true), (true, false), (true, false), (false, false)]);
+    }
+
+    /// The log knows at once that the player is in a vehicle, and nothing else goes by it.
+    #[test]
+    fn the_notes_ask_and_change_nothing() {
+        let host = host();
+        let mut readers = [true, false].map(|notes| Reader { notes, ..Reader::new(Natives::find(&host).0) });
+        for reader in &mut readers {
+            reader.step(&host);
+            reader.listen(true);
+            (0..ORDER.len() * 2).for_each(|_| _ = reader.step(&host));
+        }
+        INSIDE.set(1); // and ViceHook says nothing
+        let mut noticed = [None; 2];
+        for i in 0..ORDER.len() * 50 {
+            let games: Vec<Game> = readers.iter_mut().map(|r| r.step(&host).unwrap()).collect();
+            assert_eq!(format!("{:?}", games[0]), format!("{:?}", games[1]));
+            if readers[0].said.inside {
+                noticed[0].get_or_insert(i);
+            }
+            if games[0].vehicle {
+                noticed[1].get_or_insert(i);
+            }
+        }
+        assert!(noticed[0].unwrap() < 5);
+    }
+
+    /// Which song or episode plays and how much of it is left.
+    #[test]
+    fn the_episode_and_what_is_left_of_it() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        INSIDE.set(1);
+        let mut now = |station: i64, track: (u32, f32, f32)| {
+            (STATION.set(station), TRACK.set(track));
+            let g = (0..ORDER.len()).map(|_| reader.step(&host).unwrap()).last().unwrap();
+            assert_eq!((g.track, g.left, g.length), (reader.track.sound, reader.track.left, reader.track.length));
+            (g.track, g.left, g.length)
+        };
+        let episode = 0x3DE6_41DB;
+        let player = vice_lights_core::station::PLAYER;
+        assert_eq!(now(player, (episode, 90.6, 1800.0)), (episode.into(), 90, 1800));
+        assert_eq!(now(player, (0xDBFC_7E05, 1_790_000.0, 25_200_000.0)), (0xDBFC_7E05, 1790, 25200)); // thousandths
+        assert_eq!(now(player, (episode, f32::NAN, -1.0)), (episode.into(), -1, -1));
+        assert_eq!(now(0x8AA1_5692, (5, 9.0, 200.0)), (5, 9, 200));
+        INSIDE.set(0);
+        assert_eq!(now(0x8AA1_5692, (5, 9.0, 200.0)), (-1, -1, -1));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v50, based on 0.9.35
+## Unofficial variant v56, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -15,6 +15,10 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 **Radio**
 - Every radio station has two colours and a way to move of its own. They fill the whole keyboard.
+- On a keyboard almost every station has a picture of its own that follows all of its music, the bass, the middle and the treble: a wall of flames on V-Rock, palms before a low sun on Vice City FM, a skull whose eyes burn with the drums on The Chamber 106.6, a skyline of neon on VCRR, and so on. WKTT is the flag of the USA, and its stars go with the voice. A glass of beer fills up before the flag on the radio of the Mud Club. With "No flashes" the two colours show instead.
+- Each of the five podcasts has a picture that goes with the voices: a crown (Drunk Kings), a heart, a ring and a knife (F*ck, Marry, Murder), an old film (Vice City True Stories), three figures (Final Act) and the doors of a shelter that are shut when the episode is over (The Safe Trap). The Sniper of La Perle has painted panels. As long as the game does not say what plays, a microphone shows.
+- A new song sends one soft wave from the middle to both edges of the keyboard and the mouse, in the colours of the station. Not for anything shorter than a minute, and not with "No flashes".
+- F7 to F12 fill up while a song or an episode plays, in the colours of the station.
 - The stations move with their own sound, or at a fixed rhythm.
 - Also in headphones on foot, and not while the radio of the vehicle is off.
 - "Listen to": music only, which is the radio without engines and shots, or all sounds of the PC.
@@ -47,6 +51,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 ### Log files
 
+- RadioStations.log also notes every song by its number, and how long the lights take after you get into a vehicle.
 - StarStates.log, RadioStations.log and RadioCapture.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
 
 ### Tested
@@ -54,11 +59,12 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
 - **Seen in the game** (v41 to v48): 21 radio stations, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
-- **Only in automatic tests so far:** what is new in v50 ("This place is a club", the bars that can be clicked, the first start), the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** all that is new since v49. That is the pictures of the stations and podcasts, the wave, the song on F7 to F12, "This place is a club", the bars that can be clicked and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 
-- Podcasts all have the same colours. The game only says that its media player is on, not which podcast plays.
+- The podcasts, the wave and F7 to F12 need the game's answer about what plays, and how it answers through VISE has not been seen yet. Without it a podcast shows the microphone, and the wave and F7 to F12 stay away.
+- The podcasts are known by the sounds of build 1.0.2.1. Anything else in the media player shows as The Sniper of La Perle.
 - The Mud Club is in the open, so its music is not followed. "This place is a club" does not help there: it needs an interior.
 - The stars, "Busted" and the radio's own sound read the memory of the game, at places that hold for build 1.0.2.1 only.
 

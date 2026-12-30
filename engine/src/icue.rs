@@ -64,6 +64,7 @@ pub struct ICue {
     mice: Vec<usize>,
     keyboards: Vec<usize>,
     stars: Vec<usize>,
+    songs: Vec<usize>,
     leds: Vec<Led>,
 }
 
@@ -112,7 +113,7 @@ impl ICue {
                 devices: vec![],
                 all: vec![],
                 leds: vec![],
-                mice: vec![], keyboards: vec![], stars: vec![],
+                mice: vec![], keyboards: vec![], stars: vec![], songs: vec![],
             }
         };
         SESSION.store(0, Ordering::SeqCst);
@@ -156,10 +157,11 @@ impl ICue {
             let device = icue.devices.len();
             if d.kind == 1 {
                 icue.keyboards.push(device); // CDT_Keyboard
-                // CLK_F1 to CLK_F6 of the SDK's keyboard group are 2 to 7
-                let keys: Option<Vec<_>> = (2..8).map(|id| at.iter().position(|p| p.id == id)).collect();
+                // CLK_F1 to CLK_F12 of the SDK's keyboard group are 2 to 13
                 let first = icue.leds.len();
-                icue.stars.extend(keys.into_iter().flatten().map(|i| first + i));
+                let keys = |ids: std::ops::Range<_>| ids.map(|id| at.iter().position(|p| p.id == id).map(|i| first + i)).collect::<Option<Vec<_>>>().unwrap_or_default();
+                icue.stars.extend(keys(2..8));
+                icue.songs.extend(keys(8..14));
             }
             if d.kind == 2 {
                 icue.mice.push(device); // CDT_Mouse
@@ -190,6 +192,10 @@ impl Backend for ICue {
 
     fn star_keys(&self) -> Vec<usize> {
         self.stars.clone()
+    }
+
+    fn song_keys(&self) -> Vec<usize> {
+        self.songs.clone()
     }
 
     fn describe(&self) -> Vec<rig::Device> {

@@ -85,6 +85,10 @@ pub trait Backend: Send {
     fn star_keys(&self) -> Vec<usize> {
         vec![]
     }
+    /// The same for F7 to F12.
+    fn song_keys(&self) -> Vec<usize> {
+        vec![]
+    }
     /// Every device it reaches, also those switched off.
     fn describe(&self) -> Vec<Device>;
     /// One colour for each light. False when the way is lost.
@@ -147,15 +151,16 @@ impl Rig {
 
     fn count(&mut self) {
         let mut all: Vec<Led> = vec![];
-        let (mut mice, mut keyboards, mut stars) = (vec![], vec![], vec![]);
+        let (mut mice, mut keyboards, mut stars, mut songs) = (vec![], vec![], vec![], vec![]);
         for backend in &self.backends {
             let first = all.last().map_or(0, |l| l.device + 1);
             mice.extend(backend.mice().into_iter().map(|d| d + first));
             stars.extend(backend.star_keys().into_iter().map(|i| i + all.len()));
+            songs.extend(backend.song_keys().into_iter().map(|i| i + all.len()));
             keyboards.extend(backend.keyboards().into_iter().map(|d| d + first));
             all.extend(backend.leds().into_iter().map(|l| Led { device: l.device + first, ..l }));
         }
-        self.leds = Leds::new(all).with_mice(mice).with_keyboards(keyboards).with_star_keys(stars);
+        self.leds = Leds::new(all).with_mice(mice).with_keyboards(keyboards).with_star_keys(stars).with_song_keys(songs);
     }
 
     /// False when one of the ways was lost; the lights are counted anew then.

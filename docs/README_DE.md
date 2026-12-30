@@ -31,7 +31,8 @@ Nimm nur den PC, nur den Raum oder beides.
 
 - **Tastatur und Maus** einzeln wählbar für jeden Effekt
 - **Fahndungssterne** auf F1 bis F6, so wie das Spiel sie zeichnet
-- **Radiosender:** jeder hat zwei Farben und eine eigene Animation
+- **Radiosender:** jeder hat zwei Farben, und fast jeder ein eigenes bewegtes Bild auf der Tastatur. Die fünf Podcasts auch
+- **Songs:** eine sanfte Welle, wenn ein neuer beginnt, und F7 bis F12 zeigen, wie weit er ist
 - **Clubs:** Die Lichter folgen in fünf Clubs des Spiels der Musik
 - **„Busted“:** ein eigener Effekt, wenn du verhaftet wirst
 - **Französisch** in den Einstellungen und im Menü im Spiel
@@ -193,5 +194,6 @@ Nimm nur die Mod, wenn du einen Mod-Manager benutzt. Nimm das Programm dazu, wen
 ## Mitwirkende und Lizenz
 
 - [MIT](../LICENSE). Entstanden aus [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) von KrcBulve
+- Die Nummern der Podcast-Folgen stammen aus [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
 - Enthält Corsairs iCUE SDK (MIT). Symbole von [Simple Icons](https://simpleicons.org) (CC0). Die Logos von Home Assistant, Philips Hue, iCUE und OpenRGB gehören ihren Inhabern
 - Die Marken gehören ihren Inhabern. Keine Verbindung zu ihnen, zu Rockstar Games oder Take-Two Interactive

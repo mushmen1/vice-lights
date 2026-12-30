@@ -5,6 +5,7 @@ pub mod game;
 pub mod paint;
 pub mod picture;
 pub mod progress;
+pub mod scene;
 pub mod settings;
 pub mod show;
 pub mod sound;

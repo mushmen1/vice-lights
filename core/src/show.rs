@@ -79,7 +79,11 @@ impl Show {
         }
         let follow = effects::radio_wanted(game, fx);
         let listen = follow || effects::sound_wanted(game, fx);
-        self.director.beat.hear(now, levels.filter(|l| follow && (l.pure || !fx.sound_music_only)), fx.calm);
+        let heard = levels.filter(|l| follow && (l.pure || !fx.sound_music_only));
+        self.director.beat.hear(now, heard, fx.calm);
+        self.director.song(now, game);
+        self.director.stage.plays(now, game.left, game.length);
+        self.director.stage.hear(now, heard, self.director.beat.live);
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
         let shown = dancing.map(|l| if game.radio_on() { l.clone() } else { l.evened() }.times(fx.sound_strength / 100.0));
         let dancing = shown.as_ref();
