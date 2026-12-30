@@ -285,6 +285,8 @@ struct Driver {
     room_way: Value,
     account: Arc<Account>,
     listener: Listener,
+    /// Whether the radio is to be heard yet.
+    gate: crate::radio::Gate,
     watcher: Watcher,
     play: Option<Play>,
     /// The user switched every light of the PC off.
@@ -365,6 +367,7 @@ impl Driver {
             room_way: way(&store.get()),
             account,
             listener: Listener::start(clock),
+            gate: Default::default(),
             watcher: Watcher::start(),
             s, store, clock, show: Show::default(), rig: Rig::default(), usb: vec![], scan: None, devices: Value::Null, shown: vec![],
             play: None, dark: false, following: None, turning: None, again: false, tools: None, tool_problems: vec![], sweep: true, launched: HashMap::new(), alive_at: f64::NEG_INFINITY,
@@ -673,12 +676,16 @@ impl Driver {
         if alive {
             self.alive_at = now;
         }
+        // With the radio's own sound a station shows once it is to be heard
+        let radio = options.plugin && self.play.is_none() && game.is_some_and(|g| vice_lights_core::effects::only_radio(&g, &fx));
+        let waits = self.gate.waits(now, radio, game.is_some_and(|g| g.paused), crate::radio::sound());
+        let game = game.map(|g| if waits { Game { radio: vice_lights_core::station::OFF, ..g } } else { g });
         let levels = if music { Levels::synthetic(now) } else { self.listener.levels() };
         let grid = drawn.as_ref().map(|d| d.1.1.clone()).or_else(|| if scenes { None } else { self.watcher.grid() });
         let mut frame = self.show.frame(now, game.as_ref(), &fx, &self.rig.leds, Some(&levels), grid.as_ref());
         // The sound is only listened to, and the screen only read, while it can matter.
-        let radio = options.plugin && self.play.is_none() && game.is_some_and(|g| vice_lights_core::effects::only_radio(&g, &fx));
-        self.listener.want(frame.listen && !scenes, fx.calm, radio);
+        let waits = waits && fx.enabled && game.is_some_and(|g| !g.paused);
+        self.listener.want((frame.listen || waits) && !scenes, fx.calm, radio);
         self.watcher.want(frame.watch && !scenes, data["effects"]["ambilight_screen"].as_u64().unwrap_or(0) as usize);
         let paused = game.is_some_and(|g| g.paused);
         if frame.looks.is_some() || !fx.enabled || paused || now - self.alive_at > HOLD_SECONDS {

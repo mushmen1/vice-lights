@@ -149,6 +149,7 @@ fn listen_radio(s: &Shared, clock: Instant) {
                 levels.quiet(now);
             }
         }
+        crate::radio::found(playing, now - heard < 0.5);
         s.switch.rest(Duration::from_millis(10));
     }
     crate::radio::rest();
