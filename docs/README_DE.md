@@ -31,7 +31,7 @@ Nimm nur den PC, nur den Raum oder beides.
 
 - **Tastatur und Maus** einzeln wählbar für jeden Effekt
 - **Fahndungssterne** auf F1 bis F6, so wie das Spiel sie zeichnet
-- **Radiosender:** jeder hat zwei Farben, und fast jeder ein eigenes bewegtes Bild auf der Tastatur. Die fünf Podcasts auch
+- **Radiosender:** jeder hat ein eigenes bewegtes Bild auf der Tastatur und zwei eigene Farben auf den anderen Lichtern. Die fünf Podcasts auch
 - **Songs:** eine sanfte Welle, wenn ein neuer beginnt, und F7 bis F12 zeigen, wie weit er ist
 - **Clubs:** Die Lichter folgen in fünf Clubs des Spiels der Musik
 - **„Busted“:** ein eigener Effekt, wenn du verhaftet wirst

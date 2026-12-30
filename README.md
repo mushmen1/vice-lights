@@ -31,7 +31,7 @@ Use only the PC, only the room, or both.
 
 - **Keyboard and mouse** chosen apart for every effect
 - **Wanted stars** on F1 to F6, as the game draws them
-- **Radio stations:** each has two colours, and almost every one a moving picture of its own on the keyboard. The five podcasts too
+- **Radio stations:** each has a moving picture of its own on the keyboard, and two colours of its own on the other lights. The five podcasts too
 - **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
 - **Clubs:** the lights follow the music in five clubs of the game
 - **"Busted":** an effect of its own when you are arrested
