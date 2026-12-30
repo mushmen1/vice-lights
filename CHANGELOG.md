@@ -62,8 +62,9 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
 - **Seen in the game** (v41 to v48): 21 radio stations with their two colours, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
+- **Seen in the game** (v61): the song on F7 to F12, the doors of The Safe Trap up to the alarm at the end, and the bars of the menu that can be clicked. On the settings page, the 16 sockets of a real Nollie 16CH.
 - **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
-- **Only in automatic tests so far:** what else is new since v49. That is the wave, the song on F7 to F12, "This place is a club", the bars that can be clicked and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** what else is new since v49. That is the wave, the pictures of the Mud Club and The Sniper of La Perle, "This place is a club" and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 
