@@ -33,7 +33,7 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 - **Étoiles de recherche** sur F1 à F6, comme le jeu les dessine
 - **Stations de radio :** chacune a sa propre image animée sur le clavier, et ses deux couleurs sur les autres lumières. Les cinq podcasts aussi
 - **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
-- **Clubs :** les lumières suivent la musique dans cinq clubs du jeu
+- **Clubs :** les lumières suivent la musique dans cinq clubs du jeu, et dans les lieux que tu ajoutes
 - **« Busted » :** un effet à lui quand tu te fais arrêter
 - **Français** dans les réglages et dans le menu en jeu
 
@@ -68,7 +68,7 @@ Et aussi :
 
 - **Toi :** coups reçus, mort, argent, passage de Jason à Lucia
 - **Le monde :** heure du jour, nuits néon, vent, neige
-- **En voiture :** les couleurs de la station de radio, le sol comme compteur de vitesse, les grands sauts, et un avertissement quand le moteur lâche
+- **En voiture :** l'image et les couleurs de la station de radio, le sol comme compteur de vitesse, les grands sauts, et un avertissement quand le moteur lâche
 - **Dans les airs :** bleu ciel en parachute, ou très haut en hélicoptère ou en avion
 
 Chaque effet a son propre interrupteur, et tu choisis où il joue : clavier, souris, reste du PC, plafond, côtés, sol.
@@ -178,7 +178,7 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 
 - Tes lampes reviennent comme avant quand tu arrêtes de jouer, et pendant que le menu pause est ouvert
 - L'option **sans flashs** remplace chaque flash par un fondu lent, ou par rien
-- Le mod lit seulement le jeu et ne contient aucun fichier du jeu
+- Le mod ne contient aucun fichier du jeu et n'en change aucun. Il lit la mémoire du jeu et n'y écrit que dans un cas : « Musique seulement » fait passer le son de la radio par le mod, pour le copier
 - Pas de compte, pas de télémétrie. Le son et l'écran ne sont jamais enregistrés
 - Les programmes qui se disputent les lumières, comme Synapse ou G HUB, ne sont fermés que si tu dis oui, puis relancés ensuite
 

@@ -33,7 +33,7 @@ Use only the PC, only the room, or both.
 - **Wanted stars** on F1 to F6, as the game draws them
 - **Radio stations:** each has a moving picture of its own on the keyboard, and two colours of its own on the other lights. The five podcasts too
 - **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
-- **Clubs:** the lights follow the music in five clubs of the game
+- **Clubs:** the lights follow the music in five clubs of the game, and in the places you add
 - **"Busted":** an effect of its own when you are arrested
 - **French** in the settings and in the menu in the game
 
@@ -68,10 +68,10 @@ More events:
 
 - **You:** hits, death, money, switching between Jason and Lucia
 - **World:** time of day, neon nights, wind, snow
-- **Driving:** the colours of the radio station, the floor as a speedometer, big jumps, and a warning when the engine gives up
+- **Driving:** the picture and the colours of the radio station, the floor as a speedometer, big jumps, and a warning when the engine gives up
 - **In the air:** sky blue with a parachute, or high up in a helicopter or a plane
 
-Every effect has its own switch, and you choose where it plays: PC, ceiling, lamps, floor.
+Every effect has its own switch, and you choose where it plays: keyboard, mouse, rest of the PC, ceiling, sides, floor.
 
 <br clear="right">
 
@@ -151,6 +151,8 @@ Under **Effects**, click **Test** next to an effect. Every change counts at once
 
 <img src="docs/media/settings-effects.webp" width="640" alt="The settings page: effects with a switch, a test button and the places they play on">
 
+<sub>The pictures of the settings and of the menu come from the original version.</sub>
+
 ## Mod or ViceLights.exe?
 
 **The mod alone is enough.** It runs inside the game and does all the lights. `ViceLights.exe` is an extra program with the same settings.
@@ -180,7 +182,7 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 
 - Your lamps go back to how they were when you stop playing, and while the pause menu is open
 - **No flashes** swaps every flash for a slow fade or nothing at all
-- Only reads from the game, contains no game files
+- Contains no game files and changes none. It reads from the game's memory and writes there in one case only: "Music only" lets the sound of the radio pass through the mod, to copy it
 - No account, no telemetry. Sound and screen are never recorded
 - Programs that fight over the lights, such as Synapse or G HUB, are closed only if you say yes, and started again afterwards
 

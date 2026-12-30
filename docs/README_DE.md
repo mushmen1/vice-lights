@@ -33,7 +33,7 @@ Nimm nur den PC, nur den Raum oder beides.
 - **Fahndungssterne** auf F1 bis F6, so wie das Spiel sie zeichnet
 - **Radiosender:** jeder hat ein eigenes bewegtes Bild auf der Tastatur und zwei eigene Farben auf den anderen Lichtern. Die fünf Podcasts auch
 - **Songs:** eine sanfte Welle, wenn ein neuer beginnt, und F7 bis F12 zeigen, wie weit er ist
-- **Clubs:** Die Lichter folgen in fünf Clubs des Spiels der Musik
+- **Clubs:** Die Lichter folgen in fünf Clubs des Spiels der Musik, und an den Orten, die du hinzufügst
 - **„Busted“:** ein eigener Effekt, wenn du verhaftet wirst
 - **Französisch** in den Einstellungen und im Menü im Spiel
 
@@ -68,10 +68,10 @@ Weitere Events:
 
 - **Du:** Treffer, Tod, Geld, Wechsel zwischen Jason und Lucia
 - **Welt:** Tageszeit, Neonnächte, Wind, Schnee
-- **Fahren:** die Farben des Radiosenders, der Boden als Tacho, große Sprünge und eine Warnung, wenn der Motor aufgibt
+- **Fahren:** das Bild und die Farben des Radiosenders, der Boden als Tacho, große Sprünge und eine Warnung, wenn der Motor aufgibt
 - **In der Luft:** Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug
 
-Jeder Effekt hat einen eigenen Schalter, und du bestimmst, wo er spielt: PC, Decke, Lampen, Boden.
+Jeder Effekt hat einen eigenen Schalter, und du bestimmst, wo er spielt: Tastatur, Maus, Rest des PCs, Decke, Seiten, Boden.
 
 <br clear="right">
 
@@ -151,6 +151,8 @@ Klick unter **Effekte** neben einem Effekt auf **Testen**. Jede Änderung gilt s
 
 <img src="media/settings-effects-de.webp" width="640" alt="Die Einstellungsseite: Effekte mit Schalter, Testknopf und den Orten, an denen sie spielen">
 
+<sub>Die Bilder der Einstellungen und des Menüs stammen aus der Originalversion.</sub>
+
 ## Mod oder ViceLights.exe?
 
 **Die Mod allein reicht.** Sie läuft im Spiel und steuert alle Lichter. `ViceLights.exe` ist ein zusätzliches Programm mit denselben Einstellungen.
@@ -180,7 +182,7 @@ Nimm nur die Mod, wenn du einen Mod-Manager benutzt. Nimm das Programm dazu, wen
 
 - Deine Lampen sind nach dem Spielen und im Pausenmenü wieder so wie vorher
 - **Ohne Blitze** ersetzt jeden Blitz durch langsames Überblenden oder lässt ihn weg
-- Liest nur aus dem Spiel, enthält keine Spieldateien
+- Enthält keine Spieldateien und ändert keine. Die Mod liest aus dem Speicher des Spiels und schreibt dort nur in einem Fall: „Nur Musik“ leitet den Ton des Radios durch die Mod, um ihn zu kopieren
 - Kein Konto, keine Telemetrie. Ton und Bild werden nie aufgenommen
 - Programme, die um die Lichter streiten, etwa Synapse oder G HUB, werden nur mit deinem Ja geschlossen und danach wieder gestartet
 

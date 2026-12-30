@@ -75,7 +75,6 @@ pub static STATIONS: [Station; 30] = [
     with(Scene::Orchestra, station("Symphony FM", &["radio_symphony_fm"], Moves::Wave, 0xFFE9C4, 0xC89632)),
     Station { flag: true, ..station("WKTT", &["radio_wktt"], Moves::Voice, 0xFF2020, 0x2040FF) },
     with(Scene::Call, station("The Wipe", &["radio_the_wipe"], Moves::Voice, 0x9FE8FF, 0xFFB0D8)),
-    // only near the club
     with(Scene::Beer, station("Thrillbilly Mud Club Radio", &["radio_mudclub", "radio_mud_club"], Moves::Shards, 0xC84800, 0x39FF14)),
     with(Scene::Shelter, station("The Safe Trap", &["audio_podcast_the_safe_trap", "audio_podcast_safetrap", "radio_podcast_safetrap", "podcast_safetrap", "radio_podcast_the_safe_trap"], Moves::Voice, 0x00C853, 0xFFB800)),
     with(Scene::Crown, station("Drunk Kings", &["audio_podcast_drunk_kings", "radio_podcast_drunk_kings", "podcast_drunk_kings"], Moves::Voice, 0xFF9A00, 0x8A2BE2)),

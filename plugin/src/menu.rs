@@ -74,7 +74,7 @@ const STATION: (&str, [&str; 3]) = ("station", ["Station animation", "Senderanim
 const NOTHING: (&str, [&str; 3]) = ("none", ["Nothing", "Nichts", "Rien"]);
 const BARS: Options = &[STATION, ("equalizer", ["Music bars", "Musikbalken", "Barres de musique"]), NOTHING];
 const BRIGHT: Options = &[STATION, ("equalizer", ["Music brightness", "Musikhelligkeit", "Intensité de la musique"]), NOTHING];
-const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays: the station's colours with its own animation, the music, or nothing of the radio.", "Was dieses Licht zeigt, solange das Radio läuft: die Farben des Senders mit seiner eigenen Animation, die Musik, oder nichts vom Radio.", "Ce que cette lumière montre quand la radio joue : les couleurs de la station avec sa propre animation, la musique, ou rien de la radio."];
+const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays: the station, the music, or nothing of the radio. The station is a picture on the keyboard, and two moving colours on the others.", "Was dieses Licht zeigt, solange das Radio läuft: den Sender, die Musik, oder nichts vom Radio. Der Sender ist auf der Tastatur ein Bild, auf den anderen zwei bewegte Farben.", "Ce que cette lumière montre quand la radio joue : la station, la musique, ou rien de la radio. La station est une image sur le clavier, et deux couleurs qui bougent sur les autres."];
 
 static PAGES: [Page; 6] = [
     // what the lights follow, then the light itself
