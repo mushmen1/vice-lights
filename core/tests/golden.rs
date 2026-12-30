@@ -694,6 +694,120 @@ fn stations_move_with_what_they_play() {
     assert!(!only_radio(&Game { radio: 0x077E_9145, ..drive }, &fx)); // off
 }
 
+/// Each picture of a station goes with the low, the middle and the high part of the music. One of people who talk goes
+/// with their voices only. No key is dark, and it stays on the keyboard.
+#[test]
+fn the_pictures_of_the_stations_follow_all_of_the_music() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::STATIONS};
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let strip = (0..20).map(|i| Led { x: f64::from(i) / 19.0, y: 0.5, device: 1 });
+    let all: Vec<Led> = keys.chain(strip).collect();
+    let (known, unknown) = (Leds::new(all.clone()).with_keyboards(vec![0]), Leds::new(all));
+    let mut fx = Settings { sound: false, sound_music_only: true, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard, pc") && fx.set("sky_at", "keyboard, pc"));
+    let play = |radio: i64, leds: &Leds, fx: &Settings, keep: std::ops::Range<usize>| {
+        let mut show = Show::default();
+        (0..240).map(|i| {
+            let t = f64::from(i) / 30.0;
+            let mut levels = Levels::synthetic(t);
+            (0..8).filter(|b| !keep.contains(b)).for_each(|b| levels.bands[b] = 0.0);
+            show.frame(t, Some(&Game { vehicle: true, radio, ..Game::NOON }), fx, leds, Some(&levels), None).colors
+        }).skip(90).collect::<Vec<_>>()
+    };
+    let seen: Vec<_> = STATIONS.iter().filter(|s| s.scene.is_some()).collect();
+    assert_eq!(seen.len(), 29); // all but WKTT, which is a flag
+    for s in seen {
+        let part = |keep| play(s.hash(), &known, &fx, keep);
+        let (none, full) = (part(0..0), part(0..8));
+        let far = |a: &[Vec<[u8; 4]>]| a.iter().zip(&none).flat_map(|(a, b)| a[..132].iter().zip(b)).map(|(a, b)| (0..3).map(|i| f64::from(a[i].abs_diff(b[i]))).fold(0.0, f64::max)).sum::<f64>() / (150.0 * 132.0);
+        let parts = [far(&part(0..2)), far(&part(2..6)), far(&part(6..8))];
+        if s.scene.unwrap().talks() {
+            assert!(parts[0] < 0.01 && parts[1] > 5.0 && parts[2] < 0.01, "{} {parts:?}", s.name);
+        } else {
+            assert!(parts.iter().all(|p| *p > 3.0), "{} {parts:?}", s.name);
+        }
+        assert!(full.iter().chain(&none).all(|f| f[..132].iter().all(|c| c[..3].iter().max().unwrap() >= &15)), "{}", s.name);
+        // other lights go on as they were, and so does a keyboard without flashes
+        let plain = play(s.hash(), &unknown, &fx, 0..8);
+        assert!(full.iter().zip(&plain).all(|(a, b)| a[132..] == b[132..]) && full[80][..132] != plain[80][..132], "{}", s.name);
+        let calm = Settings { calm: true, ..fx.clone() };
+        assert!(play(s.hash(), &known, &calm, 0..8) == play(s.hash(), &unknown, &calm, 0..8), "{}", s.name);
+    }
+}
+
+/// WKTT is the flag of the USA: it stands, with a light wave, and only its stars go with the voice.
+#[test]
+fn the_flag_of_wktt_stands_and_its_stars_talk() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::STATIONS};
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let mouse = (0..63).map(|i| Led { x: f64::from(i % 7) / 6.0, y: f64::from(i / 7) / 8.0, device: 1 });
+    let strip = (0..20).map(|i| Led { x: f64::from(i) / 19.0, y: 0.5, device: 2 });
+    let leds = Leds::new(keys.chain(mouse).chain(strip).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let mut fx = Settings { sound: false, sound_music_only: true, sky: false, speed: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard, mouse, pc"));
+    let game = |name: &str| Game { vehicle: true, radio: STATIONS.iter().find(|s| s.name == name).unwrap().hash(), ..Game::NOON };
+    let play = |name: &str, fx: &Settings, voice: f64| {
+        let mut show = Show::default();
+        (0..250).map(|i| {
+            let t = f64::from(i) / 25.0;
+            let mut levels = Levels::synthetic(t);
+            levels.bands = [0.0, 0.0, voice, voice, voice, voice, 0.0, 0.0];
+            show.frame(t, Some(&game(name)), fx, &leds, Some(&levels), None).colors
+        }).skip(100).collect::<Vec<_>>()
+    };
+    let (loud, low, quiet) = (play("WKTT", &fx, 1.0), play("WKTT", &fx, 0.4), play("WKTT", &fx, 0.0));
+    let is_star = |i: usize| if i < 132 { i / 22 < 3 && i % 22 < 9 && (i / 22 + i % 22) % 2 == 1 } else { i < 195 && (2..=4).contains(&((i - 132) % 7)) };
+    let sum = |all: &[Vec<[u8; 4]>], i: usize| all.iter().map(|f| f[i][..3].iter().map(|v| f64::from(*v)).sum::<f64>()).sum::<f64>();
+    for i in 0..195 {
+        let (a, b, c) = (sum(&loud, i), sum(&low, i), sum(&quiet, i));
+        if is_star(i) { assert!(a > b * 1.1 && b > c * 1.1, "{i}: {a} {b} {c}") } else { assert!((a - c).abs() < 1.0, "{i}: {a} {c}") }
+        // bright enough all the time, as it is sent
+        assert!(loud.iter().chain(&quiet).all(|f| f[i][..3].iter().max().unwrap() >= &33), "{i} {:?}", quiet[0][i]);
+    }
+    // red, white, red ... and blue at the top left
+    let at = |row: usize, column: usize| quiet[0][row * 22 + column];
+    for row in 0..6 {
+        let [r, _, b, _] = at(row, 15);
+        assert_eq!(b > r / 2, row % 2 == 1, "{row}");
+    }
+    assert!((0..3).all(|row| (0..9).filter(|c| (row + c) % 2 == 0).all(|c| at(row, c)[2] > 60 && at(row, c)[0] < 5)));
+    // without flashes nothing jumps, and other lights and stations are as they were
+    let calm = play("WKTT", &Settings { calm: true, ..fx.clone() }, 1.0);
+    let jump = calm.windows(2).flat_map(|w| w[0].iter().zip(&w[1]).take(195)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
+    assert!(jump < 25, "{jump}");
+    assert!(loud[50][195..].iter().all(|c| c[1] < 60));
+    let wipe = play("The Wipe", &fx, 1.0);
+    assert!((0..132).all(|i| wipe[50][i] != loud[50][i]));
+}
+
+/// With a station on, no key looks as if it were off: not between what moves, nor in the row of the speedometer.
+#[test]
+fn a_station_fills_the_keyboard() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect()).with_keyboards(vec![0]);
+    let mut fx = Settings { sound: false, sound_music_only: true, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard") && fx.set("sky_at", "keyboard"));
+    let brightest = |c: &[u8; 4]| c[..3].iter().copied().max().unwrap();
+    let least = |radio: i64, speed: i64, music: bool| {
+        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, speed, ..Game::NOON });
+        (0..300).filter_map(|i| {
+            let t = f64::from(i) / 25.0;
+            let levels = if music { Levels::synthetic(t) } else { Levels::default() };
+            let f = show.frame(t, Some(&game), &fx, &leds, Some(&levels), None);
+            (i > 50).then(|| f.colors.iter().map(brightest).min().unwrap())
+        }).min().unwrap()
+    };
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
+        for (speed, music) in [(0, false), (0, true), (60, true), (400, true)] {
+            let least = least(radio, speed, music);
+            // as it is sent, so with less of it than the eye sees; most were at 0 to 4 before
+            assert!(least >= 15, "{radio:#x} at {speed}, music {music}: {least}");
+        }
+    }
+    // without a radio its row has the colour of the others as well
+    assert!(least(-1, 0, false) > 0);
+}
+
 /// One light shows the station and another the equalizer, clubs have places of their own, and nothing gets in the way of
 /// anything else.
 #[test]
@@ -738,29 +852,124 @@ fn each_light_shows_what_was_chosen_for_it() {
 }
 
 /// With a station on, no key looks as if it were off: not between what moves, nor in the row of the speedometer.
+/// The player of the phone: a microphone until the episode is known, then the picture of its show.
 #[test]
-fn a_station_fills_the_keyboard() {
+fn every_podcast_has_a_picture_of_its_own() {
     use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
-    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect());
-    let mut fx = Settings { sound: false, ..Settings::default() };
-    assert!(fx.set("radio_at", "pc") && fx.set("sky_at", "pc"));
-    let brightest = |c: &[u8; 4]| c[..3].iter().copied().max().unwrap();
-    let least = |radio: i64, speed: i64, music: bool| {
-        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, speed, ..Game::NOON });
-        (0..300).filter_map(|i| {
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect()).with_keyboards(vec![0]);
+    let mut fx = Settings { sound: false, sound_music_only: true, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard"));
+    let play = |game: Game, seconds: i32, voice: f64| {
+        let mut show = Show::default();
+        (0..seconds * 25).map(|i| {
             let t = f64::from(i) / 25.0;
-            let levels = if music { Levels::synthetic(t) } else { Levels::default() };
-            let f = show.frame(t, Some(&game), &fx, &leds, Some(&levels), None);
-            (i > 50).then(|| f.colors.iter().map(brightest).min().unwrap())
-        }).min().unwrap()
+            let mut levels = Levels::synthetic(t);
+            levels.bands = [0.0, 0.0, voice, voice, voice, voice, 0.0, 0.0];
+            let g = Game { left: if game.left < 0 { -1 } else { (game.left - i64::from(i) / 25).max(0) }, ..game };
+            show.frame(t, Some(&g), &fx, &leds, Some(&levels), None).colors
+        }).last().unwrap()
     };
-    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
-        for (speed, music) in [(0, false), (0, true), (60, true), (400, true)] {
-            let least = least(radio, speed, music);
-            // as it is sent, so with less of it than the eye sees; most were at 0 to 4 before
-            assert!(least >= 15, "{radio:#x} at {speed}, music {music}: {least}");
-        }
+    let phone = |track: i64| Game { vehicle: true, radio: PLAYER, track, ..Game::NOON };
+    let of = |name: &str| Game { vehicle: true, radio: STATIONS.iter().find(|s| s.name == name).unwrap().hash(), ..Game::NOON };
+    let shows = [(0x0352_91C5, "Drunk Kings"), (0x97AD_8B4C, "F*ck, Marry, Murder"), (0x13EE_0A98, "Vice City True Stories"), (0x07A2_E422, "Final Act"), (0x3DE6_41DB, "The Safe Trap"), (0x1234, "The Sniper of La Perle")];
+    let mut seen: Vec<_> = shows.iter().map(|(track, name)| {
+        let picture = play(phone(*track), 5, 0.7);
+        assert_eq!(picture, play(of(name), 5, 0.7), "{name}");
+        picture
+    }).collect();
+    seen.push(play(phone(-1), 5, 0.7));
+    assert_eq!(seen[6], play(phone(0), 5, 0.7));
+    assert!((0..7).all(|i| (0..i).all(|k| seen[i] != seen[k])));
+
+    // The doors of the shelter: wide open at the start, half way in the middle, shut and red at the end
+    let green = |left: i64| play(Game { left, length: 1800, ..phone(0x3DE6_41DB) }, 3, 0.5).iter().filter(|c| c[1] > 90 && c[1] > c[0] && c[1] > c[2]).count();
+    let [start, middle, end] = [green(1800), green(905), green(8)];
+    assert!(start > 90 && (45..75).contains(&middle) && end == 0, "{start} {middle} {end}");
+    let last = play(Game { left: 6, length: 1800, ..phone(0x3DE6_41DB) }, 3, 0.5);
+    assert!(last.iter().all(|c| c[0] > c[1] && c[0] > 60), "{last:?}");
+
+    // The crown stands still, and only its stones and what is near them go with the voice
+    let (quiet, loud) = (play(phone(0x0352_91C5), 5, 0.0), play(phone(0x0352_91C5), 5, 1.0));
+    let light = |c: &[u8; 4]| c[..3].iter().map(|v| i32::from(*v)).sum::<i32>();
+    for column in [2, 3, 6, 7, 9, 10, 12, 13, 16, 17] {
+        assert!(light(&loud[4 * 22 + column]) > light(&quiet[4 * 22 + column]) + 200, "{column}");
     }
-    // without a radio its row has the colour of the others as well
-    assert!(least(-1, 0, false) > 0);
+    assert!((0..22).all(|i| quiet[3 * 22 + i][..3].iter().max().unwrap() > &60));
+}
+
+/// A new song sends one wave of light over the keyboard and the mouse, and nothing else does.
+#[test]
+fn a_new_song_sends_a_wave() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::STATIONS};
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let mouse = (0..63).map(|i| Led { x: f64::from(i % 7) / 6.0, y: f64::from(i / 7) / 8.0, device: 1 });
+    let strip = (0..20).map(|i| Led { x: f64::from(i) / 19.0, y: 0.5, device: 2 });
+    let leds = Leds::new(keys.chain(mouse).chain(strip).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let mut fx = Settings { sound: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard, mouse, pc"));
+    let id = |name: &str| STATIONS.iter().find(|s| s.name == name).unwrap().hash();
+    let song = |radio: i64, track: i64, length: i64| Game { vehicle: true, radio, track, length, ..Game::NOON };
+    // the lights that differ from the same show with one song all the time, by the frame
+    let differ = |from: Game, to: Game, fx: &Settings| {
+        let (mut show, mut still) = (Show::default(), Show::default());
+        (0..125).map(|i| {
+            let t = f64::from(i) / 25.0;
+            let now = if i < 50 { from } else { to };
+            let frame = |show: &mut Show, g: Game| show.frame(t, Some(&g), fx, &leds, None, None).colors;
+            let (a, b) = (frame(&mut show, now), frame(&mut still, Game { track: 1, length: 200, ..now }));
+            (0..a.len()).filter(|n| a[*n] != b[*n]).collect::<Vec<_>>()
+        }).collect::<Vec<_>>()
+    };
+    let flash = id("Flash FM");
+    let wave = differ(song(flash, 1, 200), song(flash, 2, 200), &fx);
+    assert!(wave[..50].iter().all(Vec::is_empty) && wave[98..].iter().all(Vec::is_empty));
+    let touched: std::collections::HashSet<usize> = wave.concat().into_iter().collect();
+    assert!((0..195).all(|n| touched.contains(&n)) && touched.iter().all(|n| *n < 195));
+    // from the middle to both edges, as far to each
+    assert!(wave[58].contains(&10) && wave[58].contains(&11) && !wave[58].contains(&0) && !wave[58].contains(&21));
+    assert!(wave[85].contains(&0) && wave[85].contains(&21) && !wave[85].contains(&10) && !wave[85].contains(&11));
+    let none = |from: Game, to: Game, fx: &Settings| differ(from, to, fx).iter().all(Vec::is_empty);
+    assert!(none(song(flash, 1, 200), song(flash, 2, 25), &fx)); // an advertisement
+    assert!(none(song(flash, 1, 200), song(flash, 0, -1), &fx) && none(song(flash, -1, -1), song(flash, 2, 200), &fx));
+    assert!(none(song(flash, 1, 200), song(flash, 2, 200), &Settings { calm: true, ..fx.clone() }));
+    // another station is no new song
+    let mut show = Show::default();
+    let mut both = |g: Game, t: f64| show.frame(t, Some(&g), &fx, &leds, None, None).colors;
+    both(song(flash, 1, 200), 0.0);
+    both(song(id("V-Rock"), 2, 200), 0.04);
+    let after = both(song(id("V-Rock"), 2, 200), 0.5);
+    let mut other = Show::default();
+    [0.0, 0.04].iter().for_each(|t| _ = other.frame(*t, Some(&song(id("V-Rock"), 2, 200)), &fx, &leds, None, None));
+    assert_eq!(after[132..195], other.frame(0.5, Some(&song(id("V-Rock"), 2, 200)), &fx, &leds, None, None).colors[132..195]);
+}
+
+/// F7 to F12 fill up while a song plays, in the colours of its station. Without the game's times they stay as they were.
+#[test]
+fn f7_to_f12_show_how_far_the_song_is() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}};
+    let keys = || Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect()).with_keyboards(vec![0]);
+    let (leds, plain) = (keys().with_song_keys((9..15).collect()), keys());
+    let mut fx = Settings { sound: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard"));
+    let radio = |name: &str| STATIONS.iter().find(|s| s.name == name).unwrap().hash();
+    let play = |radio: i64, left: i64, length: i64, leds: &Leds, fx: &Settings| {
+        let g = Game { vehicle: true, radio, track: 0x0352_91C5, left, length, ..Game::NOON };
+        let mut show = Show::default();
+        (0..10).map(|i| show.frame(f64::from(i) / 25.0, Some(&g), fx, leds, None, None).colors).last().unwrap()
+    };
+    let light = |c: &[u8; 4]| c[..3].iter().map(|v| i32::from(*v)).sum::<i32>();
+    for name in ["Flash FM", "V-Rock", "Dirty South Classics", "WKTT", "Kaleidoscope FM"].map(radio).into_iter().chain([PLAYER]) {
+        let [start, half, end] = [240, 120, 1].map(|left| play(name, left, 240, &leds, &fx));
+        let without = play(name, 120, 240, &plain, &fx);
+        assert!((0..132).all(|i| (9..15).contains(&i) || half[i] == without[i]), "{name:#x}"); // nothing else changes
+        for key in 9..15 {
+            assert!(light(&end[key]) > light(&start[key]) + 60, "{name:#x} {key}: {:?} {:?}", start[key], end[key]);
+            assert!(if key < 12 { light(&half[key]) > light(&start[key]) + 60 } else { light(&half[key]) < light(&end[key]) - 60 }, "{name:#x} {key}");
+        }
+        assert_eq!(play(name, -1, -1, &leds, &fx), play(name, -1, -1, &plain, &fx));
+        assert_eq!(play(name, 10, 25, &leds, &fx), play(name, 10, 25, &plain, &fx)); // an advertisement
+    }
+    // not without the station on the keyboard
+    let off = Settings { radio: false, ..fx.clone() };
+    assert_eq!(play(PLAYER, 120, 240, &leds, &off), play(PLAYER, 120, 240, &plain, &off));
 }

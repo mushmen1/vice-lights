@@ -18,6 +18,11 @@ pub struct Game {
     pub radio: i64,
     /// On foot, and the radio plays in the player's headphones.
     pub headphones: bool,
+    /// The song or episode that plays: the number of its sound, 0 nothing, -1 unknown. Only while the radio is on.
+    pub track: i64,
+    /// How many seconds of that are left, and how long it is, -1 unknown.
+    pub left: i64,
+    pub length: i64,
     pub swim: bool,
     pub under: bool,
     pub fire: bool,
@@ -73,7 +78,7 @@ impl Game {
     /// No game yet.
     pub const NONE: Self = Self {
         paused: false, wanted: 0, health: -1, max_health: -1, hour: 12, minute: 0, rain: 0, vehicle: false, speed: -1,
-        siren: false, radio: 0, headphones: false, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, own_club: false, cash: -1,
+        siren: false, radio: 0, headphones: false, track: -1, left: -1, length: -1, swim: false, under: false, fire: false, focus: false, interior: 0, interior_name: 0, own_club: false, cash: -1,
         wind: -1, snow: 0, shots: 0, blast: false, black: false, switching: false, engine: -1, air: false, height: -1, chute: false, character: -1,
     };
     /// A quiet noon, in good health.

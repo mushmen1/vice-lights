@@ -253,6 +253,18 @@ impl Backend for Chroma {
         self.kinds.iter().enumerate().filter(|(_, kind)| kind.path == "keyboard").map(|(device, _)| device).collect()
     }
 
+    fn song_keys(&self) -> Vec<usize> {
+        let mut before = 0;
+        for kind in &self.kinds {
+            if kind.path == "keyboard" {
+                // the top row of Razer's grid: F7 is in column 9
+                return (before + 9..before + 15).collect();
+            }
+            before += kind.leds();
+        }
+        vec![]
+    }
+
     fn describe(&self) -> Vec<rig::Device> {
         self.all.clone()
     }

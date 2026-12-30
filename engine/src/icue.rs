@@ -63,6 +63,7 @@ pub struct ICue {
     all: Vec<rig::Device>,
     mice: Vec<usize>,
     keyboards: Vec<usize>,
+    songs: Vec<usize>,
     leds: Vec<Led>,
 }
 
@@ -113,6 +114,7 @@ impl ICue {
                 mice: vec![],
                 keyboards: vec![],
                 leds: vec![],
+                songs: vec![],
             }
         };
         SESSION.store(0, Ordering::SeqCst);
@@ -155,7 +157,13 @@ impl ICue {
             let ((left, width), (top, height)) = (span(|p| p.x), span(|p| p.y));
             let device = icue.devices.len();
             match d.kind {
-                1 => icue.keyboards.push(device), // CDT_Keyboard
+                1 => {
+                    icue.keyboards.push(device); // CDT_Keyboard
+                    // CLK_F7 to CLK_F12 of the SDK's keyboard group are 8 to 13
+                    let first = icue.leds.len();
+                    let keys: Option<Vec<_>> = (8..14).map(|id| at.iter().position(|p| p.id == id)).collect();
+                    icue.songs.extend(keys.into_iter().flatten().map(|i| first + i));
+                }
                 2 => icue.mice.push(device), // CDT_Mouse
                 _ => {}
             }
@@ -181,6 +189,10 @@ impl Backend for ICue {
 
     fn keyboards(&self) -> Vec<usize> {
         self.keyboards.clone()
+    }
+
+    fn song_keys(&self) -> Vec<usize> {
+        self.songs.clone()
     }
 
     fn describe(&self) -> Vec<rig::Device> {

@@ -45,6 +45,9 @@ natives! {
     radio: "AUDIO::_GET_PLAYER_RADIO_STATION_HASH",
     own_radio: "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON",
     car_radio: "AUDIO::_GET_ENTITY_RADIO_IS_ON",
+    track: "AUDIO::GET_CURRENT_TRACK_SOUND_NAME",
+    track_left: "AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING",
+    track_length: "AUDIO::_GET_CURRENT_TRACK_DURATION",
     swim: "PED::IS_PED_SWIMMING",
     under: "PED::IS_PED_SWIMMING_UNDER_WATER",
     fire: "FIRE::IS_ENTITY_ON_FIRE",
@@ -213,6 +216,16 @@ impl Reader {
         let entity = |f, args: &[u64]| call(f, args).map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0]);
         let (asks, compares) = (self.asks(), self.told && !self.all);
         let (n, g, seat) = (&self.natives, &mut self.game, &mut self.car);
+        // the number of the sound a station plays, how many seconds of it are left, and how long it is
+        let plays = |radio: i64| {
+            let seconds = |f| call(f, &[radio as u64]).map_or(-1.0, |r| f32::from_bits(r[0] as u32));
+            let (left, length) = (seconds(n.track_left), seconds(n.track_length));
+            // seconds, by what is known of it; no episode has six hours, so more than that would be thousandths
+            let scale = if length > 21600.0 { 0.001 } else { 1.0 };
+            let whole = |v: f32| if v.is_finite() && v >= 0.0 { (v * scale) as i64 } else { -1 };
+            (call(n.track, &[radio as u64]).map_or(-1, |r| i64::from(r[0] as u32)), whole(left), whole(length))
+        };
+        let mut fresh = false;
         // Asking who the player is took 17 to 27 ms on a runner, every other call a hundredth of a millisecond,
         // and the answer stays the same for a long time: twice a minute is enough, and at once when the health
         // cannot be read any more. Where ViceHook tells of a new figure, seldom;
@@ -253,6 +266,7 @@ impl Reader {
                     self.missed += u32::from(compares && inside != g.vehicle);
                     g.vehicle = inside;
                 }
+                let on_before = g.radio;
                 (g.speed, g.siren, g.radio, g.air) = (-1, false, 0, false);
                 let before = *seat;
                 *seat = g.vehicle.then(|| entity(n.vehicle, &[a, b, 0])).flatten();
@@ -279,6 +293,7 @@ impl Reader {
                         }
                     }
                 }
+                fresh = g.radio != on_before;
             }
             Part::Water => {
                 (g.swim, g.under, g.fire) = (yes(n.swim, &ped), yes(n.under, &ped), yes(n.fire, &ped));
@@ -312,12 +327,16 @@ impl Reader {
                 g.cash = match int(n.inventory, &ped) {
                     -1 | 0 => -1,
                     id => int(n.amount, &[id as i32 as u32 as u64, CASH, 1]),
-                }
+                };
+                fresh = true; // once a round, for the next episode
             }
             Part::Sky => {
                 (g.hour, g.minute, g.rain) = (int(n.hour, &[]), int(n.minute, &[]), float(n.rain, &[], 100.0));
                 (g.snow, g.wind) = (float(n.snow, &[], 100.0), float(n.wind, &[], 1.0));
             }
+        }
+        if fresh {
+            (g.track, g.left, g.length) = if g.radio_on() { plays(g.radio) } else { (-1, -1, -1) };
         }
         self.slowest = slowest.get();
         // Once can be an event that is still on its way. More often: they do not come, as after a reload of ViceHook
@@ -345,6 +364,8 @@ pub mod tests {
         static SHOOTS: Cell<i32> = const { Cell::new(0) };
         static INSIDE: Cell<i32> = const { Cell::new(0) };
         static LISTENS: Cell<i32> = const { Cell::new(0) };
+        static STATION: Cell<i64> = const { Cell::new(0x8AA1_5692) };
+        static TRACK: Cell<(u32, f32, f32)> = const { Cell::new((0, 0.0, 0.0)) }; // the sound, what is left, how long
         static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
         static PLACE: Cell<(i32, u32)> = const { Cell::new((0, 0)) }; // the interior and its name
     }
@@ -379,7 +400,10 @@ pub mod tests {
             () if is("PED::IS_PED_IN_ANY_VEHICLE") => INSIDE.get(),
             () if is("AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON") => LISTENS.get(),
             () if is("AUDIO::_GET_ENTITY_RADIO_IS_ON") => CAR_RADIO.get(),
-            () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => 0x8AA1_5692_u32 as i32,
+            () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => STATION.get() as i32,
+            () if is("AUDIO::GET_CURRENT_TRACK_SOUND_NAME") => TRACK.get().0 as i32,
+            () if is("AUDIO::_GET_CURRENT_TRACK_TIME_REMAINING") => TRACK.get().1.to_bits() as i32,
+            () if is("AUDIO::_GET_CURRENT_TRACK_DURATION") => TRACK.get().2.to_bits() as i32,
             () if is("INTERIOR::GET_INTERIOR_FROM_ENTITY") => PLACE.get().0,
             () if is("INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH") => {
                 NAMED.set(NAMED.get() + 1);
@@ -451,6 +475,28 @@ pub mod tests {
         };
         // on foot the game still names the station of the last car
         assert_eq!([now(0, 0), now(0, 1), now(1, 1), now(1, 0), now(0, 0)], [(false, false), (true, true), (true, false), (true, false), (false, false)]);
+    }
+
+    /// Which song or episode plays and how much of it is left.
+    #[test]
+    fn the_episode_and_what_is_left_of_it() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        INSIDE.set(1);
+        let mut now = |station: i64, track: (u32, f32, f32)| {
+            (STATION.set(station), TRACK.set(track));
+            let g = (0..ORDER.len()).map(|_| reader.step(&host).unwrap()).last().unwrap();
+            (g.track, g.left, g.length)
+        };
+        let episode = 0x3DE6_41DB;
+        let player = vice_lights_core::station::PLAYER;
+        assert_eq!(now(player, (episode, 90.6, 1800.0)), (episode.into(), 90, 1800));
+        assert_eq!(now(player, (0xDBFC_7E05, 1_790_000.0, 25_200_000.0)), (0xDBFC_7E05, 1790, 25200)); // thousandths
+        assert_eq!(now(player, (episode, f32::NAN, -1.0)), (episode.into(), -1, -1));
+        assert_eq!(now(0x8AA1_5692, (5, 9.0, 200.0)), (5, 9, 200));
+        INSIDE.set(0);
+        assert_eq!(now(0x8AA1_5692, (5, 9.0, 200.0)), (-1, -1, -1));
     }
 
     #[test]
