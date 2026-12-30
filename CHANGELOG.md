@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v58, based on 0.9.35
+## Unofficial variant v60, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -49,6 +49,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - "Money" plays only for a gain, not after loading or a change of character.
 - The settings page fits a small window.
 - A controller with many sockets, such as a Nollie with 16 or 32, no longer makes the settings page wider than the window: at most eight sockets stand in a line.
+- The lights know at once that you get into a vehicle or out of it. With VISE it took up to half a minute: the mod waited for ViceHook to say so, and the ViceHook.dll that comes with VISE never does. The game itself is asked now, for the stars as well.
 
 ### Log files
 
@@ -60,11 +61,13 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
 - **Seen in the game** (v41 to v48): 21 radio stations with their two colours, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
-- **Only in automatic tests so far:** all that is new since v49. That is the pictures of the stations and podcasts, the wave, the song on F7 to F12, "This place is a club", the bars that can be clicked and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+- **By the log of the game** (v58 and v60): each of the five podcasts is known by what plays, the game says how much of it is left, and the lights follow a tenth of a second or two after you get in or change the station.
+- **Only in automatic tests so far:** what else is new since v49. That is the wave, the song on F7 to F12, "This place is a club", the bars that can be clicked and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 
-- The podcasts, the wave and F7 to F12 need the game's answer about what plays, and how it answers through VISE has not been seen yet. Without it a podcast shows the microphone, and the wave and F7 to F12 stay away.
+- The podcasts, the wave and F7 to F12 need the game's answer about what plays. Through VISE it comes. Without it a podcast shows the microphone, and the wave and F7 to F12 stay away.
+- Worldwide FM plays one mix of two hours. F7 to F12 show how far that is, and no wave comes between its songs.
 - The podcasts are known by the sounds of build 1.0.2.1. Anything else in the media player shows as The Sniper of La Perle.
 - The Mud Club is in the open, so the music there is not followed on foot. Its station has a picture like the others. "This place is a club" does not help there: it needs an interior.
 - The stars, "Busted", the radio's own sound and the list of stations in the log read the memory of the game, at places that hold for build 1.0.2.1 only.

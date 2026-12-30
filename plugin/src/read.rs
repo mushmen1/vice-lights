@@ -128,15 +128,16 @@ pub struct Reader {
     rounds: u32,
     /// Somebody else is played now: the figure is another one.
     renew: bool,
-    /// ViceHook tells of the stars, vehicles and the player's figure: the game is not asked for them, except
-    /// in one round of many, to see that nothing was missed.
+    /// ViceHook tells of the stars, vehicles and the player's figure. The game is asked as well, but for the figure
+    /// only seldom.
     told: bool,
+    /// The stars and the vehicle by ViceHook's word alone, to see whether it comes.
+    heard: (i64, bool),
     /// Everything is read, as at the start.
     all: bool,
     /// How often the game said something else than the events.
     missed: u32,
-    /// Whether to note what the game says word for word, and what it said last.
-    pub notes: bool,
+    /// What the game said last, word for word.
     pub said: Said,
     pub track: Track,
     /// What was read last, and how long it took.
@@ -148,7 +149,7 @@ pub struct Reader {
 /// What the game answered about the vehicle and its radio, word for word. For the log only.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Said {
-    /// In a vehicle, asked in this moment and not told by ViceHook.
+    /// In a vehicle.
     pub inside: bool,
     /// The station, None while it was not asked for.
     pub station: Option<i64>,
@@ -178,7 +179,7 @@ struct Room([u64; 4]);
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, notes: false, said: Said::default(), track: Track::NONE, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, heard: (0, false), all: false, missed: 0, said: Said::default(), track: Track::NONE, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -212,8 +213,11 @@ impl Reader {
     /// What ViceHook told.
     pub fn hear(&mut self, event: Event) {
         match event {
-            Event::Wanted(stars) => self.game.wanted = stars.clamp(0, 6),
-            Event::Vehicle(inside) => self.game.vehicle = inside,
+            Event::Wanted(stars) => {
+                self.heard.0 = stars.clamp(0, 6);
+                self.game.wanted = self.heard.0;
+            }
+            Event::Vehicle(inside) => (self.heard.1, self.game.vehicle) = (inside, inside),
             Event::Died => self.game.health = 0,
             Event::Spawned => self.renew = true,
         }
@@ -240,16 +244,6 @@ impl Reader {
         }
         (self.game.heat, self.game.known, self.game.alert) = (law.heat, law.known, law.alert);
         self.game
-    }
-
-    /// Whether vehicles are told by ViceHook, for the log.
-    pub fn told(&self) -> bool {
-        self.told
-    }
-
-    /// Whether to ask the game for what ViceHook tells.
-    fn asks(&self) -> bool {
-        !self.told || self.all || self.rounds % 40 == 0
     }
 
     /// In every frame: the game says only in the very frame of a shot that the player shoots.
@@ -279,7 +273,11 @@ impl Reader {
         };
         // An entity handle takes two cells, and so does an argument that is one.
         let entity = |f, args: &[u64]| call(f, args).map(|r| [r[0], r[1]]).filter(|h| *h != [0, 0]);
-        let (asks, compares) = (self.asks(), self.told && !self.all);
+        // The game is asked for the stars and the vehicle every time: waiting for ViceHook's word kept the radio dark for
+        // half a minute where it does not come, and a call takes a hundredth of a millisecond. Now and then what
+        // ViceHook said is held against it
+        let checks = !self.told || self.all || self.rounds % 40 == 0;
+        let compares = self.told && !self.all;
         let (n, g, seat) = (&self.natives, &mut self.game, &mut self.car);
         let plays = |radio: i64| {
             let seconds = |f| call(f, &[radio as u64]).map_or(-1.0, |r| f32::from_bits(r[0] as u32));
@@ -318,21 +316,20 @@ impl Reader {
                 self.renew |= before && !g.switching;
             }
             Part::Wanted => {
-                if asks {
-                    let stars = int(n.wanted, &ped).clamp(0, 6);
-                    self.missed += u32::from(compares && stars != g.wanted);
-                    g.wanted = stars;
+                g.wanted = int(n.wanted, &ped).clamp(0, 6);
+                if checks {
+                    let before = std::mem::replace(&mut self.heard.0, g.wanted);
+                    self.missed += u32::from(compares && before != g.wanted);
                 }
                 (g.info, g.evasion) = if g.wanted > 0 { (int(Some(WANTED_INFO), &ped), int(Some(EVASION), &[a, b, 0, 0])) } else { (-1, if g.alert > 1 { int(Some(EVASION), &[a, b, 0, 0]) } else { -1 }) };
             }
             Part::Vehicle => {
-                if asks {
-                    let inside = yes(n.in_vehicle, &[a, b, 0, 0, 0]);
-                    self.missed += u32::from(compares && inside != g.vehicle);
-                    g.vehicle = inside;
+                g.vehicle = yes(n.in_vehicle, &[a, b, 0, 0, 0]);
+                if checks {
+                    let before = std::mem::replace(&mut self.heard.1, g.vehicle);
+                    self.missed += u32::from(compares && before != g.vehicle);
                 }
-                // for the log only: nothing goes by it
-                let mut said = Said { inside: if asks { g.vehicle } else { self.notes && yes(n.in_vehicle, &[a, b, 0, 0, 0]) }, ..Said::default() };
+                let mut said = Said { inside: g.vehicle, ..Said::default() };
                 let on_before = g.radio;
                 (g.speed, g.siren, g.radio, g.air) = (-1, false, 0, false);
                 let before = *seat;
@@ -439,6 +436,7 @@ pub mod tests {
         static SHOOTS: Cell<i32> = const { Cell::new(0) };
         static INSIDE: Cell<i32> = const { Cell::new(0) };
         static LISTENS: Cell<i32> = const { Cell::new(0) };
+        static STARS: Cell<i32> = const { Cell::new(0) };
         static STATION: Cell<i64> = const { Cell::new(0x8AA1_5692) };
         static TRACK: Cell<(u32, f32, f32)> = const { Cell::new((0, 0.0, 0.0)) }; // the sound, what is left, how long
         static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
@@ -473,6 +471,7 @@ pub mod tests {
             () if is("PLAYER::PLAYER_PED_ID") || is("PLAYER::GET_PLAYER_PED") => PED.get(),
             () if is("PLAYER::VI_GET_PLAYER_CHARACTER_HASH") => WHO.get(),
             () if is("PED::IS_PED_IN_ANY_VEHICLE") => INSIDE.get(),
+            () if is("PLAYER::GET_PLAYER_WANTED_LEVEL") => STARS.get(),
             () if is("AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON") => LISTENS.get(),
             () if is("AUDIO::_GET_ENTITY_RADIO_IS_ON") => CAR_RADIO.get(),
             () if is("AUDIO::_GET_PLAYER_RADIO_STATION_HASH") => STATION.get() as i32,
@@ -552,29 +551,25 @@ pub mod tests {
         assert_eq!([now(0, 0), now(0, 1), now(1, 1), now(1, 0), now(0, 0)], [(false, false), (true, true), (true, false), (true, false), (false, false)]);
     }
 
-    /// The log knows at once that the player is in a vehicle, and nothing else goes by it.
+    /// ViceHook can be there and say nothing: the radio stayed dark for 28 seconds in the game, and the vehicle was
+    /// left as late.
     #[test]
-    fn the_notes_ask_and_change_nothing() {
+    fn a_vehicle_and_the_stars_are_seen_at_once_without_a_word_from_vicehook() {
         let host = host();
-        let mut readers = [true, false].map(|notes| Reader { notes, ..Reader::new(Natives::find(&host).0) });
-        for reader in &mut readers {
-            reader.step(&host);
-            reader.listen(true);
-            (0..ORDER.len() * 2).for_each(|_| _ = reader.step(&host));
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.step(&host);
+        reader.listen(true);
+        (0..ORDER.len() * 2).for_each(|_| _ = reader.step(&host));
+        for on in [true, false, true, false, true] {
+            (INSIDE.set(on.into()), STARS.set(if on { 3 } else { 0 }));
+            let seen = |is: &mut dyn FnMut() -> bool| (0..ORDER.len()).position(|_| is());
+            let vehicle = seen(&mut || reader.step(&host).unwrap().vehicle == on).unwrap();
+            let stars = seen(&mut || (reader.step(&host).unwrap().wanted == 3) == on).unwrap();
+            assert!(vehicle < 5 && stars < 8, "{vehicle} {stars}");
         }
-        INSIDE.set(1); // and ViceHook says nothing
-        let mut noticed = [None; 2];
-        for i in 0..ORDER.len() * 50 {
-            let games: Vec<Game> = readers.iter_mut().map(|r| r.step(&host).unwrap()).collect();
-            assert_eq!(format!("{:?}", games[0]), format!("{:?}", games[1]));
-            if readers[0].said.inside {
-                noticed[0].get_or_insert(i);
-            }
-            if games[0].vehicle {
-                noticed[1].get_or_insert(i);
-            }
-        }
-        assert!(noticed[0].unwrap() < 5);
+        // and what it does say counts at once
+        reader.hear(Event::Vehicle(false));
+        assert!(!reader.game.vehicle);
     }
 
     /// Which song or episode plays and how much of it is left.
@@ -628,7 +623,7 @@ pub mod tests {
     }
 
     #[test]
-    fn what_vicehook_tells_is_not_asked_for() {
+    fn what_vicehook_tells_counts_at_once() {
         let host = host();
         let count = |told: bool| {
             let mut reader = Reader::new(Natives::find(&host).0);
@@ -641,7 +636,7 @@ pub mod tests {
             (reader, CALLS.get())
         };
         let ((_, asked), (mut reader, told)) = (count(false), count(true));
-        assert!(told + 7 <= asked, "{told} calls instead of {asked}"); // the vehicle four times, the stars three times
+        assert!(told <= asked, "{told} calls instead of {asked}");
         reader.hear(Event::Wanted(3));
         reader.hear(Event::Vehicle(true));
         let game = reader.step(&host).unwrap();
@@ -652,7 +647,7 @@ pub mod tests {
         reader.hear(Event::Spawned);
         reader.step(&host);
         assert_eq!(reader.ped, Some([9, 1]));
-        // Nothing comes any more and the game says otherwise, again and again: it is asked as before
+        // Nothing comes any more and the game says otherwise, again and again: it is not relied on any more
         for _ in 0..41 * 6 {
             for _ in 0..ORDER.len() {
                 reader.step(&host);

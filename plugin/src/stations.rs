@@ -52,7 +52,7 @@ pub struct Stations {
     listed: usize,
     looks: u32,
     told: (i64, bool, i64, bool),
-    moment: Option<(Said, bool, bool, bool, String)>,
+    moment: Option<(Said, bool, bool, String)>,
     track: Option<(i64, i64)>,
     /// When the game had the player in a vehicle, and what has followed since: the mod knows, it plays the radio, the
     /// lights show it.
@@ -120,8 +120,8 @@ impl Stations {
 
     /// Every sample: a line as soon as the game or the mod says something else of the vehicle and its radio, with the
     /// time, to see which of them the lights waited for.
-    pub fn moment(&mut self, said: Said, told: bool, now: &Game, shows: &str) {
-        let new = (said, told, now.vehicle, now.radio_on(), shows.to_owned());
+    pub fn moment(&mut self, said: Said, now: &Game, shows: &str) {
+        let new = (said, now.vehicle, now.radio_on(), shows.to_owned());
         if self.moment.as_ref() == Some(&new) {
             return;
         }
@@ -131,8 +131,8 @@ impl Stations {
             None => "not asked".into(),
             Some(n) => format!("{n:#010x} {}", if n == OFF { "off" } else { name(n) }),
         };
-        self.line(&format!("{}  moment  in a vehicle: game {}, mod {} ({})  station: {station}  its radio on: {}  headphones: {}  mod plays it: {}  lights: {shows}",
-            clock(), yes(said.inside), yes(now.vehicle), if told { "told by ViceHook" } else { "asked" }, answer(said.car), answer(said.own), yes(now.radio_on())));
+        self.line(&format!("{}  moment  in a vehicle: game {}, mod {}  station: {station}  its radio on: {}  headphones: {}  mod plays it: {}  lights: {shows}",
+            clock(), yes(said.inside), yes(now.vehicle), answer(said.car), answer(said.own), yes(now.radio_on())));
         self.moment = Some(new);
     }
 

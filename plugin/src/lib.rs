@@ -209,7 +209,6 @@ impl Plugin {
             self.reader = Some(reader);
         }
         let Some(reader) = self.reader.as_mut() else { return };
-        reader.notes = data["logs"] != false;
         let mut game = reader.step(&host);
         // With the stars on the keys and Busted both switched off nothing of it is read: the way out should the game not
         // like it. The red stars are only a matter of what is shown
@@ -274,7 +273,7 @@ impl Plugin {
             self.stations.watch(&game);
             if let Some(reader) = &self.reader {
                 let shows = if self.menu.shows.is_empty() { &self.menu.now } else { &self.menu.shows };
-                self.stations.moment(reader.said, reader.told(), &game, shows);
+                self.stations.moment(reader.said, &game, shows);
                 self.stations.delay(reader.said, &game, shows);
                 self.stations.track(reader.track, &game);
             }

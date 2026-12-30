@@ -1419,6 +1419,7 @@ fn f7_to_f12_show_how_far_the_song_is() {
         }
         assert_eq!(play(name, -1, -1, &leds, &fx), play(name, -1, -1, &plain, &fx));
         assert_eq!(play(name, 10, 25, &leds, &fx), play(name, 10, 25, &plain, &fx)); // an advertisement
+        assert_ne!(play(name, 3600, 7231, &leds, &fx), play(name, 3600, 7231, &plain, &fx)); // a mix of two hours, as on Worldwide FM
     }
     // not without the station on the keyboard
     let off = Settings { radio: false, ..fx.clone() };
