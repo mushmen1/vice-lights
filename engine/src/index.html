@@ -90,6 +90,9 @@
   #stage div { border-radius: 10px; padding: 9px 12px; min-height: 48px; background: #241b2e; transition: background .35s, color .35s; font-size: 13px; }
   #stage b, #stage small { display: block; } #stage small { opacity: .85; }
   #stage .tv { grid-area: tv; background: #0b0810; border: 1px solid var(--line); color: var(--soft); min-height: 84px; display: grid; place-items: center; }
+  /* the sockets of a controller: eight in a line at most, fewer in a small window */
+  .sockets { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(84px, (100% - 70px) / 8), 1fr)); gap: 10px; padding: 0 0 14px; }
+  .sockets label { display: block; min-width: 0; } .sockets span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 4px; } .sockets input { width: 100%; max-width: 110px; box-sizing: border-box; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .chip { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px 3px 6px; font-size: 13px; }
   #bands { display: flex; gap: 4px; align-items: end; height: 44px; }
@@ -804,7 +807,7 @@ function draw() {
   const counted = (x) => { const [, name, nth] = /^OpenRGB: (.*?)(?: #(\d+))?$/.exec(x.id) || [];
     return name && c.devices.counts[Object.keys(c.devices.counts).filter((id) => bare(id.replace(/^iCUE: /, "").replace(/ #\d+$/, "")) === bare(name))[(nth || 1) - 1]]; };
   const sockets = (x) => { if (!x.sockets.length || x.twin && !x.on) return ""; const n = counted(x);
-    return `<div class="row" style="border:0;padding-top:0"><div class="grow"><small>${t(x.leds ? "Lights on each socket" : "OpenRGB cannot tell how many lights are connected here. Only needed if you use OpenRGB without iCUE.")}${n && !x.leds ? " " + t("iCUE counted {0}.", n) : ""}</small></div>${n && !x.leds ? `<button class="try" data-fill="${esc(JSON.stringify([x.id, x.sockets[0][0], n]))}">${t("Use {0}", n)}</button>` : ""}${x.sockets.map(([name, now, most]) => `<label class="small">${esc(name)} <input type="number" min="0" max="${most}" value="${now}" style="width:76px" data-socket="${esc(JSON.stringify([x.id, name]))}"></label>`).join("")}</div>`; };
+    return `<div class="row" style="border:0;padding-top:0"><div class="grow"><small>${t(x.leds ? "Lights on each socket" : "OpenRGB cannot tell how many lights are connected here. Only needed if you use OpenRGB without iCUE.")}${n && !x.leds ? " " + t("iCUE counted {0}.", n) : ""}</small></div>${n && !x.leds ? `<button class="try" data-fill="${esc(JSON.stringify([x.id, x.sockets[0][0], n]))}">${t("Use {0}", n)}</button>` : ""}</div><div class="sockets">${x.sockets.map(([name, now, most]) => `<label class="small"><span title="${esc(name)}">${esc(name)}</span><input type="number" min="0" max="${most}" value="${now}" data-socket="${esc(JSON.stringify([x.id, name]))}"></label>`).join("")}</div>`; };
   const group = (title, list, problem) => list.length || problem ? `<h3 class="group">${esc(title)}${list.length ? "" : `<small>${esc(t(problem))}</small>`}</h3>` + list.map((x) => device(x) + sockets(x)).join("") : "";
   const by = (...ways) => d.controlled.filter((x) => ways.includes(x.via));
   if (!document.activeElement?.dataset?.socket) $("#devices").innerHTML = group("iCUE", by("iCUE"), c.devices.icue && d.problems.iCUE) + group("Razer Chroma", by("Chroma"), c.devices.chroma && d.problems.Chroma) + group("OpenRGB", by("OpenRGB"), c.devices.openrgb && d.problems.OpenRGB) + group(t("PS5 controller"), by("USB", "Bluetooth"))
