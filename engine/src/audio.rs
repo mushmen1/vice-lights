@@ -150,6 +150,7 @@ fn listen_radio(s: &Shared, clock: Instant) {
         }
         // a line only when something changes, so the file stays small
         let state = (playing, now - heard < 0.5);
+        crate::radio::found(state.0, state.1);
         if told.is_none_or(|(was, at)| was != state && now - at > 1.0) {
             crate::radio::note(&format!("{now:.0} s: radio on and audible: {}, sound arrives: {}", state.0, state.1));
             told = Some((state, now));

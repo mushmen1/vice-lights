@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v60, based on 0.9.35
+## Unofficial variant v61, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -50,6 +50,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - The settings page fits a small window.
 - A controller with many sockets, such as a Nollie with 16 or 32, no longer makes the settings page wider than the window: at most eight sockets stand in a line.
 - The lights know at once that you get into a vehicle or out of it. With VISE it took up to half a minute: the mod waited for ViceHook to say so, and the ViceHook.dll that comes with VISE never does. The game itself is asked now, for the stars as well.
+- With "Music only" a station shows once its sound comes. The first time you get into a vehicle the game can say that its radio is on while it is off, and the lights went by that.
 
 ### Log files
 
@@ -61,7 +62,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
 - **Seen in the game** (v41 to v48): 21 radio stations with their two colours, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
-- **By the log of the game** (v58 and v60): each of the five podcasts is known by what plays, the game says how much of it is left, and the lights follow a tenth of a second or two after you get in or change the station.
+- **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
 - **Only in automatic tests so far:** what else is new since v49. That is the wave, the song on F7 to F12, "This place is a club", the bars that can be clicked and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps

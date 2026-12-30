@@ -38,6 +38,74 @@ static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 static TICK: AtomicU32 = AtomicU32::new(u32::MAX);
 static CHOSEN: AtomicUsize = AtomicUsize::new(0);
 static INSTALL: OnceLock<bool> = OnceLock::new();
+/// The game has called our function, for whatever it plays: so the copy works.
+static CALLED: AtomicBool = AtomicBool::new(false);
+/// The game's radio is on and audible, as it says itself, and its sound comes.
+static PLAYING: AtomicBool = AtomicBool::new(false);
+static COMES: AtomicBool = AtomicBool::new(false);
+
+/// What is known of the radio's sound right now.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Sound {
+    Comes,
+    /// The copy works and the game says that the radio plays, but it decodes nothing of it.
+    Silent,
+    Unknown,
+    /// It cannot be heard here at all.
+    Never,
+}
+
+pub fn sound() -> Sound {
+    match () {
+        () if INSTALL.get() == Some(&false) => Sound::Never,
+        () if COMES.load(Ordering::Relaxed) => Sound::Comes,
+        () if CALLED.load(Ordering::Relaxed) && PLAYING.load(Ordering::Relaxed) => Sound::Silent,
+        () => Sound::Unknown,
+    }
+}
+
+/// What `listen_radio` found out.
+pub fn found(playing: bool, comes: bool) {
+    PLAYING.store(playing, Ordering::Relaxed);
+    COMES.store(comes, Ordering::Relaxed);
+}
+
+/// Keeps the lights from a station until it is to be heard. The first time the player gets into a vehicle the game can
+/// say that its radio is on while it is off. A pause in what plays is none of this: it only counts until the first sound.
+#[derive(Default)]
+pub struct Gate {
+    /// Since when the game says so, and since when nothing at all is known of the sound.
+    since: Option<f64>,
+    unknown: f64,
+    open: bool,
+}
+
+impl Gate {
+    /// Once a frame. `on`: the game says that the radio is on, and the lights go by its own sound.
+    pub fn waits(&mut self, now: f64, on: bool, paused: bool, sound: Sound) -> bool {
+        if !on {
+            *self = Self::default();
+            return false;
+        }
+        let first = self.since.is_none();
+        let since = *self.since.get_or_insert(now);
+        if first || paused || sound != Sound::Unknown {
+            self.unknown = now; // a paused game plays nothing
+        }
+        let open = match sound {
+            Sound::Comes | Sound::Never => true,
+            Sound::Silent => false,
+            Sound::Unknown => now - self.unknown > 20.0, // believed after a while, or a fault here would keep the lights dark
+        };
+        if first && !open {
+            note(&format!("{now:.1} s: the game says that the radio is on, the lights wait for its sound"));
+        } else if open && !self.open && now > since {
+            note(&format!("{now:.1} s: the lights show the station after {:.1} s, sound: {sound:?}", now - since));
+        }
+        self.open |= open;
+        !self.open
+    }
+}
 
 fn read<T: Copy + Default>(at: usize) -> Option<T> {
     let mut value = T::default();
@@ -114,6 +182,7 @@ unsafe extern "system" fn generate(player: usize) -> usize {
     let base = IMAGE.load(Ordering::Relaxed);
     let original: unsafe extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(base + FN_GENERATE) };
     let result = unsafe { original(player) };
+    CALLED.store(true, Ordering::Relaxed);
     if result & 0xff != 0 {
         unsafe { copy(base, player) };
     }
@@ -176,6 +245,7 @@ pub fn follow() -> bool {
 
 /// Stops copying.
 pub fn rest() {
+    found(false, false);
     WANTED.store(NONE, Ordering::Relaxed);
 }
 
@@ -189,5 +259,31 @@ pub fn window(from: usize, left: &mut [f64], right: &mut [f64]) {
         let sample = &SAMPLES[(from + i) % RING];
         let value = |s: &AtomicU32| Some(f64::from(f32::from_bits(s.load(Ordering::Relaxed)))).filter(|v| v.is_finite()).unwrap_or(0.0);
         (*l, *r) = (value(&sample[0]), value(&sample[1]));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_station_shows_once_it_is_to_be_heard() {
+        LOGS.store(false, Ordering::Relaxed);
+        let mut gate = Gate::default();
+        let mut step = |now: f64, on: bool, sound: Sound| gate.waits(now, on, false, sound);
+        // the game says on, and nothing comes, however long: it is off
+        assert!(step(0.0, true, Sound::Unknown) && step(0.1, true, Sound::Silent) && step(8.0, true, Sound::Silent) && step(600.0, true, Sound::Silent));
+        // it comes, and a pause changes nothing any more
+        assert!(!step(601.0, true, Sound::Comes) && !step(602.0, true, Sound::Silent) && !step(700.0, true, Sound::Unknown));
+        // off and on again: from the start
+        assert!(!step(701.0, false, Sound::Unknown) && step(702.0, true, Sound::Silent) && !step(702.2, true, Sound::Comes));
+        assert!(!step(703.0, false, Sound::Unknown));
+        // where it cannot be heard the game is believed: at once, or after a while when nobody knows why
+        assert!(!step(704.0, true, Sound::Never) && !step(705.0, false, Sound::Never));
+        assert!(step(710.0, true, Sound::Unknown) && step(729.0, true, Sound::Unknown) && !step(731.0, true, Sound::Unknown));
+        // a paused game tells nothing: that time does not count
+        let mut gate = Gate::default();
+        assert!(gate.waits(0.0, true, false, Sound::Silent) && gate.waits(300.0, true, true, Sound::Unknown) && gate.waits(301.0, true, false, Sound::Unknown));
+        assert!(gate.waits(302.0, true, false, Sound::Silent) && !gate.waits(303.0, true, false, Sound::Comes));
     }
 }
