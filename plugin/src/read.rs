@@ -54,6 +54,7 @@ natives! {
     focus: "PLAYER::IS_SPECIAL_ABILITY_ACTIVE",
     interior: "INTERIOR::GET_INTERIOR_FROM_ENTITY",
     interior_name: "INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH",
+    room: "INTERIOR::GET_ROOM_KEY_FROM_ENTITY",
     inventory: "INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED",
     wind: "MISC::GET_WIND_SPEED",
     snow: "MISC::GET_SNOW_LEVEL",
@@ -252,7 +253,10 @@ impl Reader {
                 g.health = int(n.health, &ped);
                 // Here because the game knows of an explosion for about 0.3 seconds only (measured in the game).
                 // A place takes two cells, as the game gives it; -1 for any kind of explosion
-                g.blast = call(n.coords, &[a, b, 0]).is_some_and(|at| yes(n.explosion, &[u64::from(u32::MAX), at[0], at[1], u64::from(NEAR.to_bits())]));
+                let at = call(n.coords, &[a, b, 0]);
+                let part = |v: u64| f32::from_bits(v as u32);
+                g.at = at.map(|at| [part(at[0]), part(at[0] >> 32), part(at[1])]).filter(|at| at.iter().all(|v| v.is_finite())).map(|at| at.map(|v| (v * 10.0).round() as i64));
+                g.blast = at.is_some_and(|at| yes(n.explosion, &[u64::from(u32::MAX), at[0], at[1], u64::from(NEAR.to_bits())]));
                 let was = std::mem::replace(&mut g.black, yes(n.black, &[]) || yes(n.fading, &[]));
                 self.renew |= was && !g.black; // after a loading screen
                 let before = std::mem::replace(&mut g.switching, yes(n.switching, &[]));
@@ -303,7 +307,10 @@ impl Reader {
                         self.silent = if silent && on { self.silent.saturating_add(1) } else if on { 0 } else { u32::MAX };
                         // a moment of silence while the station changes is none
                         let plays = on && self.silent < 3;
-                        if !plays && self.tells_radio && (on || !yes(n.own_radio, &[])) {
+                        // its no counts once it has said yes, and in the first vehicle of a game, whose radio is still
+                        // off, when the state says the same: the station showed there without a sound
+                        let believed = self.tells_radio || matches!(state, Some(0 | 5));
+                        if !plays && believed && (on || !yes(n.own_radio, &[])) {
                             g.radio = OFF;
                         }
                     }
@@ -331,6 +338,8 @@ impl Reader {
                     }
                     g.interior_name = unsafe { (&raw const name.0[0]).read_volatile() } as i64;
                 }
+                // a club has other music in another room
+                g.room = if g.interior > 0 { call(n.room, &ped).map_or(0, |r| i64::from(r[0] as u32)) } else { 0 };
                 if let Some([c, d]) = *seat {
                     // 1000 when new, below 0 when it burns
                     let engine = call(n.engine, &[c, d]).map(|r| f32::from_bits(r[0] as u32)).filter(|v| v.is_finite());
@@ -529,6 +538,27 @@ pub mod tests {
         // what the player carries still plays
         LISTENS.set(1);
         assert!(now(1, 0));
+    }
+
+    /// The first vehicle of a game with its radio off: the game had not said of any that it is on, so its no did not count.
+    #[test]
+    fn a_radio_that_was_never_on_is_off() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.state = || STATE.get();
+        reader.step(&host);
+        let mut now = |on: i32, listens: i32, state: Option<i64>| {
+            (INSIDE.set(1), CAR_RADIO.set(on), LISTENS.set(listens), STATE.set(state));
+            (0..ORDER.len() * 2).map(|_| reader.step(&host).unwrap()).last().unwrap().radio_on()
+        };
+        assert_eq!([now(0, 0, Some(0)), now(0, 0, Some(5)), now(0, 0, Some(0))], [false; 3]);
+        // what the player carries plays all the same, and the radio once it is switched on
+        assert_eq!([now(0, 1, Some(0)), now(0, 0, Some(0)), now(1, 0, Some(2)), now(0, 0, Some(0))], [true, false, true, false]);
+        // where the state cannot be read a game that never says yes is not believed, as before
+        let mut other = Reader::new(Natives::find(&host).0);
+        other.state = || None;
+        CAR_RADIO.set(0);
+        assert!((0..ORDER.len() * 3).filter_map(|_| other.step(&host)).last().unwrap().radio_on());
     }
 
     /// The first car of a game was parked with its radio on: its station showed for 15 seconds, and nothing was to be

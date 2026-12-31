@@ -54,7 +54,7 @@ impl Show {
         self.director.stage.plays(now, game.left, game.length);
         self.director.stage.hear(now, heard, self.director.beat.live, &tune);
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
-        let shown = dancing.map(|l| if game.radio_on() { l.clone() } else { l.evened() }.times(fx.sound_strength / 100.0));
+        let shown = dancing.map(|l| effects::equalized(game, fx, l));
         let dancing = shown.as_ref();
         let watch = fx.ambilight && fx.ambilight_at != Places::NONE && dancing.is_none();
         let screen = screen.filter(|_| watch);

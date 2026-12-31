@@ -566,6 +566,13 @@ pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
     equalizer_at(g, fx) != Places::NONE
 }
 
+/// What the equalizer shows of that sound. In the music of a club the bass is ten times as loud as all else, also as the
+/// game itself has it: the other lights would hardly move.
+pub fn equalized(g: &Game, fx: &Settings, levels: &Levels) -> Levels {
+    let balanced = if g.radio_on() { fx.sound_balanced } else { fx.sound_balanced_clubs };
+    if balanced { levels.evened() } else { levels.clone() }.times(fx.sound_strength / 100.0)
+}
+
 /// Whether the lights dance right now.
 pub fn sound_on(g: &Game, fx: &Settings, levels: &Levels, t: f64) -> bool {
     if !sound_wanted(g, fx) {
@@ -613,6 +620,11 @@ pub fn radio_wanted(g: &Game, fx: &Settings) -> bool {
 /// Whether to listen to the radio itself, and not to all the PC plays.
 pub fn only_radio(g: &Game, fx: &Settings) -> bool {
     fx.sound_music_only && g.radio_on() && (sound_wanted(g, fx) || radio_wanted(g, fx))
+}
+
+/// The music of the club to listen to, and not to all the PC plays.
+pub fn only_club(g: &Game, fx: &Settings) -> Option<crate::game::Music> {
+    g.club_music().filter(|_| fx.sound_music_only && !g.radio_on() && sound_wanted(g, fx))
 }
 
 fn station_hue(g: &Game) -> f64 {

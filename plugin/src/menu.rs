@@ -123,7 +123,9 @@ static PAGES: [Page; 7] = [
         switch("sound_indoors", ["Clubs: music", "Clubs: Musik"], ["When a club plays music, these lights show it: bars on the keyboard, brightness on the others.", "Wenn in einem Club Musik läuft, zeigen diese Lichter sie: Balken auf der Tastatur, Helligkeit auf den anderen."]),
         switch("club_here", ["This place is a club", "Hier ist ein Club"], ["For a bar or club with music that the mod does not know. Go inside and switch it on here: from then on the lights follow the music there.", "Für eine Bar oder einen Club mit Musik, den die Mod nicht kennt. Geh hinein und schalte es hier ein: Ab dann folgen die Lichter dort der Musik."]),
         level("sound_strength", 50, ["Sensitivity", "Empfindlichkeit"], ["How high the bars of the music go, in clubs and with the radio. 100 % is as it was measured.", "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio. 100 % ist wie gemessen."]),
-        choice("sound_music_only", &[("true", ["Music only", "Nur Musik"]), ("false", ["All PC sounds", "Alle Töne des PCs"])], ["Listen to", "Hören auf"], ["Music only: the game's radio alone, and in clubs all that is heard there. All sounds: engines, shots and other programs count as well.", "Nur Musik: das Radio des Spiels, und in Clubs alles, was dort zu hören ist. Alle Töne: auch Motoren, Schüsse und andere Programme."]),
+        switch("sound_balanced", ["Radio: balanced", "Radio: ausgeglichen"], ["With the radio. The mids and the treble go up to the top as well, which the bass would hide. Off: the bass leads.", "Beim Radio. Auch Mitten und Höhen reichen bis oben, die der Bass sonst überdeckt. Aus: Der Bass führt."]),
+        switch("sound_balanced_clubs", ["Clubs: balanced", "Clubs: ausgeglichen"], ["In clubs. The mids and the treble go up to the top as well, which the bass would hide. Off: the bass leads.", "In Clubs. Auch Mitten und Höhen reichen bis oben, die der Bass sonst überdeckt. Aus: Der Bass führt."]),
+        choice("sound_music_only", &[("true", ["Music only", "Nur Musik"]), ("false", ["All PC sounds", "Alle Töne des PCs"])], ["Listen to", "Hören auf"], ["Music only: the game's radio, and in clubs their music, without shots, voices or other programs. In a place you added all that is heard there. All sounds: everything the PC plays.", "Nur Musik: das Radio des Spiels, in Clubs deren Musik, ohne Schüsse, Stimmen oder andere Programme. An Orten, die du hinzugefügt hast, alles dort. Alle Töne: alles, was der PC spielt."]),
     ] },
     Page { name: ["Stations", "Sender"], lines: &[
         choice("tune_for", &[("music", ["All with music", "Alle mit Musik"]), ("talk", ["All with talk", "Alle mit Gesprächen"]), ("own", ["The one that plays", "Der jetzt läuft"])], ["Set it for", "Einstellen für"], ["What the lines below are for. Talk: WKTT, The Wipe and the podcasts. What you set for one station counts instead of what its group has.", "Wofür die Zeilen darunter gelten. Gespräche: WKTT, The Wipe und die Podcasts. Was du für einen Sender einstellst, gilt statt dem seiner Gruppe."]),
@@ -498,7 +500,7 @@ impl Menu {
         let value = self.set.get(line.key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v);
         match line.kind {
             // switched off for both in the .ini
-            Kind::Switch if line.key.starts_with("sound_") && line.key != "sound_music_only" && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
+            Kind::Switch if line.key.starts_with("sound_") && !["sound_music_only", "sound_balanced", "sound_balanced_clubs"].contains(&line.key) && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
             Kind::Switch if line.key == "club_here" => match self.here {
                 None => Shown::Text(["OUTSIDE", "DRAUSSEN"][usize::from(german(data))].into()),
                 Some(here) if CLUBS.contains(&here) => Shown::Text(["KNOWN", "BEKANNT"][usize::from(german(data))].into()),
@@ -1330,9 +1332,9 @@ mod tests {
         // each light has one of three, and what was just chosen shows at once
         (menu.page, menu.line, menu.tabs) = (2, 0, false);
         menu.set.clear();
-        let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_music_only": false}});
+        let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_balanced": true, "sound_balanced_clubs": true, "sound_music_only": false}});
         let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
-        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Choice(1)]);
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Switch(true), Shown::Switch(true), Shown::Choice(1)]);
         assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
         assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
         assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
