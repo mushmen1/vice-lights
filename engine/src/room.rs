@@ -42,7 +42,7 @@ pub trait Bridge: Send + Sync {
     fn blink(&self, light: &str) -> Result<(), String> {
         let lights = [light.to_string()];
         self.remember("test", &lights)?;
-        self.set(&lights, &Look { color: [255, 60, 160], level: 255.0, seconds: 0.0, fire: false, flash: true }, None, false)?;
+        self.set(&lights, &Look { color: [255, 60, 160], level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None }, None, false)?;
         std::thread::sleep(Duration::from_millis(1200));
         self.restore("test")
     }
@@ -69,7 +69,7 @@ fn differs(new: &Look, old: Option<&Look>) -> bool {
     if new.fire {
         return false; // the lamp plays it by itself
     }
-    new.color.iter().zip(old.color).any(|(a, b)| a.abs_diff(b) > 10) || (new.level - old.level).abs() > (old.level * 0.08).max(5.0)
+    new.shades != old.shades && new.shades.is_some() || new.color.iter().zip(old.color).any(|(a, b)| a.abs_diff(b) > 10) || (new.level - old.level).abs() > (old.level * 0.08).max(5.0)
 }
 
 fn place(looks: &Looks, name: &str) -> Option<Look> {
@@ -311,7 +311,18 @@ impl Hand {
         let fire = if look.fire { lights.iter().map(|l| self.fire.get(l)).collect::<Option<Vec<_>>>().map(|f| f[0].clone()) } else { None };
         let bright = self.store.get()["effects"]["room_brightness"].as_f64().unwrap_or(100.0) / 100.0;
         let stop = fire.is_none() && self.sent.get(p).is_some_and(|s| s.fire);
-        self.bridge.set(&lights, &Look { level: look.level * bright, ..look }, fire.as_deref(), stop)?;
+        // Those with the same colour go together
+        let mut groups: Vec<(Look, Vec<String>)> = vec![];
+        for (n, light) in lights.iter().enumerate() {
+            let own = Look { level: look.level * bright, ..look.lamp(n) };
+            match groups.iter_mut().find(|g| g.0.color == own.color) {
+                Some(group) => group.1.push(light.clone()),
+                None => groups.push((own, vec![light.clone()])),
+            }
+        }
+        for (own, lights) in &groups {
+            self.bridge.set(lights, own, fire.as_deref(), stop)?;
+        }
         self.sent.insert(p, Look { fire: fire.is_some(), ..look });
         self.sent_at.insert(p, now);
         if look.flash {
@@ -380,11 +391,68 @@ mod tests {
 
     #[test]
     fn only_what_the_eye_notices_is_sent() {
-        let look = Look { color: [100, 100, 100], level: 100.0, seconds: 1.0, fire: false, flash: false };
+        let look = Look { color: [100, 100, 100], level: 100.0, seconds: 1.0, fire: false, flash: false, shades: None };
         assert!(differs(&look, None));
         assert!(!differs(&Look { level: 107.0, color: [110, 100, 100], ..look }, Some(&look)));
         assert!(differs(&Look { level: 109.0, ..look }, Some(&look)) && differs(&Look { color: [111, 100, 100], ..look }, Some(&look)));
         let fire = Look { fire: true, ..look };
         assert!(differs(&fire, Some(&look)) && !differs(&Look { level: 0.0, ..fire }, Some(&fire)));
+    }
+
+    /// A room without lamps, that writes down what it is told.
+    #[derive(Default)]
+    struct Paper(Mutex<Vec<(Vec<String>, [u8; 3])>>);
+    impl Bridge for Paper {
+        fn prefix(&self) -> &'static str {
+            "light."
+        }
+        fn marker(&self) -> &'static str {
+            "room-active"
+        }
+        fn ready(&self) -> bool {
+            true
+        }
+        fn lights(&self) -> Result<Vec<Value>, String> {
+            Ok(vec![])
+        }
+        fn remember(&self, _: &str, _: &[String]) -> Result<(), String> {
+            Ok(())
+        }
+        fn restore(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn set(&self, lights: &[String], look: &Look, _: Option<&str>, _: bool) -> Result<(), String> {
+            lock(&self.0).push((lights.to_vec(), look.color));
+            Ok(())
+        }
+        fn off(&self, _: &str) -> Result<bool, String> {
+            Ok(false)
+        }
+    }
+
+    /// Many lamps at one place: each has a colour of the station, those with the same go together. Anything else is one
+    /// colour for all of them, as before.
+    #[test]
+    fn many_lamps_share_the_colours_of_a_station() {
+        const COLORS: [[u8; 3]; 3] = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+        let folder = std::env::temp_dir().join(format!("vice-lights-lamps-{}", std::process::id()));
+        let store = Arc::new(Store::open(folder.clone(), vec![]));
+        store.update(&serde_json::json!({"lights": ["light.a", "light.b", "light.c", "light.d"], "roles": {"left": ["light.a", "light.b", "light.c", "light.d"]}})).unwrap();
+        let paper = Arc::new(Paper::default());
+        let mut hand = Hand::new(paper.clone(), store);
+        let (flashes, status) = (Mutex::default(), Mutex::default());
+        let mut sent = |look: Look| {
+            let pause = hand.step(Some(Looks { left: Some(look), ..Looks::default() }), &flashes, 1.0, &status).unwrap();
+            (std::mem::take(&mut *lock(&paper.0)), pause)
+        };
+        let plain = Look { color: COLORS[1], level: 200.0, seconds: 1.0, fire: false, flash: false, shades: None };
+        let names = |all: &[&str]| all.iter().map(|n| format!("light.{n}")).collect::<Vec<_>>();
+        let (told, pause) = sent(Look { shades: Some((&COLORS, 1.0)), ..plain });
+        assert_eq!(told, [(names(&["a", "d"]), COLORS[1]), (names(&["b"]), COLORS[2]), (names(&["c"]), COLORS[0])]);
+        assert!((pause - 4.0 / MAX_PER_SECOND).abs() < 1e-9); // no more than a bridge takes
+        assert!(sent(Look { shades: Some((&COLORS, 1.0)), ..plain }).0.is_empty()); // nothing new
+        assert_eq!(sent(Look { shades: Some((&COLORS, 2.0)), color: COLORS[2], ..plain }).0.len(), 3);
+        assert_eq!(sent(plain).0, [(names(&["a", "b", "c", "d"]), COLORS[1])]);
+        let _ = std::fs::remove_dir_all(folder);
     }
 }

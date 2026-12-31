@@ -281,9 +281,9 @@ const DE = {
   "The equalizer, as it plays in a club.": "Der Equalizer, wie er in einem Club spielt.",
   "The lights listen to": "Die Lichter hören auf",
   "The same movement, always at the same speed": "Dieselbe Bewegung, immer gleich schnell",
-  "The station's two colours, brighter and darker with the sound": "Die zwei Farben des Senders, mit dem Ton heller und dunkler",
-  "The picture of the station. F7 to F12 show how far the song is": "Das Bild des Senders. F7 bis F12 zeigen, wie weit der Song ist", "The station's two colours, moving in its own style": "Die zwei Farben des Senders, auf seine Art bewegt",
-  "The station's two colours, which change slowly": "Die zwei Farben des Senders, die langsam wechseln",
+  "The colours of the station, brighter and darker with the sound": "Die Farben des Senders, mit dem Ton heller und dunkler",
+  "The picture of the station. F7 to F12 show how far the song is": "Das Bild des Senders. F7 bis F12 zeigen, wie weit der Song ist", "The colours of the station, moving in its own style": "Die Farben des Senders, auf seine Art bewegt",
+  "The colours of the station, which change slowly": "Die Farben des Senders, die langsam wechseln",
   "What your lights show when music plays in the game. The menu in the game has the same choices.": "Was deine Lichter zeigen, wenn im Spiel Musik läuft. Im Menü im Spiel stehen dieselben Möglichkeiten.",
   "When a club plays music": "Wenn in einem Club Musik läuft",
   "When the radio plays": "Wenn das Radio läuft",
@@ -470,7 +470,7 @@ const DE = {
   "Midday": "Mittag", "Ceiling and floor show the sky at noon, the lamps a touch of pink and cyan.": "Decke und Boden zeigen den Himmel am Mittag, die Lampen einen Hauch Pink und Cyan.",
   "Sunset in Vice City": "Sonnenuntergang in Vice City", "The ceiling turns orange, then pink.": "Die Decke wird orange, dann pink.",
   "Neon night": "Neonnacht", "Dark blue ceiling, pink on the left, cyan on the right.": "Dunkelblaue Decke, Pink links, Cyan rechts.",
-  "Driving, radio on": "Fahren mit Radio", "The lamps take the station's two colours. The floor is the speedometer: teal means slow.": "Die Lampen nehmen die zwei Farben des Senders an. Der Boden ist der Tacho: Türkis heißt langsam.",
+  "Driving, radio on": "Fahren mit Radio", "The lamps take the colours of the station. The floor is the speedometer: teal means slow.": "Die Lampen nehmen die Farben des Senders an. Der Boden ist der Tacho: Türkis heißt langsam.",
   "Faster": "Schneller", "The floor goes from teal over yellow towards red.": "Der Boden wandert von Türkis über Gelb Richtung Rot.",
   "Sound mode: the lights dance to the radio": "Sound-Modus: die Lichter tanzen zum Radio", "Bass on the floor, the two stereo sides on the lamps, treble on the ceiling. The PC shows the bands from low to high.": "Bass am Boden, die beiden Stereoseiten auf den Lampen, Höhen an der Decke. Der PC zeigt die Bänder von tief nach hoch.",
   "Top speed, another station": "Höchsttempo, anderer Sender", "The floor is red. A new station brings new colours on the lamps.": "Der Boden ist rot. Ein neuer Sender bringt neue Farben auf die Lampen.",
@@ -512,7 +512,7 @@ const NOTES = {
   "Midday": "Ceiling and floor show the sky at noon, the lamps a touch of pink and cyan.",
   "Sunset in Vice City": "The ceiling turns orange, then pink.",
   "Neon night": "Dark blue ceiling, pink on the left, cyan on the right.",
-  "Driving, radio on": "The lamps take the station's two colours. The floor is the speedometer: teal means slow.",
+  "Driving, radio on": "The lamps take the colours of the station. The floor is the speedometer: teal means slow.",
   "Faster": "The floor goes from teal over yellow towards red.",
   "Sound mode: the lights dance to the radio": "Bass on the floor, the two stereo sides on the lamps, treble on the ceiling. The PC shows the bands from low to high.",
   "Top speed, another station": "The floor is red. A new station brings new colours on the lamps.",
@@ -843,7 +843,7 @@ function draw() {
   for (const e of $$("[data-music]")) {
     const p = e.dataset.music, now = m.bars.includes(p) ? (p === "keyboard" ? "bars" : "bright") : m.station.includes(p) ? "station" : "none";
     if (e !== document.activeElement || e.value !== now && !saving) e.value = now;
-    $("#says-" + p).textContent = t(!there[p] ? "You have no light here yet" : now === "station" ? (["sky", "lamps", "floor"].includes(p) ? fx.radio_live ? "The station's two colours, brighter and darker with the sound" : "The station's two colours, which change slowly"  : p === "keyboard" && !fx.calm && fx.gradient ? "The picture of the station. F7 to F12 show how far the song is" : "The station's two colours, moving in its own style") : now === "none" ? "Shows the rest of the game: time of day, speed, rain" : HEARS[p]);
+    $("#says-" + p).textContent = t(!there[p] ? "You have no light here yet" : now === "station" ? (["sky", "lamps", "floor"].includes(p) ? fx.radio_live ? "The colours of the station, brighter and darker with the sound" : "The colours of the station, which change slowly"  : p === "keyboard" && !fx.calm && fx.gradient ? "The picture of the station. F7 to F12 show how far the song is" : "The colours of the station, moving in its own style") : now === "none" ? "Shows the rest of the game: time of day, speed, rain" : HEARS[p]);
   }
   for (const b of $$("[data-choice]")) { const [k, on] = b.dataset.choice.split(" "), chosen = fx[k] === (on === "1"); b.setAttribute("aria-pressed", chosen); if (chosen) $("#says-" + k).textContent = t(k === "radio_live" && fx.calm && on === "1" ? '"No flashes" is on, so the stations keep a slow pace of their own.' : CHOICES[k][on === "1" ? 0 : 1][1]); }
   for (const e of $$("[data-where]")) {

@@ -173,14 +173,23 @@ pub struct Look {
     pub fire: bool,
     /// Over in a moment: it must be sent, and at once, however busy the bridge is.
     pub flash: bool,
+    /// Several lamps at one place have a colour each: the next of these, from this one on. `color` is the first lamp's.
+    pub shades: Option<(&'static [Rgb], f64)>,
+}
+
+impl Look {
+    /// What the lamp of this number at its place shows, from 0.
+    pub fn lamp(&self, n: usize) -> Self {
+        Self { color: self.shades.map_or(self.color, |(colors, from)| station::between(colors, from + n as f64)), ..*self }
+    }
 }
 
 fn look(color: Rgb, level: f64, seconds: f64) -> Option<Look> {
-    Some(Look { color, level, seconds, fire: false, flash: false })
+    Some(Look { color, level, seconds, fire: false, flash: false, shades: None })
 }
 
 fn flash(color: Rgb) -> Option<Look> {
-    Some(Look { color, level: 255.0, seconds: 0.0, fire: false, flash: true })
+    Some(Look { color, level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None })
 }
 
 /// A look for each place in the room. A place without one is not ours right now and gets its own light back.
@@ -200,7 +209,7 @@ impl Looks {
 
     /// Off, wherever something showed.
     pub(crate) fn black(mut self) -> Self {
-        self.each().into_iter().flatten().for_each(|look| *look = Look { color: BLACK, level: 0.0, seconds: 0.3, fire: false, flash: false });
+        self.each().into_iter().flatten().for_each(|look| *look = Look { color: BLACK, level: 0.0, seconds: 0.3, fire: false, flash: false, shades: None });
         self
     }
 
@@ -615,7 +624,7 @@ fn sound_hue(g: &Game, t: f64) -> f64 {
     if g.radio_on() { station_hue(g) } else { (t / 40.0) % 1.0 }
 }
 
-/// A colour of the equalizer, `step` of the way around: between the two of a station that is known.
+/// A colour of the equalizer, `step` of the way around: through those of a station that is known.
 fn tone(g: &Game, t: f64, step: f64) -> Rgb {
     match station::playing(g).filter(|_| g.radio_on()) {
         Some(station) => station.color(0.5 - 0.5 * (2.0 * PI * step / 0.7).cos(), t),
@@ -886,18 +895,20 @@ impl Director {
         };
         // pink on the left, cyan on the right
         add(fx.neon && night, fx.neon_at, Places::LAMPS, pair([0.90, 0.87, 0.83, 0.87][drift], [0.50, 0.53, 0.58, 0.53][drift], 170.0), Paint::Neon);
-        // every station has its own pair of colours
+        // every station has its own colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         let known = station::playing(g);
         add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
-            // The lamps drift between the two. With the music they get brighter and darker as well, in six steps: small
+            // Each lamp has one of its colours, and goes on to the next every twelve seconds, in four steps: with two
+            // lamps all of them are seen as well. With the music they get brighter and darker too, in six steps: small
             // changes send nothing
-            let k = [0.0, 0.15, 0.3, 0.15][drift];
+            let (n, since) = ((t / 12.0).floor() % station.colors.len() as f64, t.rem_euclid(12.0));
+            let on = n + [0.0, 0.35, 0.65, 0.85][(since - 8.0).max(0.0) as usize];
             let live = self.beat.live;
             let level = 190.0 * (1.0 - live * 0.8 * (1.0 - (5.0 * station.follows(&self.beat)).round_ties_even() / 5.0));
-            let part = |k: f64| look(station.color(k, (t / 6.0).trunc() * 6.0), level.round_ties_even(), if live > 0.0 { 0.15 } else { 4.0 });
-            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(k), right: part(1.0 - k), sky: part(k), floor: part(1.0 - k) }, Paint::Station(station, self.beat));
+            let part = |place: f64| Some(Look { shades: Some((station.colors, on + place)), ..look(BLACK, level.round_ties_even(), if live > 0.0 { 0.15 } else { 2.0 })? }.lamp(0));
+            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(0.0), right: part(1.0), sky: part(2.0), floor: part(3.0) }, Paint::Station(station, self.beat));
         }
         // Blue all around, white clouds in the pattern. Only a vehicle in the air counts: under a boat the ground is deep
         let color = if night { [15, 60, 190] } else { [60, 160, 255] };
@@ -948,7 +959,7 @@ impl Director {
             always(true, fx.jump_at, Places::ROOM, Looks { floor: look([40, 110, 255], 60.0, fade), ..Looks::all(look(rise, 255.0, fade)) }, Paint::Jump(since));
         }
         let color = mix([255, 60, 0], [255, 150, 20], wave((t / 0.6).trunc() * 2.4));
-        let flicker = Some(Look { color, level: 220.0, seconds: 0.5, fire: true, flash: false });
+        let flicker = Some(Look { color, level: 220.0, seconds: 0.5, fire: true, flash: false, shades: None });
         always(fx.fire && g.fire, fx.fire_at, Places::ROOM, Looks { sky: look([255, 70, 0], 200.0, 0.4), floor: look([255, 30, 0], 200.0, 0.4), left: flicker, right: flicker }, Paint::Fire);
         let since = t - alerts.blast_at;
         let cool = (since / paint::BLAST_SECONDS * 4.0).trunc() / 4.0; // in steps, for the bridge

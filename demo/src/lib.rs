@@ -232,7 +232,7 @@ mod tests {
         assert!(with(|d| d.shared.lights[..2].iter().any(|l| l.iter().any(|v| *v > 0.0))));
         // time stands still for the bridge while it is busy
         let mut room = Room::default();
-        let look = |r| Look { color: [r, 0, 0], level: 255.0, seconds: 0.1, fire: false, flash: false };
+        let look = |r| Look { color: [r, 0, 0], level: 255.0, seconds: 0.1, fire: false, flash: false, shades: None };
         let mut changes = 0;
         for i in 0..200 {
             let l = Some(look(if i % 2 == 0 { 255 } else { 0 }));
