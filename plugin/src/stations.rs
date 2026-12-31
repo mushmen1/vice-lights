@@ -30,7 +30,7 @@ const RADIO_OF: (usize, [u8; 78]) = (0x64_3E10, [
 /// What is known of a station that is no station of the wheel.
 const NOT_KNOWN: &str = "not known";
 
-fn name(radio: i64) -> &'static str {
+pub fn name(radio: i64) -> &'static str {
     if radio == PLAYER { "the phone's player" } else { find(radio).map_or(NOT_KNOWN, |s| s.name) }
 }
 

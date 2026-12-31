@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v68, based on 0.9.35
+## Unofficial variant v90, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -15,36 +15,43 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 **Radio**
 - On a keyboard every radio station of the wheel has a picture of its own. It fills all the keys. It follows all of the music, the bass, the middle and the treble, or the voices on the two stations where people talk: a wall of flames on V-Rock, palms before a low sun on Vice City FM, a skull whose eyes burn with the drums on The Chamber 106.6, a skyline of neon on VCRR, and so on. WKTT is the flag of the USA, and its stars go with the voice. A glass of beer fills up before the flag on the radio of the Mud Club.
-- On the mouse, the other lights of the PC and the lamps every station has the main colours of its picture, two to six of them, and a way to move of its own. A keyboard shows them only with "No flashes", and plain with "Moving patterns on the PC lights" switched off. The mouse shows the flag for WKTT as well.
+- On the mouse, the other lights of the PC and the lamps every station has the main colours of its picture, two to six of them, and a way to move of its own. A keyboard shows them only in "No-flash mode", and plain with "PC animations" switched off. The mouse shows the flag for WKTT as well.
 - Each lamp of a room has one of these colours and goes on to the next every twelve seconds, so two lamps show all of them in turn. Several lamps at one place have a colour each.
 - Each of the five podcasts has a picture that goes with the voices: a crown (Drunk Kings), a heart, a ring and a knife (F*ck, Marry, Murder), an old film (Vice City True Stories), three figures (Final Act) and the doors of a shelter that are shut when the episode is over (The Safe Trap). The Sniper of La Perle has painted panels. As long as the game does not say what plays, a microphone shows.
-- A new song sends one soft wave from the middle to both edges of the keyboard and the mouse, in the colours of the station. Not for anything shorter than a minute, and not with "No flashes".
+- A new song sends one soft wave from the middle to both edges of the keyboard and the mouse, in the colours of the station. Not for anything shorter than a minute, and not in "No-flash mode".
 - F7 to F12 fill up while a song or an episode plays, in the colours of the station. Not for anything shorter than a minute either.
 - The pictures and the colours move with the station's own sound, or at a fixed rhythm.
 - Also in headphones on foot, and not while the radio of the vehicle is off.
 - How the stations move and how bright they are can be set: for all with music, for all with talk, and for each station by itself. Bass, voices, treble, background noise, reaction, speed and brightness, on the settings page and on a page "Stations" of the menu in the game.
 - The strength of the wave can be set, 0 for none, and the song on F7 to F12 switched off.
-- "Listen to": music only, which is the radio without engines and shots, or all sounds of the PC.
+- "Audio source": music only, which is the radio of the game or the music of the club without engines, shots, voices and other programs, or all sounds of the PC.
+- "Balanced radio equalizer": the mids and the treble reach the top as well. Off, the bass leads.
 
 **Music and clubs**
 - Each light shows what you choose while the radio plays: the station, the music as bars or brightness, or nothing. On the settings page and on a page "Music" of the menu in the game.
-- Five clubs are known: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret and The Rusty Anchor. The lights follow what is heard there, with places of their own.
-- "This place is a club", on the page "Music" of the menu in the game: go into a bar the mod does not know and switch it on, and the lights follow the music there from then on.
-- "Sensitivity", 50 to 200 percent: how high the bars of the music go.
+- Six clubs are known: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret, The Rusty Anchor and VYB, with places of their own for the equalizer.
+- With "Music only" the lights follow the music of the club itself. The game gives every club a hidden station, and the mod takes the sound of that one: no engines, shots or voices, no other club next door, and no other program of the PC.
+- In The Vault each floor has its music. Upstairs the cheers of the crowd and the smoke machines come under the same number as the music; the lights stay with the music.
+- The terrace of NINE1NINE belongs to the club, though it is outdoors for the game. The recording studio over the Jack of Hearts has its own song. In The Rusty Anchor the lights go on with the jukebox.
+- When a song goes over into the next the lights follow the louder one.
+- "Balanced club equalizer": the mids and the treble reach the top as well. Off, the bass leads.
+- "Set as club", on the page "Music" of the menu in the game: go into a bar the mod does not know and switch it on, and the lights follow the music there from then on.
+- "Equalizer gain", 50 to 200 percent: how high the bars of the music go.
 
 **Language and menu**
 - French, on the settings page and in the menu in the game.
-- Options in the menu can be clicked, and so can the bars for brightness and sensitivity.
+- Options in the menu can be clicked, and so can the bars for brightness and gain.
+- The names and the descriptions of the settings are written anew in English, German and French: what each one changes, and which lights it affects.
 
 ### Changed
 
 - Someone who installs this variant for the first time sees the station on the keyboard and the mouse, and the music on the other lights. Settings from before stay as they are.
-- The lights dance indoors only in the five clubs and in places added as a club. Before, any steady bass indoors would do, also at home.
-- In clubs the bars are evened out, so that the treble shows as well and loud hits reach the top.
+- The lights dance indoors only in the six clubs and in places added as a club. Before, any steady bass indoors would do, also at home.
+- "Music only" never listens to the whole PC in its place. If the sound of the game cannot be read, for example after an update of the game, the lights do not follow it, and the settings page and RadioCapture.log say so. Places added with "Set as club" are the exception: their music is not known, so all sounds count there.
 - The lowest row of the keyboard keeps the colour of the rest while the speedometer is not full. It was black.
 - At night the light indoors goes over "Neon nights". The neon stays outside.
 - The police lights and the green wave go by the stars on the screen, which end sooner than the game's own count.
-- The stations have a brightness of their own. "Game mood" no longer changes it. What was set there before is taken over for them once.
+- The stations have a brightness of their own. "Ambient brightness" no longer changes it. What was set there before is taken over for them once.
 - "The lights show now" in the menu names the station, the music or the light indoors.
 - The menu shows the version of this variant.
 
@@ -56,12 +63,14 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - The lights know at once that you get into a vehicle or out of it. With VISE it took up to half a minute: the mod waited for ViceHook to say so, and the ViceHook.dll that comes with VISE never does. The game itself is asked now, for the stars as well.
 - A station shows once the radio of the vehicle plays, not when it is only switched on. In a parked car it can be switched on already while nothing is to be heard, and the lights showed its station. The engine does not matter: with the radio playing and the engine off, the station stays. That a radio has a state of its own beside its switch was found by [c4k3ss](https://github.com/c4k3ss/GTA-VI-Spotify-Radio).
 - With "Music only" a station also waits until its sound comes.
+- In the first vehicle of a game, with its radio off, a station showed after 20 seconds without a sound. It stays away now.
 
 ### Log files
 
-- StarStates.log, RadioStations.log and RadioCapture.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
+- StarStates.log, RadioStations.log, RadioCapture.log and ClubMusic.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
 - RadioStations.log notes the stations, whether the radio is switched on and whether it plays, every song by its number and whether a wave went for it, and how long the lights take after you get into a vehicle.
 - RadioCapture.log has the time of day, and ends after 5000 lines. About clubs it notes something only indoors, or when something changes.
+- ClubMusic.log is about the six clubs only: the room, the height, which stations the game decodes there and how loud they are. No sound is recorded.
 
 ### Tested
 
@@ -70,20 +79,23 @@ Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer
 - **Seen in the game** (v41 to v48): 21 radio stations with the two colours each had then, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
 - **Seen in the game** (v61): the song on F7 to F12, the doors of The Safe Trap up to the alarm at the end, and the bars of the menu that can be clicked. On the settings page, the 16 sockets of a real Nollie 16CH.
 - **Seen in the game** (v65): a parked car with its radio switched on, where the lights waited nearly five seconds until it played, three minutes of radio with the engine off, the radio going out with the engine, about twenty changes of station, and the wave at a new song, after three advertisements that sent none. v66 has the same code for this, without the measurements that were in the log for it.
-- **Seen in the game** (v66): the light indoors over "Neon nights", and "This place is a club".
+- **Seen in the game** (v66): the light indoors over "Neon nights", and "Set as club".
+- **Seen in the game** (v83 to v89): the music of NINE1NINE with its terrace, The Vault on both floors, Jack of Hearts with its studio, Delights Cabaret and The Rusty Anchor with its jukebox; the equalizer with the radio, balanced and not; and a vehicle with its radio off. By the log 23 stations, each shown a tenth or two of a second after the change.
 - **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
-- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, a room with many lamps, the pictures of the Mud Club and The Sniper of La Perle, and the first start. Also three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, a room with many lamps, the pictures of the Mud Club and The Sniper of La Perle, and the first start. Also three stars and more, the bulbs of a room, "Equalizer gain", VYB, and the switch "Balanced club equalizer".
 
 ### Known gaps
 
+- VYB is only there during a mission, and was not tried.
+- The song of the studio was found by what else plays there: its station has no name that is known.
 - What plays for less than a minute counts as an advertisement or a jingle, and longer ones as a song: the game does not say which it is.
 - Whether the radio plays is read from the game's memory as well. Where that fails, its switch counts.
 - The podcasts, the wave and F7 to F12 need the game's answer about what plays. Through VISE it comes. Without it a podcast shows the microphone, and the wave and F7 to F12 stay away.
 - Worldwide FM plays one mix of two hours. F7 to F12 show how far that is, and no wave comes between its songs.
 - The podcasts are known by the sounds of build 1.0.2.1. Anything else in the media player shows as The Sniper of La Perle.
-- The Mud Club is in the open, so the music there is not followed on foot. Its station has a picture like the others. "This place is a club" does not help there: it needs an interior.
-- The stars, "Busted", the radio's own sound and the list of stations in the log read the memory of the game, at places that hold for build 1.0.2.1 only.
-- "Music only" is the one thing that also writes into the memory of the running game: one address, so that the sound of the radio passes through the mod, which copies it. The sound itself and the files of the game stay as they are. Nothing is written as long as "All PC sounds" is chosen.
+- The Mud Club is in the open, so the music there is not followed on foot. Its station has a picture like the others. "Set as club" does not help there: it needs an interior.
+- The stars, "Busted", the sound of the radio and of the clubs and the list of stations in the log read the memory of the game, at places that hold for build 1.0.2.1 only.
+- "Music only" is the one thing that also writes into the memory of the running game: one address, so that the sound of the radio and of the clubs passes through the mod, which copies it. The sound itself and the files of the game stay as they are. Nothing is written as long as "All PC sounds" is chosen.
 
 ## 0.9.35
 

@@ -11,6 +11,7 @@ mod key;
 mod menu;
 mod mouse;
 mod read;
+mod clubs;
 mod stations;
 mod stats;
 mod vicehook;
@@ -78,6 +79,7 @@ struct Plugin {
     heat: heat::Heat,
     /// What of the radio was noted.
     stations: stations::Stations,
+    clubs: clubs::Clubs,
     /// The effect and the shots last told to the log, and when.
     said: ((String, i64), Option<Instant>),
     /// The key of the menu was said once.
@@ -270,6 +272,7 @@ impl Plugin {
         self.menu.playing = vice_lights_core::station::playing(&game).filter(|_| game.radio_on()).map(|s| (s.name, vice_lights_core::tune::talks(s.name)));
         let logs = data["logs"] != false;
         vice_lights_engine::radio::LOGS.store(logs, std::sync::atomic::Ordering::Relaxed);
+        self.clubs.watch(&game, logs);
         if logs {
             self.stations.watch(&game);
             if let Some(reader) = &self.reader {
@@ -377,7 +380,7 @@ fn start(host: Host, hud: Option<hud::Hud>, slot: &mut Option<Plugin>) -> i32 {
     let share = Share::start(store.clone(), account, Box::new(now), Box::new(move |text| e2.note(text)));
     let data = store.get();
     let keys = key::Keys::watch(store.clone());
-    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), law: ([-2; 14], heat::Notes::NONE, -1), heat: heat::Heat::new(), stations: stations::Stations::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, greeted: false, disable: None });
+    *slot = Some(Plugin { host, tick, engine, keeper, share, new, store, since: 0.0, reader: None, stats: None, samples: 0, seen: false, told: Default::default(), law: ([-2; 14], heat::Notes::NONE, -1), heat: heat::Heat::new(), stations: stations::Stations::default(), clubs: Default::default(), said: Default::default(), keys, mouse: mouse::Mouse::watch(), hud, menu: menu::Menu::default(), hook: None, data, slow: None, bench: None, greeted: false, disable: None });
     vise::OK
 }
 

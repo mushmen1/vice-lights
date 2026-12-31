@@ -151,6 +151,11 @@ settings! {
     sound_music_only: bool = false,
     /// How high the bars go, in percent: 100 as they are measured.
     sound_strength: f64 = 100.0,
+    /// With the radio each band of the equalizer is measured by its own loudest. Off: all by the loudest of them, which is
+    /// the bass.
+    sound_balanced: bool = true,
+    /// The same in clubs.
+    sound_balanced_clubs: bool = true,
     /// Percent: how strong the wave of light is that a new song sends. 0: none.
     radio_wave: f64 = 80.0,
     /// F7 to F12 show how far the song is.

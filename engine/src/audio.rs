@@ -50,6 +50,9 @@ impl Switch {
     }
 }
 
+/// For the settings page.
+const NO_CAPTURE: &str = "The music of the game cannot be read, so the lights do not follow the radio and the clubs. The game may have been updated, or another mod is in the way: RadioCapture.log says why.";
+
 #[derive(Default)]
 struct Shared {
     switch: Switch,
@@ -76,8 +79,19 @@ impl Listener {
                 if !s.switch.wait() {
                     continue;
                 }
-                if s.radio.load(Ordering::Relaxed) && crate::radio::install() {
-                    listen_radio(&s, clock);
+                if s.radio.load(Ordering::Relaxed) {
+                    *lock(&s.levels) = Levels::default();
+                    if crate::radio::install().is_ok() {
+                        lock(&s.problem).clear();
+                        listen_radio(&s, clock);
+                    } else {
+                        // never the computer's sound in its place: the lights would dance, and nobody could tell that
+                        // the game's own sound does not come
+                        *lock(&s.problem) = NO_CAPTURE.into();
+                        while s.switch.wanted() && s.radio.load(Ordering::Relaxed) {
+                            s.switch.rest(Duration::from_millis(100));
+                        }
+                    }
                     *lock(&s.levels) = Levels::default();
                     continue;
                 }
@@ -163,8 +177,8 @@ fn listen_radio(s: &Shared, clock: Instant) {
 fn listen(source: &Loopback, s: &Shared, clock: Instant) -> Result<(), String> {
     let (mut left, mut right) = (vec![], vec![]);
     let every = (source.rate / 44100).max(1) as usize; // a studio device at 192 kHz: every fourth sample is enough
-    // the radio is wanted now: leave, unless it cannot be had here
-    while s.switch.wanted() && !(s.radio.load(Ordering::Relaxed) && crate::radio::install()) {
+    // until the radio is wanted
+    while s.switch.wanted() && !s.radio.load(Ordering::Relaxed) {
         let some = source.read(every, &mut left, &mut right)?;
         let now = clock.elapsed().as_secs_f64();
         if left.len() >= WINDOW {
@@ -236,5 +250,26 @@ impl Loopback {
 impl Drop for Loopback {
     fn drop(&mut self) {
         let _ = unsafe { self.client.Stop() };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_the_game_s_own_sound_nothing_else_is_listened_to() {
+        crate::radio::LOGS.store(false, Ordering::Relaxed);
+        let listener = Listener::start(Instant::now());
+        // this is not the game, as after an update of it
+        listener.want(true, false, true);
+        std::thread::sleep(Duration::from_millis(700));
+        assert_eq!((listener.problem().as_str(), crate::radio::sound()), (NO_CAPTURE, crate::radio::Sound::Never));
+        assert_eq!((listener.levels().bands, listener.levels().pure), (Levels::default().bands, false));
+        assert!(include_str!("index.html").matches(NO_CAPTURE).count() == 2, "the page has it in German and French");
+        // all sounds of the computer are wanted: that is something else
+        listener.want(true, false, false);
+        std::thread::sleep(Duration::from_millis(700));
+        assert_ne!(listener.problem(), NO_CAPTURE);
     }
 }

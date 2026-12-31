@@ -1031,6 +1031,46 @@ fn the_police_lights_end_with_the_chase() {
 
 /// Every station that is known has its colours and moves, by the clock or with what it plays.
 #[test]
+fn a_club_is_listened_to_alone_if_only_music_is_wanted() {
+    use vice_lights_core::effects::only_club;
+    use vice_lights_core::game::{CLUBS, Music::{Mixes, Station}};
+    let hearts = Game { interior: 7, interior_name: CLUBS[2], ..Game::NOON };
+    let fx = Settings { sound_music_only: true, ..Settings::default() };
+    // the numbers as they are in the game's own list of stations; those of the first two were heard and measured there
+    let plays = |club: i64, up: i64| only_club(&Game { interior_name: club, at: Some([-7_700, 4_700, up]), ..hearts }, &fx);
+    assert_eq!([plays(CLUBS[2], 36), plays(CLUBS[1], 44)], [Some(Station(0x231e_e310)), Some(Station(0xae41_bfee))]);
+    assert_eq!([plays(CLUBS[0], 36), plays(CLUBS[3], 76), plays(CLUBS[4], 41), plays(CLUBS[5], 57)], [0x131e_8287, 0xca57_d81c, 0x12db_f847, 0xa897_e6a1].map(|n| Some(Station(n))));
+    // the recording studio over the Jack of Hearts has its own song, and no other club has that studio
+    for (room, song) in [(0xe491_e00e, true), (0xf846_1f73, true), (0x549f_8a76, true), (0x5c07_24b2, false), (0xf5e6_32ab, false), (0, false)] {
+        assert_eq!(only_club(&Game { room, ..hearts }, &fx), Some(Station(if song { 0x5499_1618 } else { 0x231e_e310 })), "{room:#x}");
+        assert_eq!(only_club(&Game { room, interior_name: CLUBS[3], ..hearts }, &fx), Some(Station(0xca57_d81c)));
+    }
+    // The Vault: the dance floor upstairs has its own booth, the stairs are between the two
+    assert_eq!([28, 84, 85, 126].map(|up| plays(CLUBS[1], up)), [Some(Station(0xae41_bfee)), Some(Station(0xae41_bfee)), Some(Mixes), Some(Mixes)]);
+    // and downstairs until it is known where the player is
+    assert_eq!(only_club(&Game { interior_name: CLUBS[1], ..hearts }, &fx), Some(Station(0xae41_bfee)));
+    // VYB is known by where it is as well, if its name should be another
+    let hotel = Game { interior_name: 5, at: Some([20_000, 11_590, 57]), ..hearts };
+    assert_eq!((only_club(&hotel, &fx), hotel.in_club()), (Some(Station(0xa897_e6a1)), true));
+    assert!(!Game { interior: 0, ..hotel }.in_club() && !Game { at: Some([21_000, 11_590, 57]), ..hotel }.in_club());
+    // the terrace of NINE1NINE is outdoors for the game: where somebody stood on it, and not the street below, the
+    // pavement in front, a roof above, a helicopter, or while nobody knows where the player is
+    let out = |at: Option<[i64; 3]>| Game { interior: 0, interior_name: 0, at, ..hearts };
+    for (x, y) in [(-6_834, 4_659), (-6_800, 4_806), (-6_719, 4_647), (-6_844, 4_640), (-6_858, 4_840), (-6_769, 4_836), (-6_745, 4_779)] {
+        assert_eq!((only_club(&out(Some([x, y, 76])), &fx), out(Some([x, y, 76])).in_club()), (Some(Station(0x131e_8287)), true));
+        assert!([32, 36, 126].iter().all(|up| !out(Some([x, y, *up])).in_club()));
+        assert!(!Game { vehicle: true, ..out(Some([x, y, 76])) }.in_club());
+    }
+    assert!([None, Some([-6_582, 4_798, 32]), Some([-6_458, 4_958, 76])].iter().all(|at| !out(*at).in_club()));
+    assert_eq!(only_club(&out(Some([-6_800, 4_806, 76])), &Settings { sound_indoors: false, ..fx.clone() }), None);
+    // all sounds are wanted, or none at all; a club the player has named, its music is not known; the street; headphones on
+    let radio = vice_lights_core::station::hash("radio_wktt");
+    assert_eq!(only_club(&hearts, &Settings::default()).or(only_club(&hearts, &Settings { sound_indoors: false, ..fx.clone() })), None);
+    assert_eq!(only_club(&Game { interior_name: 5, own_club: true, ..hearts }, &fx).or(only_club(&Game { interior: 0, ..hearts }, &fx)), None);
+    assert_eq!(only_club(&Game { headphones: true, radio, ..hearts }, &fx), None);
+}
+
+#[test]
 fn stations_move_with_what_they_play() {
     use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{Moves, STATIONS}};
     use vice_lights_core::effects::radio_wanted as effects_radio;
@@ -1520,4 +1560,34 @@ fn every_colour_of_a_station_is_seen() {
         assert!(s.flag || s.moves == Moves::Rainbow || seen.iter().all(|n| *n == [true; 2]), "{} {seen:?}", s.name);
         assert!(lamps.iter().all(|n| *n == [true; 2]), "{} {lamps:?}", s.name);
     }
+}
+
+/// The bass is far louder than all else in the music of a club: every light is to move all the same.
+#[test]
+fn the_equalizer_is_balanced_as_chosen_for_clubs_and_for_the_radio() {
+    use vice_lights_core::effects::equalized;
+    use vice_lights_core::game::CLUBS;
+    use vice_lights_core::sound::{Levels, WINDOW};
+    let tau = std::f64::consts::TAU;
+    let song = |t: f64| 0.3 * (tau * 65.0 * t).sin() * (-(t % 0.5) * 18.0).exp() + 0.02 * (tau * 4000.0 * t).sin() * (-((t + 0.25) % 0.5) * 30.0).exp();
+    let club = Game { interior: 7, interior_name: CLUBS[0], ..Game::NOON };
+    let drive = Game { vehicle: true, radio: vice_lights_core::station::hash("radio_wktt"), ..Game::NOON };
+    let (on, off) = (Settings { sound_music_only: true, ..Settings::default() }, Settings { sound_music_only: true, sound_balanced: false, ..Settings::default() });
+    let bass = Settings { sound_music_only: true, sound_balanced_clubs: false, ..Settings::default() };
+    let mut levels = Levels::default();
+    let mut top = [[0.0f64; 2]; 6];
+    for window in 0..(20 * 48000 / WINDOW) {
+        let at = |i: usize| (window * WINDOW + i) as f64 / 48000.0;
+        let side: Vec<f64> = (0..WINDOW).map(|i| song(at(i))).collect();
+        levels.pure = true; // the game's own sound
+        levels.feed(&side, &side, 48000.0, at(WINDOW), false);
+        if at(0) > 10.0 {
+            for (top, (g, fx)) in top.iter_mut().zip([(&club, &on), (&club, &off), (&drive, &on), (&drive, &bass), (&drive, &off), (&club, &bass)]) {
+                let shown = equalized(g, fx, &levels);
+                *top = [top[0].max(shown.bands[0].max(shown.bands[1])), top[1].max(shown.bands[6])];
+            }
+        }
+    }
+    assert!(top.iter().all(|t| t[0] > 0.9), "bass {top:?}");
+    assert!(top[..4].iter().all(|t| t[1] > 0.9) && top[4..].iter().all(|t| t[1] < 0.2), "treble {top:?}"); // each by its own switch
 }

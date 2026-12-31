@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 
 pub const BANDS: usize = 8;
 /// Hz; the bands are the gaps between them.
-const EDGES: [f64; BANDS + 1] = [40.0, 90.0, 180.0, 350.0, 700.0, 1400.0, 2800.0, 5600.0, 12000.0];
+pub const EDGES: [f64; BANDS + 1] = [40.0, 90.0, 180.0, 350.0, 700.0, 1400.0, 2800.0, 5600.0, 12000.0];
 /// Samples per look: 21 ms at 48 kHz, enough for a 47 Hz bass line.
 pub const WINDOW: usize = 1024;
 /// Below this, a level is noise, not music.
@@ -51,7 +51,7 @@ fn fft(values: &[f64]) -> Vec<(f64, f64)> {
 }
 
 /// Loudness of each band of one window of samples (-1 to 1), not yet scaled to 0 to 1.
-fn bands(mono: &[f64], rate: f64) -> [f64; BANDS] {
+pub fn bands(mono: &[f64], rate: f64) -> [f64; BANDS] {
     let window = |i: usize| 0.5 - 0.5 * (2.0 * PI * i as f64 / (WINDOW - 1) as f64).cos();
     let spectrum = fft(&mono.iter().enumerate().map(|(i, s)| s * window(i)).collect::<Vec<_>>());
     let bin = |hz: f64| (hz * WINDOW as f64 / rate).round_ties_even() as usize;

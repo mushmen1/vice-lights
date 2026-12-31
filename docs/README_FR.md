@@ -34,7 +34,7 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 - **Stations de radio :** chacune a sa propre image animée sur le clavier, et les couleurs de cette image sur la souris, les autres lumières du PC et les ampoules. Les cinq podcasts aussi
 - **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
 - **À ton goût :** combien comptent les basses, les voix et les aigus, la vitesse des images et leur luminosité, pour toutes les stations ou pour une seule
-- **Clubs :** les lumières suivent la musique dans cinq clubs du jeu, et dans les lieux que tu ajoutes
+- **Clubs :** les lumières suivent la vraie musique de six clubs du jeu, sans tirs, voix ni autres programmes, et le son des lieux que tu ajoutes
 - **« Busted » :** un effet à lui quand tu te fais arrêter
 - **Français** dans les réglages et dans le menu en jeu
 
@@ -182,7 +182,7 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 
 - Tes lampes reviennent comme avant quand tu arrêtes de jouer, et pendant que le menu pause est ouvert
 - L'option **sans flashs** remplace chaque flash par un fondu lent, ou par rien
-- Le mod ne contient aucun fichier du jeu et n'en change aucun. Il lit la mémoire du jeu et n'y écrit que dans un cas : « Musique seulement » fait passer le son de la radio par le mod, pour le copier
+- Le mod ne contient aucun fichier du jeu et n'en change aucun. Il lit la mémoire du jeu et n'y écrit que dans un cas : « Musique seule » fait passer le son de la radio et des clubs par le mod, pour le copier
 - Pas de compte, pas de télémétrie. Le son et l'écran ne sont jamais enregistrés
 - Les programmes qui se disputent les lumières, comme Synapse ou G HUB, ne sont fermés que si tu dis oui, puis relancés ensuite
 
@@ -203,5 +203,6 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 - [MIT](../LICENSE). Mod original de [corgan2222](https://github.com/corgan2222/vice-lights), né de [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) de KrcBulve
 - Les numéros des épisodes de podcast viennent de [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
 - La façon de copier le son de la radio, et de savoir si la radio d'une auto joue vraiment, a été trouvée par c4k3ss dans [GTA-VI-Spotify-Radio](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) (MIT)
+- Le fait qu'un club joue sa propre station de radio a été trouvé par [GTA-6-Custom-Radio-Station](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) (GPL-3) ; aucun de son code n'est utilisé ici. Les noms de ces stations viennent des listes publiques d'[openrage](https://github.com/ragetools/openrage)
 - Contient le SDK iCUE de Corsair (MIT). Icônes de [Simple Icons](https://simpleicons.org) (CC0). Les logos de Home Assistant, Philips Hue, iCUE et OpenRGB appartiennent à leurs propriétaires
 - Les marques appartiennent à leurs propriétaires. Aucun lien avec elles, ni avec Rockstar Games ou Take-Two Interactive

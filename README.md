@@ -34,7 +34,7 @@ Use only the PC, only the room, or both.
 - **Radio stations:** each has a moving picture of its own on the keyboard, and the colours of that picture on the mouse, the other PC lights and the lamps. The five podcasts too
 - **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
 - **Your own touch:** how much bass, voices and treble count, how fast the pictures move and how bright they are, for all stations or for one
-- **Clubs:** the lights follow the music in five clubs of the game, and in the places you add
+- **Clubs:** the lights follow the music of six clubs of the game itself, without shots, voices or other programs, and the sound in the places you add
 - **"Busted":** an effect of its own when you are arrested
 - **French** in the settings and in the menu in the game
 
@@ -184,7 +184,7 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 
 - Your lamps go back to how they were when you stop playing, and while the pause menu is open
 - **No flashes** swaps every flash for a slow fade or nothing at all
-- Contains no game files and changes none. It reads from the game's memory and writes there in one case only: "Music only" lets the sound of the radio pass through the mod, to copy it
+- Contains no game files and changes none. It reads from the game's memory and writes there in one case only: "Music only" lets the sound of the radio and of the clubs pass through the mod, to copy it
 - No account, no telemetry. Sound and screen are never recorded
 - Programs that fight over the lights, such as Synapse or G HUB, are closed only if you say yes, and started again afterwards
 
@@ -205,5 +205,6 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 - [MIT](LICENSE). Grown out of [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) by KrcBulve
 - The numbers of the podcast episodes come from [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
 - How the radio's own sound is copied, and how to tell whether a car radio really plays, was found by c4k3ss in [GTA-VI-Spotify-Radio](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) (MIT)
+- That a club plays a radio station of its own was found by [GTA-6-Custom-Radio-Station](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) (GPL-3); none of its code is used here. The names of these stations come from the public lists of [openrage](https://github.com/ragetools/openrage)
 - Contains Corsair's iCUE SDK (MIT). Icons from [Simple Icons](https://simpleicons.org) (CC0). The logos of Home Assistant, Philips Hue, iCUE and OpenRGB belong to their owners
 - Brands belong to their owners. Not affiliated with any of them, nor with Rockstar Games or Take-Two Interactive
