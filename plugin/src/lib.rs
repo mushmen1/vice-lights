@@ -9,6 +9,7 @@ mod keeper;
 mod key;
 mod menu;
 mod mouse;
+mod radio;
 mod read;
 mod stats;
 mod vicehook;
