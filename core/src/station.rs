@@ -173,8 +173,9 @@ pub struct Beat {
 }
 
 impl Beat {
-    /// Once a frame. `levels`: what is heard, None if it is not to be followed.
-    pub fn hear(&mut self, now: f64, levels: Option<&Levels>, calm: bool) {
+    /// Once a frame. `levels`: what is heard, None if it is not to be followed. `react`: how many times as quickly as
+    /// usual it goes down again.
+    pub fn hear(&mut self, now: f64, levels: Option<&Levels>, calm: bool, react: f64) {
         let dt = self.at.map_or(0.0, |at| (now - at).clamp(0.0, 0.2));
         (self.at, self.calm) = (Some(now), calm);
         let levels = levels.filter(|_| !calm);
@@ -184,7 +185,7 @@ impl Beat {
         let b = levels.map_or([0.0; crate::sound::BANDS], |l| l.bands);
         let top = |range: std::ops::Range<usize>| b[range].iter().copied().fold(0.0, f64::max).min(1.0);
         // up at once, down softly: speech would flicker
-        let follow = |v: &mut f64, to: f64, down: f64| *v += (to - *v) * (dt / if to > *v { 0.03 } else { down }).min(1.0);
+        let follow = |v: &mut f64, to: f64, down: f64| *v += (to - *v) * (dt / if to > *v { 0.03 } else { down / react }).min(1.0);
         follow(&mut self.bass, top(0..2), 0.12);
         follow(&mut self.treble, top(4..8), 0.15);
         follow(&mut self.voice, top(2..6), 0.35);
@@ -237,7 +238,7 @@ mod tests {
     fn what_is_heard_is_followed() {
         let mut beat = Beat::default();
         let mut run = |from: i32, to: i32, levels: &dyn Fn(f64) -> Option<Levels>, calm: bool| {
-            (from..to).for_each(|i| beat.hear(f64::from(i) / 50.0, levels(f64::from(i) / 50.0).as_ref(), calm));
+            (from..to).for_each(|i| beat.hear(f64::from(i) / 50.0, levels(f64::from(i) / 50.0).as_ref(), calm, 1.0));
             beat
         };
         assert_eq!(run(0, 100, &|_| None, false).live, 0.0);

@@ -4,6 +4,7 @@ use std::f64::consts::PI;
 
 use crate::effects::{Led, Rgb, whole};
 use crate::sound::{BANDS, Levels};
+use crate::tune::Tune;
 
 /// What a station's keyboard shows.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -139,7 +140,9 @@ fn cloud(x: f64, y: f64) -> f64 {
 #[derive(Clone, Debug)]
 pub struct Stage {
     at: Option<f64>,
+    /// The clock of the pictures, and how far it is ahead of the real one: they can go at a pace of their own.
     t: f64,
+    ahead: f64,
     /// Time that runs faster while it is loud.
     pace: f64,
     now: [f64; BANDS],
@@ -170,7 +173,7 @@ pub struct Stage {
 
 impl Default for Stage {
     fn default() -> Self {
-        Self { at: None, t: 0.0, pace: 0.0, now: [0.0; BANDS], usual: [0.0; BANDS], past: vec![[0.0; BANDS]; HISTORY], head: 0, due: 0.0, low: 0.0, mid: 0.0, high: 0.0, slow: 0.0, springs: [(2.9, 0.0); 2], turn: (0.0, 0.0), honey: [2.0; 24], other: false, hush: 0.0, ends: None, doors: (OPEN, 0.0) }
+        Self { at: None, t: 0.0, ahead: 0.0, pace: 0.0, now: [0.0; BANDS], usual: [0.0; BANDS], past: vec![[0.0; BANDS]; HISTORY], head: 0, due: 0.0, low: 0.0, mid: 0.0, high: 0.0, slow: 0.0, springs: [(2.9, 0.0); 2], turn: (0.0, 0.0), honey: [2.0; 24], other: false, hush: 0.0, ends: None, doors: (OPEN, 0.0) }
     }
 }
 
@@ -187,6 +190,11 @@ impl Stage {
         let (left, length) = (left as f64, length as f64);
         // between two readings the clock goes on; it is only put right when it is off by more than a second
         self.ends = (left >= 0.0 && length > 2.0 * SHUT).then(|| (self.ends.map_or(now + left, |e| e.0.clamp(now + left - 1.0, now + left + 1.0)), length));
+    }
+
+    /// The clock of the pictures.
+    pub fn time(&self) -> f64 {
+        self.t
     }
 
     /// How much of the song or episode has played, 0 to 1. None for what is short, and where the game does not say.
@@ -206,16 +214,20 @@ impl Stage {
     }
 
     /// Once a frame. `live`: how far what is heard leads, 0 to 1.
-    pub fn hear(&mut self, now: f64, levels: Option<&Levels>, live: f64) {
+    pub fn hear(&mut self, now: f64, levels: Option<&Levels>, live: f64, tune: &Tune) {
         let dt = self.at.map_or(0.0, |at| (now - at).clamp(0.0, 0.2));
-        (self.at, self.t) = (Some(now), now);
-        let (heard, own) = (levels.map_or([0.0; BANDS], |l| l.bands), clock(now));
+        let (react, quick) = (tune.react / 100.0, tune.pace / 100.0);
+        self.ahead += self.at.map_or(0.0, |at| (now - at).max(0.0)) * (quick - 1.0);
+        (self.at, self.t) = (Some(now), now + self.ahead);
+        // softer at both ends below what is usual
+        let (rise, fall) = (0.02 / react.min(1.0).powi(2), 0.12 / react);
+        let (heard, own) = (levels.map_or([0.0; BANDS], |l| l.bands), clock(self.t));
         let before = self.now;
         for (i, v) in self.now.iter_mut().enumerate() {
             self.usual[i] += (heard[i] - self.usual[i]) * (1.0 - (-dt / 1.5).exp());
             let stands_out = unit(heard[i] * 0.55 + (heard[i] - self.usual[i]) * 1.3);
             let to = unit(own[i] + (stands_out - own[i]) * live);
-            *v += (to - *v) * (1.0 - (-dt / if to > *v { 0.02 } else { 0.12 }).exp());
+            *v += (to - *v) * (1.0 - (-dt / if to > *v { rise } else { fall }).exp());
         }
         // the past is kept in even steps, however many frames there are
         self.due += dt * STEPS;
@@ -229,8 +241,8 @@ impl Stage {
         self.mid = unit(self.now[2..6].iter().sum::<f64>() / 4.0 * 1.35);
         self.high = (self.now[6] + self.now[7]) / 2.0;
         let loud = unit(0.4 * self.low + 0.45 * self.mid + 0.25 * self.high);
-        self.slow += (loud - self.slow) * (1.0 - (-dt / 0.5).exp());
-        self.pace += dt * (0.55 + 1.6 * loud);
+        self.slow += (loud - self.slow) * (1.0 - (-dt * react / 0.5).exp());
+        self.pace += dt * quick * (0.55 + 1.6 * loud);
         // the bass pushes one side more than the other, in turns; in short steps, or the springs would run away
         let push = if (now * 0.9).floor().rem_euclid(2.0) == 1.0 { [70.0, 22.0] } else { [22.0, 70.0] };
         let short = dt / 12.0;
@@ -241,7 +253,7 @@ impl Stage {
             }
         }
         self.turn.1 += (0.35 + self.low * self.low * 4.2 - self.turn.1) * (1.0 - (-dt / 0.12).exp());
-        self.turn.0 = (self.turn.0 + self.turn.1 * dt).rem_euclid(2.0 * PI);
+        self.turn.0 = (self.turn.0 + self.turn.1 * dt * quick).rem_euclid(2.0 * PI);
         let old = self.honey;
         for i in 0..old.len() {
             let to = 1.5 + 2.2 * cloud(i as f64 * 0.42 + self.pace * 0.16, 7.0) + 1.7 * self.heard(i as f64 / 23.0 * 7.0, 0.05) + 0.8 * self.low;

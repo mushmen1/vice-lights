@@ -72,6 +72,11 @@ impl Paint {
         matches!(self, Self::Fire | Self::Blast { .. } | Self::Damage(_) | Self::Jump(_))
     }
 
+    /// A station of the radio, known or not.
+    pub fn radio(&self) -> bool {
+        matches!(self, Self::Station(..) | Self::Radio(..))
+    }
+
     /// The flag of a station that has one, on a keyboard or a mouse: it stands still, with a light wave through it, and
     /// only the stars go with the voice. A mouse has too few lights: blue, white and red, and the white is the voice.
     pub fn flag(&self, led: &Led, mouse: bool, t: f64, bright: f64) -> Option<Rgb> {

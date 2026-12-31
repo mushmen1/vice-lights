@@ -246,6 +246,7 @@ impl Plugin {
             game.own_club = config::texts(&data["clubs"]).any(|c| c == here);
         }
         self.menu.here = (game.interior > 0 && game.interior_name != 0).then_some(game.interior_name);
+        self.menu.playing = vice_lights_core::station::playing(&game).filter(|_| game.radio_on()).map(|s| (s.name, vice_lights_core::tune::talks(s.name)));
         if let Ok(mut now) = GAME.try_lock() {
             *now = Some((game, Instant::now()));
         }

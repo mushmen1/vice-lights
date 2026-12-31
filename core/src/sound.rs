@@ -1,4 +1,5 @@
 //! Music as levels for the lights. Each short piece of sound becomes a few numbers and is dropped.
+use crate::tune::Tune;
 use std::f64::consts::PI;
 
 pub const BANDS: usize = 8;
@@ -171,6 +172,19 @@ impl Levels {
         for level in self.bands.iter_mut().chain([&mut self.left, &mut self.right]) {
             *level = (*level * strength).min(1.0);
         }
+        self
+    }
+
+    /// As it was chosen for a station. The middle is where people talk and sing; an instrument that plays there cannot be
+    /// told from them.
+    pub fn tuned(mut self, tune: &Tune) -> Self {
+        let hush = tune.hush / 100.0;
+        let part = |level: f64, percent: f64| (((level - hush) / (1.0 - hush)).max(0.0) * percent / 100.0).min(1.0);
+        for (i, level) in self.bands.iter_mut().enumerate() {
+            *level = part(*level, if i < 2 { tune.bass } else if i < 6 { tune.voice } else { tune.treble });
+        }
+        let all = (tune.bass + tune.voice + tune.treble) / 3.0;
+        (self.left, self.right) = (part(self.left, all), part(self.right, all));
         self
     }
 
