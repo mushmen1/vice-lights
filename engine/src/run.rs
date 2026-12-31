@@ -685,7 +685,9 @@ impl Driver {
         let mut frame = self.show.frame(now, game.as_ref(), &fx, &self.rig.leds, Some(&levels), grid.as_ref());
         // The sound is only listened to, and the screen only read, while it can matter.
         let waits = waits && fx.enabled && game.is_some_and(|g| !g.paused);
-        self.listener.want((frame.listen || waits) && !scenes, fx.calm, radio);
+        let club = game.filter(|_| options.plugin && self.play.is_none()).and_then(|g| vice_lights_core::effects::only_club(&g, &fx));
+        crate::radio::place(club);
+        self.listener.want((frame.listen || waits) && !scenes, fx.calm, radio || club.is_some());
         self.watcher.want(frame.watch && !scenes, data["effects"]["ambilight_screen"].as_u64().unwrap_or(0) as usize);
         let paused = game.is_some_and(|g| g.paused);
         if frame.looks.is_some() || !fx.enabled || paused || now - self.alive_at > HOLD_SECONDS {

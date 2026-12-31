@@ -51,6 +51,7 @@ natives! {
     focus: "PLAYER::IS_SPECIAL_ABILITY_ACTIVE",
     interior: "INTERIOR::GET_INTERIOR_FROM_ENTITY",
     interior_name: "INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH",
+    room: "INTERIOR::GET_ROOM_KEY_FROM_ENTITY",
     inventory: "INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED",
     wind: "MISC::GET_WIND_SPEED",
     snow: "MISC::GET_SNOW_LEVEL",
@@ -239,7 +240,10 @@ impl Reader {
                 g.health = int(n.health, &ped);
                 // Here because the game knows of an explosion for about 0.3 seconds only (measured in the game).
                 // A place takes two cells, as the game gives it; -1 for any kind of explosion
-                g.blast = call(n.coords, &[a, b, 0]).is_some_and(|at| yes(n.explosion, &[u64::from(u32::MAX), at[0], at[1], u64::from(NEAR.to_bits())]));
+                let at = call(n.coords, &[a, b, 0]);
+                let part = |v: u64| f32::from_bits(v as u32);
+                g.at = at.map(|at| [part(at[0]), part(at[0] >> 32), part(at[1])]).filter(|at| at.iter().all(|v| v.is_finite())).map(|at| at.map(|v| (v * 10.0).round() as i64));
+                g.blast = at.is_some_and(|at| yes(n.explosion, &[u64::from(u32::MAX), at[0], at[1], u64::from(NEAR.to_bits())]));
                 let was = std::mem::replace(&mut g.black, yes(n.black, &[]) || yes(n.fading, &[]));
                 self.renew |= was && !g.black; // after a loading screen
                 let before = std::mem::replace(&mut g.switching, yes(n.switching, &[]));
@@ -319,6 +323,8 @@ impl Reader {
                     }
                     g.interior_name = unsafe { (&raw const name.0[0]).read_volatile() } as i64;
                 }
+                // a club has other music in another room
+                g.room = if g.interior > 0 { call(n.room, &ped).map_or(0, |r| i64::from(r[0] as u32)) } else { 0 };
                 if let Some([c, d]) = *seat {
                     // 1000 when new, below 0 when it burns
                     let engine = call(n.engine, &[c, d]).map(|r| f32::from_bits(r[0] as u32)).filter(|v| v.is_finite());

@@ -259,6 +259,10 @@ const DE = {
   "Engines, shots and other programs count as well": "Motoren, Schüsse und andere Programme zählen auch",
   "Equalizer bars": "Equalizer: Balken",
   "Sensitivity": "Empfindlichkeit",
+  "Balanced radio equalizer": "Equalizer beim Radio ausgleichen",
+  "Balanced club equalizer": "Equalizer in Clubs ausgleichen",
+  "The mids and the treble go up to the top as well, which the bass would hide. Off: the bass leads.": "Auch Mitten und Höhen reichen bis oben, die der Bass sonst überdeckt. Aus: Der Bass führt.",
+  "The music of the game cannot be read, so the lights do not follow the radio and the clubs. The game may have been updated, or another mod is in the way.": "Die Musik des Spiels kann nicht gelesen werden, deshalb folgen die Lichter dem Radio und den Clubs nicht. Vielleicht wurde das Spiel aktualisiert, oder ein anderer Mod ist im Weg.",
   "How high the bars of the music go, in clubs and with the radio": "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio",
   "Equalizer brightness": "Equalizer: Helligkeit",
   "Fixed rhythm": "Fester Rhythmus",
@@ -271,7 +275,7 @@ const DE = {
   "Music only": "Nur Musik",
   "No radio effect": "Kein Radioeffekt",
   "One station after the other, each with its own animation. Every light shows what you chose for it.": "Ein Sender nach dem anderen, jeder mit eigener Animation. Jedes Licht zeigt, was du dafür gewählt hast.",
-  "Only the game's radio. In clubs: all that is heard there": "Nur das Radio des Spiels. In Clubs: alles, was dort zu hören ist",
+  "The game's radio, or the music of the club. In a place you added: all that is heard there": "Das Radio des Spiels oder die Musik des Clubs. An einem Ort, den du hinzugefügt hast: alles, was dort zu hören ist",
   "Shows the rest of the game: time of day, speed, rain": "Zeigt den Rest des Spiels: Tageszeit, Tempo, Regen",
   "Station animation": "Animation des Senders",
   "Station colours and animation": "Senderfarben und Animation",
@@ -607,7 +611,7 @@ const SHOWS = { station: "Station colours and animation", bars: "Equalizer bars"
 const HEARS = { pc: "Each part follows one part of the sound: bass on the left, treble on the right", keyboard: "8 bars: bass on the left, treble on the right", mouse: "Gets brighter and darker with the sound", sky: "Follows the treble", lamps: "Left and right side of the music", floor: "Follows the bass" };
 const MUSIC = [["radio", "When the radio plays", "One station after the other, each with its own animation. Every light shows what you chose for it."], ["sound_indoors", "When a club plays music", "The equalizer, as it plays in a club."]];
 const CHOICES = { radio_live: [["Follows the sound", "The colours move with the music or the voice of the station"], ["Fixed rhythm", "The same movement, always at the same speed"]],
-  sound_music_only: [["Music only", "Only the game's radio. In clubs: all that is heard there"], ["All PC sounds", "Engines, shots and other programs count as well"]] };
+  sound_music_only: [["Music only", "The game's radio, or the music of the club. In a place you added: all that is heard there"], ["All PC sounds", "Engines, shots and other programs count as well"]] };
 function build() {
   for (const [id, list] of Object.entries(FX))
     $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}"><div class="where" data-where="${k}"></div></div>`).join("");
@@ -615,7 +619,7 @@ function build() {
   const head = ([k, name], about) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${about}</small></div><button class="try" data-test="${k}"></button></div>`;
   $("#fx-music").innerHTML = head(MUSIC[0], "In a vehicle or in your headphones. Each light shows one thing")
     + `<div class="grid music">${["keyboard", "mouse", "pc", "sky", "lamps", "floor"].map((p) => `<div class="effect"><label for="music-${p}"><b data-t>${SPOTS[p]}</b></label><select id="music-${p}" data-music="${p}" aria-describedby="says-${p}">${["station", p === "keyboard" ? "bars" : "bright", "none"].map((v) => `<option value="${v}" data-t>${SHOWS[v]}</option>`).join("")}</select><small id="says-${p}" aria-live="polite"></small></div>`).join("")}</div>`
-    + both("radio_live", "Station animation") + head(MUSIC[1], "The equalizer on these lights") + `<div class="where" data-where="sound_indoors"></div>` + `<div class="row"><div class="grow"><b data-t>Sensitivity</b><small data-t>How high the bars of the music go, in clubs and with the radio</small></div><input type="range" min="50" max="200" step="10" data-fx="sound_strength" aria-label="Sensitivity"><span class="tag" data-show="sound_strength" data-unit="%"></span></div>` + both("sound_music_only", "The lights listen to");
+    + both("radio_live", "Station animation") + head(MUSIC[1], "The equalizer on these lights") + `<div class="where" data-where="sound_indoors"></div>` + `<div class="row"><div class="grow"><b data-t>Sensitivity</b><small data-t>How high the bars of the music go, in clubs and with the radio</small></div><input type="range" min="50" max="200" step="10" data-fx="sound_strength" aria-label="Sensitivity"><span class="tag" data-show="sound_strength" data-unit="%"></span></div>` + `<label class="row"><div class="grow"><b data-t>Balanced radio equalizer</b><small data-t>The mids and the treble go up to the top as well, which the bass would hide. Off: the bass leads.</small></div><input type="checkbox" class="switch" data-fx="sound_balanced"></label>` + `<label class="row"><div class="grow"><b data-t>Balanced club equalizer</b><small data-t>The mids and the treble go up to the top as well, which the bass would hide. Off: the bass leads.</small></div><input type="checkbox" class="switch" data-fx="sound_balanced_clubs"></label>` + both("sound_music_only", "The lights listen to");
   // Dragging a light in the picture of the room. Dropped outside the picture, the light is no longer used.
   document.addEventListener("pointerdown", (e) => {
     const lamp = e.target.closest(".lamp"); if (!lamp) return;
@@ -931,7 +935,7 @@ function draw() {
         <button data-blink="${esc(l.id)}">${t("Show")}</button>
         <select data-light="${esc(l.id)}" aria-label="${esc(l.name)}"><option value="">${t("Not used")}</option>${PLACES.map(([k, n]) => `<option value="${k}" ${placeOf(l.id) === k ? "selected" : ""}>${t(n)}</option>`).join("")}</select></div>`).join("")
       : "";
-  $("#sound-problem").hidden = !st.sound; $("#sound-problem").textContent = st.sound || "";
+  $("#sound-problem").hidden = !st.sound; $("#sound-problem").textContent = st.sound ? t(st.sound) : "";
   const which = $("#which-screen");
   if (which !== document.activeElement) {
     which.innerHTML = (S.screens.length ? S.screens : [[0, 0, 0, 0]]).map(([x, y, w, h], i) => `<option value="${i}">${i ? t("Screen {0}", i + 1) + ` · ${w}×${h} · ` + t(x < 0 ? "left of the main screen" : x > 0 ? "right of the main screen" : y < 0 ? "above the main screen" : "below the main screen") : t("Main screen") + (w ? ` · ${w}×${h}` : "")}</option>`).join("");

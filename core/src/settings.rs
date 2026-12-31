@@ -140,6 +140,11 @@ settings! {
     sound_music_only: bool = false,
     /// How high the bars go, in percent: 100 as they are measured.
     sound_strength: f64 = 100.0,
+    /// With the radio each band of the equalizer is measured by its own loudest. Off: all by the loudest of them, which is
+    /// the bass.
+    sound_balanced: bool = true,
+    /// The same in clubs.
+    sound_balanced_clubs: bool = true,
     /// The lights show what is on the screen ...
     ambilight: bool = false,
     police_at: Places = Places::ALL,
