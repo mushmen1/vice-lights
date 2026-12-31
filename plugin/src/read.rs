@@ -289,7 +289,10 @@ impl Reader {
                         self.silent = if silent && on { self.silent.saturating_add(1) } else if on { 0 } else { u32::MAX };
                         // a moment of silence while the station changes is none
                         let plays = on && self.silent < 3;
-                        if !plays && self.tells_radio && (on || !yes(n.own_radio, &[])) {
+                        // its no counts once it has said yes, and in the first vehicle of a game, whose radio is still
+                        // off, when the state says the same: the station showed there without a sound
+                        let believed = self.tells_radio || matches!(state, Some(0 | 5));
+                        if !plays && believed && (on || !yes(n.own_radio, &[])) {
                             g.radio = OFF;
                         }
                     }
@@ -483,6 +486,27 @@ pub mod tests {
         // what the player carries still plays
         LISTENS.set(1);
         assert!(now(1, 0));
+    }
+
+    /// The first vehicle of a game with its radio off: the game had not said of any that it is on, so its no did not count.
+    #[test]
+    fn a_radio_that_was_never_on_is_off() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.state = || STATE.get();
+        reader.step(&host);
+        let mut now = |on: i32, listens: i32, state: Option<i64>| {
+            (INSIDE.set(1), CAR_RADIO.set(on), LISTENS.set(listens), STATE.set(state));
+            (0..ORDER.len() * 2).map(|_| reader.step(&host).unwrap()).last().unwrap().radio_on()
+        };
+        assert_eq!([now(0, 0, Some(0)), now(0, 0, Some(5)), now(0, 0, Some(0))], [false; 3]);
+        // what the player carries plays all the same, and the radio once it is switched on
+        assert_eq!([now(0, 1, Some(0)), now(0, 0, Some(0)), now(1, 0, Some(2)), now(0, 0, Some(0))], [true, false, true, false]);
+        // where the state cannot be read a game that never says yes is not believed, as before
+        let mut other = Reader::new(Natives::find(&host).0);
+        other.state = || None;
+        CAR_RADIO.set(0);
+        assert!((0..ORDER.len() * 3).filter_map(|_| other.step(&host)).last().unwrap().radio_on());
     }
 
     /// The first car of a game was parked with its radio on: its station showed for 15 seconds, and nothing was to be
