@@ -49,13 +49,18 @@ extern "C" fn capability(_: *mut c_void, _: Str, out: *mut i32) -> i32 {
 }
 extern "C" fn invoke(_: *mut c_void, hash: u64, c: *mut NativeCall) -> i32 {
     let c = unsafe { &mut *c };
-    let name = NAMES.lock().unwrap()[hash as usize - 1].clone();
+    // Some are called by their own number, for loaders name them differently: those answer 0
+    let Some(name) = NAMES.lock().unwrap().get(hash as usize - 1).cloned() else {
+        c.returns[0] = 0;
+        return OK;
+    };
     let args = &c.args[..c.arg_count as usize];
     // The number of cells each function takes, as in the script this plugin replaces
     let (cells, first): (usize, Option<[u64; 2]>) = match name.as_str() {
         "PLAYER_PED_ID" => (0, None),
         "GET_CLOCK_HOURS" | "GET_CLOCK_MINUTES" | "GET_RAIN_LEVEL" | "_GET_PLAYER_RADIO_STATION_HASH" | "_GET_LOCAL_PLAYER_RADIO_IS_ON" => (0, None),
         "GET_WIND_SPEED" | "GET_SNOW_LEVEL" | "IS_SCREEN_FADED_OUT" | "IS_SCREEN_FADING_OUT" | "IS_PLAYER_SWITCH_IN_PROGRESS" => (0, None),
+        "GET_CURRENT_TRACK_SOUND_NAME" | "_GET_CURRENT_TRACK_TIME_REMAINING" | "_GET_CURRENT_TRACK_DURATION" => (1, None), // the station
         "VI_GET_PLAYER_CHARACTER_HASH" => (1, None),
         "IS_EXPLOSION_IN_SPHERE" => (4, None),
         "GET_ENTITY_COORDS" => (3, Some(PED)),
@@ -207,6 +212,11 @@ fn main() {
     const HEALTH: &str = "GET_ENTITY_HEALTH";
     play("driving 90 km/h in the rain", 3.0, &[("IS_PED_IN_ANY_VEHICLE", 1), ("GET_ENTITY_SPEED", 25f32.to_bits().into()),
         ("_GET_PLAYER_RADIO_STATION_HASH", 0xFEDC_BA98), ("GET_RAIN_LEVEL", 0.5f32.to_bits().into())]);
+    for (title, song) in [("a song on the radio", 11), ("the next song", 12)] {
+        play(title, 3.0, &[("IS_PED_IN_ANY_VEHICLE", 1), ("_GET_LOCAL_PLAYER_RADIO_IS_ON", 1), ("_GET_ENTITY_RADIO_IS_ON", 1),
+            ("_GET_PLAYER_RADIO_STATION_HASH", 0xA9A6_5866), ("GET_CURRENT_TRACK_SOUND_NAME", song),
+            ("_GET_CURRENT_TRACK_TIME_REMAINING", 120f32.to_bits().into()), ("_GET_CURRENT_TRACK_DURATION", 200f32.to_bits().into())]);
+    }
     play("one star", 2.0, &[(STARS, 1)]);
     play("five stars and hurt", 3.0, &[(STARS, 5), (HEALTH, 40)]);
     play("cops lost", 2.0, &[(HEALTH, 40)]);

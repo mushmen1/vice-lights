@@ -177,6 +177,7 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 - **End** opens the menu, by keyboard, mouse or controller. You can choose another key
 - **Ambilight** is switched on and off here
 - The page **Music** sets what each light shows while the radio plays
+- The page **Stations** sets how the stations move and how bright they are, all together or one by one
 
 ## Good to know
 
@@ -202,5 +203,6 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 
 - [MIT](LICENSE). Grown out of [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) by KrcBulve
 - The numbers of the podcast episodes come from [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
+- How the radio's own sound is copied, and how to tell whether a car radio really plays, was found by c4k3ss in [GTA-VI-Spotify-Radio](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) (MIT)
 - Contains Corsair's iCUE SDK (MIT). Icons from [Simple Icons](https://simpleicons.org) (CC0). The logos of Home Assistant, Philips Hue, iCUE and OpenRGB belong to their owners
 - Brands belong to their owners. Not affiliated with any of them, nor with Rockstar Games or Take-Two Interactive

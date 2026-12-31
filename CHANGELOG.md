@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v61, based on 0.9.35
+## Unofficial variant v66, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -21,6 +21,8 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - F7 to F12 fill up while a song or an episode plays, in the colours of the station. Not for anything shorter than a minute either.
 - The pictures and the colours move with the station's own sound, or at a fixed rhythm.
 - Also in headphones on foot, and not while the radio of the vehicle is off.
+- How the stations move and how bright they are can be set: for all with music, for all with talk, and for each station by itself. Bass, voices, treble, background noise, reaction, speed and brightness, on the settings page and on a page "Stations" of the menu in the game.
+- The strength of the wave can be set, 0 for none, and the song on F7 to F12 switched off.
 - "Listen to": music only, which is the radio without engines and shots, or all sounds of the PC.
 
 **Music and clubs**
@@ -41,6 +43,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - The lowest row of the keyboard keeps the colour of the rest while the speedometer is not full. It was black.
 - At night the light indoors goes over "Neon nights". The neon stays outside.
 - The police lights and the green wave go by the stars on the screen, which end sooner than the game's own count.
+- The stations have a brightness of their own. "Game mood" no longer changes it. What was set there before is taken over for them once.
 - "The lights show now" in the menu names the station, the music or the light indoors.
 - The menu shows the version of this variant.
 
@@ -50,12 +53,14 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - The settings page fits a small window.
 - A controller with many sockets, such as a Nollie with 16 or 32, no longer makes the settings page wider than the window: at most eight sockets stand in a line.
 - The lights know at once that you get into a vehicle or out of it. With VISE it took up to half a minute: the mod waited for ViceHook to say so, and the ViceHook.dll that comes with VISE never does. The game itself is asked now, for the stars as well.
-- With "Music only" a station shows once its sound comes. The first time you get into a vehicle the game can say that its radio is on while it is off, and the lights went by that.
+- A station shows once the radio of the vehicle plays, not when it is only switched on. In a parked car it can be switched on already while nothing is to be heard, and the lights showed its station. The engine does not matter: with the radio playing and the engine off, the station stays. That a radio has a state of its own beside its switch was found by [c4k3ss](https://github.com/c4k3ss/GTA-VI-Spotify-Radio).
+- With "Music only" a station also waits until its sound comes.
 
 ### Log files
 
 - StarStates.log, RadioStations.log and RadioCapture.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
-- RadioStations.log notes the stations, every song by its number, and how long the lights take after you get into a vehicle.
+- RadioStations.log notes the stations, whether the radio is switched on and whether it plays, every song by its number and whether a wave went for it, and how long the lights take after you get into a vehicle.
+- RadioCapture.log has the time of day, and ends after 5000 lines.
 
 ### Tested
 
@@ -63,11 +68,14 @@ Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer
 
 - **Seen in the game** (v41 to v48): 21 radio stations with their two colours, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
 - **Seen in the game** (v61): the song on F7 to F12, the doors of The Safe Trap up to the alarm at the end, and the bars of the menu that can be clicked. On the settings page, the 16 sockets of a real Nollie 16CH.
+- **Seen in the game** (v65): a parked car with its radio switched on, where the lights waited nearly five seconds until it played, three minutes of radio with the engine off, the radio going out with the engine, about twenty changes of station, and the wave at a new song, after three advertisements that sent none. v66 has the same code for this, without the measurements that were in the log for it.
 - **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
-- **Only in automatic tests so far:** what else is new since v49. That is the wave, the pictures of the Mud Club and The Sniper of La Perle, "This place is a club" and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, the pictures of the Mud Club and The Sniper of La Perle, "This place is a club" and the first start. Also the light indoors over "Neon nights" (new in v49), three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 
+- What plays for less than a minute counts as an advertisement or a jingle, and longer ones as a song: the game does not say which it is.
+- Whether the radio plays is read from the game's memory as well. Where that fails, its switch counts.
 - The podcasts, the wave and F7 to F12 need the game's answer about what plays. Through VISE it comes. Without it a podcast shows the microphone, and the wave and F7 to F12 stay away.
 - Worldwide FM plays one mix of two hours. F7 to F12 show how far that is, and no wave comes between its songs.
 - The podcasts are known by the sounds of build 1.0.2.1. Anything else in the media player shows as The Sniper of La Perle.

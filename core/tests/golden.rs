@@ -1425,3 +1425,59 @@ fn f7_to_f12_show_how_far_the_song_is() {
     let off = Settings { radio: false, ..fx.clone() };
     assert_eq!(play(PLAYER, 120, 240, &leds, &off), play(PLAYER, 120, 240, &plain, &off));
 }
+
+/// What can be set for the stations: each part changes the picture where it means something, for a group or for one
+/// station alone, and nothing else.
+#[test]
+fn every_station_can_be_tuned() {
+    use vice_lights_core::{effects::{Led, Leds}, game::Game, station::{PLAYER, STATIONS}, tune::{PARTS, counts, talks}};
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let mouse = (0..63).map(|i| Led { x: f64::from(i % 7) / 6.0, y: f64::from(i / 7) / 8.0, device: 1 });
+    let leds = Leds::new(keys.chain(mouse).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let mut fx = Settings { sound: false, sound_music_only: true, ..Settings::default() };
+    assert!(fx.set("radio_at", "keyboard, mouse"));
+    let play = |radio: i64, fx: &Settings| {
+        let (mut show, game) = (Show::default(), Game { vehicle: true, radio, ..Game::NOON });
+        (0..100).map(|i| {
+            let t = f64::from(i) / 25.0;
+            show.frame(t, Some(&game), fx, &leds, Some(&Levels::synthetic(t).times(0.5)), None).colors
+        }).collect::<Vec<_>>()
+    };
+    let with = |of: &str, part: &str, value: f64| {
+        let mut fx = fx.clone();
+        assert!(fx.tunes.set(of, part, value));
+        fx
+    };
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER]) {
+        let name = STATIONS.iter().find(|s| s.hash() == radio).map_or("the phone", |s| s.name);
+        let talk = name == "the phone" || talks(name);
+        let (group, other) = if talk { ("talk", "music") } else { ("music", "talk") };
+        let plain = play(radio, &fx);
+        for (part, low, high, _) in PARTS {
+            let far = if part == "bright" { 40.0 } else { high };
+            let own = play(radio, &with(group, part, far));
+            assert_eq!(own != plain, counts(part, talk), "{name} {part}");
+            assert_eq!(play(radio, &with(other, part, far)), plain, "{name} {part}"); // not by the other group
+            if name != "the phone" && ["voice", "bright"].contains(&part) {
+                assert_eq!(play(radio, &with(name, part, far)), own, "{name} {part}"); // by itself as well
+                let someone = if name == "V-Rock" { "Flash FM" } else { "V-Rock" };
+                assert_eq!(play(radio, &with(someone, part, far)), plain, "{name} {part}");
+            }
+            // at its lowest nothing breaks, and no key goes out but by its brightness
+            let least = play(radio, &with(group, part, low));
+            assert!(part == "bright" || least[60..].iter().flatten().all(|c| c[..3].iter().max().unwrap() >= &10), "{name} {part}");
+        }
+    }
+    // the wave can be off, and so can F7 to F12
+    let song = |fx: &Settings, bar: bool| {
+        let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).collect()).with_keyboards(vec![0]).with_song_keys((9..15).collect());
+        let mut show = Show::default();
+        (0..60).map(|i| {
+            let g = Game { vehicle: true, radio: STATIONS[0].hash(), track: if i < 20 { 1 } else { 2 }, length: 200, left: if bar { 100 } else { -1 }, ..Game::NOON };
+            show.frame(f64::from(i) / 25.0, Some(&g), fx, &leds, None, None).colors
+        }).collect::<Vec<_>>()
+    };
+    let (no_wave, no_bar) = (Settings { radio_wave: 0.0, ..fx.clone() }, Settings { radio_bar: false, ..fx.clone() });
+    assert!(song(&fx, false)[40] != song(&no_wave, false)[40] && song(&fx, false)[10] == song(&no_wave, false)[10]);
+    assert!(song(&fx, true)[10] != song(&no_bar, true)[10] && song(&no_bar, true) == song(&no_bar, false));
+}

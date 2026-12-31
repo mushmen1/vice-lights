@@ -267,6 +267,7 @@ impl Plugin {
             game.own_club = config::texts(&data["clubs"]).any(|c| c == here);
         }
         self.menu.here = (game.interior > 0 && game.interior_name != 0).then_some(game.interior_name);
+        self.menu.playing = vice_lights_core::station::playing(&game).filter(|_| game.radio_on()).map(|s| (s.name, vice_lights_core::tune::talks(s.name)));
         let logs = data["logs"] != false;
         vice_lights_engine::radio::LOGS.store(logs, std::sync::atomic::Ordering::Relaxed);
         if logs {

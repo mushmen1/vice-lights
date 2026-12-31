@@ -220,7 +220,7 @@
     <h3 class="group"><span data-t>Brightness</span></h3>
     <div class="row" data-needs="room"><div class="grow"><b data-t>All room lights</b></div><input type="range" min="10" max="100" step="5" data-fx="room_brightness" aria-label="Room, everything"><span class="tag" data-show="room_brightness" data-unit="%"></span></div>
     <div class="row" data-needs="pc"><div class="grow"><b data-t>All PC lights</b></div><input type="range" min="5" max="100" step="5" data-fx="pc_brightness" aria-label="PC, everything"><span class="tag" data-show="pc_brightness" data-unit="%"></span></div>
-    <div class="row"><div class="grow"><b data-t>Game mood and radio stations</b><small data-t>Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.</small></div><input type="range" min="5" max="100" step="5" data-fx="normal_brightness" aria-label="While nothing happens"><span class="tag" data-show="normal_brightness" data-unit="%"></span></div>
+    <div class="row"><div class="grow"><b data-t>Game mood</b><small data-t>Time of day, speed, water and the like. Police, hits and the other events stay bright.</small></div><input type="range" min="5" max="100" step="5" data-fx="normal_brightness" aria-label="While nothing happens"><span class="tag" data-show="normal_brightness" data-unit="%"></span></div>
     <div class="row"><div class="grow"><b data-t>Ambilight</b></div><input type="range" min="5" max="100" step="5" data-fx="ambilight_brightness" aria-label="Ambilight"><span class="tag" data-show="ambilight_brightness" data-unit="%"></span></div>
     <h3 class="group"><span data-t>What happens to you</span></h3>
     <div class="grid" id="fx-alerts"></div>
@@ -262,7 +262,7 @@
 const KEY = "__KEY__";
 const DE = {
   "Logs": "Protokolle", "Write logs": "Protokolle schreiben", "Three .log files beside the mod, about stars, radio stations and sound. They help to find mistakes and stay on this PC. Off: nothing is written.": "Drei .log-Dateien neben dem Mod, über Sterne, Radiosender und Ton. Sie helfen, Fehler zu finden, und bleiben auf diesem PC. Aus: Es wird nichts geschrieben.",
-  "Neon": "Neon", "police": "Polizei", "low health": "wenig Gesundheit", "hit": "Treffer", "shot": "Schuss", "explosion": "Explosion", "dead": "tot", "busted": "verhaftet", "arrest": "Verhaftung", "character": "Figurenwechsel", "escaped": "entkommen", "money": "Geld", "jump": "Sprung", "Sensitivity": "Empfindlichkeit", "How high the bars of the music go, in clubs and with the radio": "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio", "music": "Equalizer", "indoors": "drinnen", "radio": "Radio", "normal": "normal", "black": "schwarzes Bild", "waiting": "wartet", "off": "aus", "Stars on F1-F6": "Sterne auf F1-F6", "Your wanted stars, grey, white or flashing as in the game": "Deine Fahndungssterne, grau, weiß oder blinkend wie im Spiel", "Red stars": "Rote Sterne",
+  "Neon": "Neon", "police": "Polizei", "low health": "wenig Gesundheit", "hit": "Treffer", "shot": "Schuss", "explosion": "Explosion", "dead": "tot", "busted": "verhaftet", "arrest": "Verhaftung", "character": "Figurenwechsel", "escaped": "entkommen", "money": "Geld", "jump": "Sprung", "Sensitivity": "Empfindlichkeit", "Picture of the stations": "Bild der Sender", "What you set for one station counts instead of what its group has": "Was du für einen Sender einstellst, gilt statt dem seiner Gruppe", "Set it for": "Einstellen für", "Together": "Gemeinsam", "All stations with music": "Alle Sender mit Musik", "Talk: WKTT, The Wipe and the podcasts": "Gespräche: WKTT, The Wipe und die Podcasts", "One station with music": "Ein Sender mit Musik", "One with talk": "Einer mit Gesprächen", "Bass": "Bass", "How much drums and bass count": "Wie viel Schlagzeug und Bass zählen", "Voices": "Stimmen", "How much voices and singing count, and instruments that play as high": "Wie viel Stimmen und Gesang zählen, und Instrumente, die so hoch spielen", "Treble": "Höhen", "How much cymbals and bright sounds count": "Wie viel Becken und helle Klänge zählen", "Background noise": "Hintergrundgeräusche", "What is quieter than this counts as a pause. 0: everything counts": "Was leiser ist, gilt als Pause. 0: Alles zählt", "Reaction": "Reaktion", "Higher: it jumps with every sound. Lower: softer": "Höher: Es springt mit jedem Ton. Niedriger: weicher", "Speed": "Tempo", "How fast the pictures move by themselves": "Wie schnell sich die Bilder von selbst bewegen", "Of the stations only": "Nur die der Sender", "Back to usual": "Zurücksetzen", "Wave at a new song": "Welle bei neuem Song", "How strong it is. 0: no wave": "Wie stark sie ist. 0: keine Welle", "F7 to F12: the song": "F7 bis F12: der Song", "They fill up while it plays": "Sie füllen sich, während er läuft", "How high the bars of the music go, in clubs and with the radio": "Wie hoch die Balken der Musik gehen, in Clubs und beim Radio", "music": "Equalizer", "indoors": "drinnen", "radio": "Radio", "normal": "normal", "black": "schwarzes Bild", "waiting": "wartet", "off": "aus", "Stars on F1-F6": "Sterne auf F1-F6", "Your wanted stars, grey, white or flashing as in the game": "Deine Fahndungssterne, grau, weiß oder blinkend wie im Spiel", "Red stars": "Rote Sterne",
   "You are on fire": "Du brennst", "\"No flashes\" is on, so the stations keep a slow pace of their own.": "„Ohne Blitze“ ist an, deshalb bewegen sich die Sender langsam in ihrem eigenen Tempo.",
   "On F1 to F6 as well, while the police still watch the area. Off: only the red ones stay away": "Auch auf F1 bis F6, solange die Polizei die Gegend überwacht. Aus: Nur die roten fehlen",
   "Game": "Spiel", "PC lights": "PC-Beleuchtung", "Room": "Raum", "Effects": "Effekte", "More": "Mehr", "Lights on": "Lichter an",
@@ -375,8 +375,8 @@ const DE = {
   "the mood of the game: time of day, speed, rain": "die Stimmung im Spiel: Tageszeit, Tempo, Regen",
   "Use the lights of the room": "Lichter im Raum benutzen", "Off: only the PC's lights take part. Your choice of lights is kept.": "Aus: Nur die PC-Beleuchtung macht mit. Deine Auswahl der Lichter bleibt erhalten.",
   "Mouse": "Maus", "Keyboard": "Tastatur", "Ceiling": "Decke", "Beside the screen": "Neben dem Bildschirm", "Lamps": "Lampen", "Floor": "Boden", "PC": "PC", "Test": "Testen",
-  "All room lights": "Alle Lichter im Raum", "All PC lights": "Alle PC-Lichter", "Game mood and radio stations": "Stimmung im Spiel und Radiosender",
-  "Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.": "Tageszeit, Sender, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.",
+  "All room lights": "Alle Lichter im Raum", "All PC lights": "Alle PC-Lichter", "Game mood": "Stimmung im Spiel",
+  "Time of day, speed, water and the like. Police, hits and the other events stay bright.": "Tageszeit, Tempo, Wasser und Ähnliches. Polizei, Treffer und die anderen Ereignisse bleiben hell.",
   "What your lights show when music plays in the game. The menu in the game has the same choices.": "Was deine Lichter zeigen, wenn im Spiel Musik läuft. Im Menü im Spiel stehen dieselben Möglichkeiten.",
   "The lights show the colours at the edges of your screen. In the game the menu switches it on and off.": "Die Lichter zeigen die Farben an den Rändern deines Bildschirms. Im Spiel schaltet es das Menü ein und aus.",
   "Try it with your own music": "Mit eigener Musik ausprobieren", "A minute with whatever this PC plays right now, without the game. Play some music first.": "Eine Minute mit dem, was dieser PC gerade abspielt, ohne das Spiel. Mach vorher Musik an.",
@@ -873,8 +873,8 @@ const FR = {
   "Slow fades instead of flashes: no lightning, no flash when you shoot or get hurt, and the police lights fade slowly. The stars do not flash, and the radio stations do not follow the sound.": "Des fondus lents à la place des flashs : pas d'éclairs, pas de flash quand tu tires ou que tu es blessé, et les gyrophares changent lentement. Les étoiles ne clignotent pas, et les stations de radio ne suivent pas le son.",
   "All room lights": "Toutes les lumières de la pièce",
   "All PC lights": "Toutes les lumières du PC",
-  "Game mood and radio stations": "Ambiance du jeu et stations de radio",
-  "Time of day, stations, speed, water and the like. Police, hits and the other events stay bright.": "Heure du jour, stations, vitesse, eau, etc. La police, les blessures et les autres événements restent vifs.",
+  "Game mood": "Ambiance du jeu",
+  "Time of day, speed, water and the like. Police, hits and the other events stay bright.": "Heure du jour, vitesse, eau, etc. La police, les blessures et les autres événements restent vifs.",
   "Stars on F1-F6": "Étoiles sur F1 à F6",
   "Your wanted stars, grey, white or flashing as in the game": "Tes étoiles de recherche, grises, blanches ou clignotantes comme dans le jeu",
   "Red stars": "Étoiles rouges",
@@ -903,7 +903,7 @@ const FR = {
   "escaped": "police semée",
   "money": "argent",
   "jump": "saut",
-  "Sensitivity": "Sensibilité", "How high the bars of the music go, in clubs and with the radio": "Jusqu'où montent les barres de musique, dans les clubs et avec la radio",
+  "Sensitivity": "Sensibilité", "Picture of the stations": "Image des stations", "What you set for one station counts instead of what its group has": "Ce que tu règles pour une station remplace le réglage de son groupe", "Set it for": "Régler pour", "Together": "Ensemble", "All stations with music": "Toutes les stations de musique", "Talk: WKTT, The Wipe and the podcasts": "Voix : WKTT, The Wipe et les podcasts", "One station with music": "Une station de musique", "One with talk": "Une station de voix", "Bass": "Basses", "How much drums and bass count": "À quel point la batterie grave et la basse comptent", "Voices": "Voix", "How much voices and singing count, and instruments that play as high": "À quel point les voix et le chant comptent, et les instruments à la même hauteur", "Treble": "Aigus", "How much cymbals and bright sounds count": "À quel point les cymbales et les sons brillants comptent", "Background noise": "Bruit de fond", "What is quieter than this counts as a pause. 0: everything counts": "Ce qui est plus bas que ça compte comme un silence. 0 : tout compte", "Reaction": "Réaction", "Higher: it jumps with every sound. Lower: softer": "Plus haut : l'image saute à chaque son. Plus bas : plus douce", "Speed": "Vitesse", "How fast the pictures move by themselves": "À quelle vitesse les images bougent toutes seules", "Of the stations only": "Des stations seulement", "Back to usual": "Remettre comme avant", "Wave at a new song": "Vague à chaque chanson", "How strong it is. 0: no wave": "Sa force. 0 : pas de vague", "F7 to F12: the song": "F7 à F12 : la chanson", "They fill up while it plays": "Elles se remplissent pendant qu'elle joue", "How high the bars of the music go, in clubs and with the radio": "Jusqu'où montent les barres de musique, dans les clubs et avec la radio",
   "music": "musique", "indoors": "lumière d'intérieur", "radio": "radio",
   "normal": "monde du jeu",
   "black": "écran noir",
@@ -980,6 +980,25 @@ const SPOTS = { pc: "Other PC lights", keyboard: "Keyboard", mouse: "Mouse", sky
 // What a light shows while the radio plays: one thing. The keyboard has rows for bars, the others get brighter and darker
 const SHOWS = { station: "Station colours and animation", bars: "Equalizer bars", bright: "Equalizer brightness", none: "No radio effect" };
 const HEARS = { pc: "Each part follows one part of the sound: bass on the left, treble on the right", keyboard: "8 bars: bass on the left, treble on the right", mouse: "Gets brighter and darker with the sound", sky: "Follows the treble", lamps: "Left and right side of the music", floor: "Follows the bass" };
+const MUSIC_STATIONS = ["AfroBank FM", "Back Country Radio", "Circoloco Records Radio", "Cocoteo FM", "Dirty South Classics", "Emotion 98.3", "Flash FM", "Gloriana Blues Radio", "Honey FM", "Kaleidoscope FM", "Leonida Jazz Radio", "Radio La Ola", "Radio On-U", "Stockyard FM", "Symphony FM", "The Chamber 106.6", "The Sniper of La Perle", "The Vault", "Thrillbilly Mud Club Radio", "V-Rock", "VCRR", "Vice City FM", "Worldwide FM"];
+const TALK_STATIONS = ["Drunk Kings", "F*ck, Marry, Murder", "Final Act", "The Safe Trap", "The Wipe", "Vice City True Stories", "WKTT"];
+// what can be set for them, as in core/src/tune.rs: name, text, lowest, highest, step, usual, and for whom it means nothing
+const TUNE = [["bass", "Bass", "How much drums and bass count", 0, 200, 10, 100, "talk"], ["voice", "Voices", "How much voices and singing count, and instruments that play as high", 0, 200, 10, 100], ["treble", "Treble", "How much cymbals and bright sounds count", 0, 200, 10, 100, "talk"],
+  ["hush", "Background noise", "What is quieter than this counts as a pause. 0: everything counts", 0, 60, 5, 0, "music"], ["react", "Reaction", "Higher: it jumps with every sound. Lower: softer", 50, 200, 10, 100], ["pace", "Speed", "How fast the pictures move by themselves", 50, 200, 10, 100], ["bright", "Brightness", "Of the stations only", 5, 100, 5, 100]];
+let tuned = "music", tunesShown = "";
+const groupOf = (name) => (name === "talk" || TALK_STATIONS.includes(name) ? "talk" : "music");
+function tunes() {
+  const all = S.config.stations || {}, group = groupOf(tuned), own = all[tuned] || {}, box = $("#tunes");
+  const now = JSON.stringify([tuned, language, all]);
+  if (now === tunesShown || box.contains(document.activeElement) && document.activeElement.type === "range" && saving) return;
+  const focus = document.activeElement?.dataset?.tune; tunesShown = now;
+  const names = (list) => list.map((n) => `<option value="${esc(n)}"${n === tuned ? " selected" : ""}>${esc(n)}${all[n] ? " *" : ""}</option>`).join("");
+  box.innerHTML = `<div class="effect"><div><b>${t("Picture of the stations")}</b><small>${t("What you set for one station counts instead of what its group has")}</small></div></div><div class="row" style="border:0"><label class="grow" for="tune-for">${t("Set it for")}</label><select id="tune-for"><optgroup label="${t("Together")}"><option value="music"${tuned === "music" ? " selected" : ""}>${t("All stations with music")}</option><option value="talk"${tuned === "talk" ? " selected" : ""}>${t("Talk: WKTT, The Wipe and the podcasts")}</option></optgroup><optgroup label="${t("One station with music")}">${names(MUSIC_STATIONS)}</optgroup><optgroup label="${t("One with talk")}">${names(TALK_STATIONS)}</optgroup></select><button id="tune-reset"${all[tuned] ? "" : " disabled"}>${t("Back to usual")}</button></div>`
+    + TUNE.filter((x) => x[7] !== group).map(([k, name, about, low, high, step, usual]) => { const v = own[k] ?? (all[group] || {})[k] ?? usual; return `<div class="row"><div class="grow"><b>${t(name)}</b><small>${t(about)}</small></div><input type="range" min="${low}" max="${high}" step="${step}" value="${v}" data-tune="${k}" aria-label="${t(name)}"><span class="tag" data-show="tune-${k}" data-unit="%">${v}%</span></div>`; }).join("")
+    + `<div class="row"><div class="grow"><b>${t("Wave at a new song")}</b><small>${t("How strong it is. 0: no wave")}</small></div><input type="range" min="0" max="100" step="5" value="${S.config.effects.radio_wave}" data-fx="radio_wave" aria-label="${t("Wave at a new song")}"><span class="tag" data-show="radio_wave" data-unit="%">${S.config.effects.radio_wave}%</span></div>`
+    + `<label class="row"><div class="grow"><b>${t("F7 to F12: the song")}</b><small>${t("They fill up while it plays")}</small></div><input type="checkbox" class="switch" data-fx="radio_bar"${S.config.effects.radio_bar ? " checked" : ""}></label>`;
+  if (focus) $(`[data-tune="${focus}"]`)?.focus();
+}
 const MUSIC = [["radio", "When the radio plays", "One station after the other, each with its own animation. Every light shows what you chose for it."], ["sound_indoors", "When a club plays music", "The equalizer, as it plays in a club."]];
 const CHOICES = { radio_live: [["Follows the sound", "The animation moves with the music or the voice of the station"], ["Fixed rhythm", "The same movement, always at the same speed"]],
   sound_music_only: [["Music only", "Only the game's radio. In clubs: all that is heard there"], ["All PC sounds", "Engines, shots and other programs count as well"]] };
@@ -1043,6 +1062,7 @@ let saving = 0, last = Promise.resolve();
 const save = (changes) => {
   for (const part of ["effects", "devices"]) if (S && changes[part]) Object.assign(S.config[part], changes[part]);
   if (S && changes.tools) S.config.tools = changes.tools;
+  if (S && changes.stations) S.config.stations = changes.stations;
   for (const k of ["menu", "menu_pad", "menu_key", "logs"]) if (S && k in changes) S.config[k] = changes[k];
   saving++;
   return (last = last.then(() => post("config", changes)).catch(() => null).finally(() => saving--));
@@ -1055,7 +1075,7 @@ function build() {
   const head = ([k, name], about) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${about}</small></div><button class="try" data-test="${k}"></button></div>`;
   $("#fx-music").innerHTML = head(MUSIC[0], "In a vehicle or in your headphones. Each light shows one thing")
     + `<div class="grid music">${["keyboard", "mouse", "pc", "sky", "lamps", "floor"].map((p) => `<div class="effect"><label for="music-${p}"><b data-t>${SPOTS[p]}</b></label><select id="music-${p}" data-music="${p}" aria-describedby="says-${p}">${["station", p === "keyboard" ? "bars" : "bright", "none"].map((v) => `<option value="${v}" data-t>${SHOWS[v]}</option>`).join("")}</select><small id="says-${p}" aria-live="polite"></small></div>`).join("")}</div>`
-    + both("radio_live", "Station animation") + head(MUSIC[1], "The equalizer on these lights") + `<div class="where" data-where="sound_indoors"></div>` + `<div class="row"><div class="grow"><b data-t>Sensitivity</b><small data-t>How high the bars of the music go, in clubs and with the radio</small></div><input type="range" min="50" max="200" step="10" data-fx="sound_strength" aria-label="Sensitivity"><span class="tag" data-show="sound_strength" data-unit="%"></span></div>` + both("sound_music_only", "The lights listen to");
+    + both("radio_live", "Station animation") + `<div id="tunes"></div>` + head(MUSIC[1], "The equalizer on these lights") + `<div class="where" data-where="sound_indoors"></div>` + `<div class="row"><div class="grow"><b data-t>Sensitivity</b><small data-t>How high the bars of the music go, in clubs and with the radio</small></div><input type="range" min="50" max="200" step="10" data-fx="sound_strength" aria-label="Sensitivity"><span class="tag" data-show="sound_strength" data-unit="%"></span></div>` + both("sound_music_only", "The lights listen to");
   // Dragging a light in the picture of the room. Dropped outside the picture, the light is no longer used.
   document.addEventListener("pointerdown", (e) => {
     const lamp = e.target.closest(".lamp"); if (!lamp) return;
@@ -1071,6 +1091,8 @@ function build() {
   document.addEventListener("change", (e) => {
     const x = e.target;
     if (x.dataset.fx) save({ effects: { [x.dataset.fx]: x.type === "checkbox" ? x.checked : Number(x.value) } });
+    else if (x.id === "tune-for") { tuned = x.value; x.blur(); tunes(); }
+    else if (x.dataset.tune) { const all = S.config.stations || {}; save({ stations: { ...all, [tuned]: { ...all[tuned], [x.dataset.tune]: Number(x.value) } } }); }
     else if (x.dataset.dev) save({ devices: { [x.dataset.dev]: x.checked } });
     else if (x.dataset.music) shows(x.dataset.music, x.value);
     else if (x.dataset.light) put(x.dataset.light, null, x.value); else if (x.id === "language") save({ language: x.value });
@@ -1101,12 +1123,13 @@ function build() {
   document.addEventListener("keydown", record, true);
   document.addEventListener("keyup", record, true);
   $("#pick-filter").addEventListener("input", draw);
-  document.addEventListener("input", (e) => { const k = e.target.dataset.fx; if (k && e.target.type === "range") show(k, e.target.value); });
+  document.addEventListener("input", (e) => { const k = e.target.dataset.fx || e.target.dataset.tune && "tune-" + e.target.dataset.tune; if (k && e.target.type === "range") show(k, e.target.value); });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.install) post("install", { folder: b.dataset.install });
     else if (b.dataset.remove) post("uninstall", { folder: b.dataset.remove });
     else if (b.dataset.blink) post("blink", { light: b.dataset.blink });
+    else if (b.id === "tune-reset") { const { [tuned]: _, ...rest } = S.config.stations || {}; save({ stations: rest }); b.blur(); tunes(); }
     else if (b.id === "scan") post("scan");
     else if (b.dataset.choice) { const [k, on] = b.dataset.choice.split(" "); save({ effects: { [k]: on === "1" } }); }
     else if (b.dataset.place?.startsWith("sound_indoors ")) { const p = b.dataset.place.split(" ")[1], m = music(), own = m.clubs.includes(p) ? m.clubs.filter((x) => x !== p) : [...m.clubs, p]; equalizer(m.bars, own, m.station); }
@@ -1193,6 +1216,7 @@ function draw() {
   { const own = c.language === "auto" ? navigator.language.slice(0, 2) : c.language; language = ["de", "fr"].includes(own) ? own : "en"; }
   $("#version").textContent = S.version;
   if (document.activeElement.id !== "language") $("#language").value = c.language;
+  tunes();
   for (const e of $$("[data-fx]")) { if (e === document.activeElement || e.id === "which-screen") continue; if (e.type === "checkbox") e.checked = fx[e.dataset.fx]; else { e.value = fx[e.dataset.fx]; show(e.dataset.fx, fx[e.dataset.fx]); } }
   for (const e of $$("[data-dev]")) e.checked = c.devices[e.dataset.dev];
 

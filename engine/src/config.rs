@@ -7,6 +7,8 @@ use std::{fs, io};
 
 use serde_json::{Map, Value, json};
 use vice_lights_core::settings::Settings;
+use vice_lights_core::station::STATIONS;
+use vice_lights_core::tune::{GROUPS, PARTS};
 use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData};
 use windows::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW};
@@ -30,6 +32,7 @@ pub fn defaults() -> Value {
         "menu_key": "end",
         "menu_pad": "none",        // the buttons of a controller that open the menu together, such as "ls+rs"
         "menu": true,              // whether the menu in the game can be opened
+        "stations": {},            // how the stations look and move, see `vice_lights_core::tune`: by group and by name
         "clubs": [],               // places the user added as clubs, by the name of their interior as `place` writes it
         "logs": true,              // whether the plugin writes its .log files beside itself
         "ha": {"url": "", "client_id": "", "refresh_token": "", "token": "",
@@ -52,7 +55,7 @@ pub fn defaults() -> Value {
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "busted": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true, "radio_live": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "sound_strength": 100, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
+            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "sound_strength": 100, "radio_wave": 80, "radio_bar": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -99,8 +102,8 @@ fn merge(base: &mut Value, changes: &Value) {
     let (Some(base), Some(changes)) = (base.as_object_mut(), changes.as_object()) else { return };
     for (key, new) in changes {
         match base.get_mut(key) {
-            // Names in here are the user's devices
-            Some(old) if ["sockets", "counts", "tools"].contains(&key.as_str()) && new.is_object() => *old = new.clone(),
+            // Names in here are the user's devices and the radio's stations
+            Some(old) if ["sockets", "counts", "tools", "stations"].contains(&key.as_str()) && new.is_object() => *old = new.clone(),
             Some(old) if old.is_object() => merge(old, new),
             Some(old) if std::mem::discriminant(old) == std::mem::discriminant(new) => *old = new.clone(),
             _ => {}
@@ -112,9 +115,10 @@ fn limit(data: &mut Value) {
     data["menu_key"] = key_name(data["menu_key"].as_str().unwrap_or_default()).into();
     let fx = &mut data["effects"];
     fx["police_seconds"] = fx["police_seconds"].as_f64().unwrap_or(0.5).clamp(0.4, 2.0).into(); // seizure risk below 0.4
-    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("sound_strength", 50.0, 200.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
+    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("sound_strength", 50.0, 200.0), ("radio_wave", 0.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
         fx[key] = (fx[key].as_f64().unwrap_or(low).clamp(low, high) as i64).into();
     }
+    data["stations"] = stations(&data["stations"]);
     let mut lights: Vec<String> = texts(&data["lights"]).filter(|l| l.starts_with("light.") || l.starts_with(crate::hue::PREFIX)).map(str::to_owned).collect();
     lights.sort();
     lights.dedup();
@@ -139,9 +143,29 @@ pub fn texts(list: &Value) -> impl Iterator<Item = &str> {
     list.as_array().into_iter().flatten().filter_map(Value::as_str)
 }
 
+/// What was chosen for the stations, only what is known and within its limits, in whole numbers.
+fn stations(chosen: &Value) -> Value {
+    let mut all = serde_json::Map::new();
+    for (of, parts) in chosen.as_object().into_iter().flatten() {
+        if !GROUPS.contains(&of.as_str()) && !STATIONS.iter().any(|s| s.name == of) {
+            continue;
+        }
+        let kept: serde_json::Map<String, Value> = PARTS.iter().filter_map(|(part, low, high, _)| Some((part.to_string(), (parts[*part].as_f64()?.clamp(*low, *high) as i64).into()))).collect();
+        if !kept.is_empty() {
+            all.insert(of.clone(), kept.into());
+        }
+    }
+    all.into()
+}
+
 /// The switches the effects know, out of the settings.
 pub fn effects(data: &Value) -> Settings {
     let mut fx = Settings::default();
+    for (of, parts) in data["stations"].as_object().into_iter().flatten() {
+        for (part, value) in parts.as_object().into_iter().flatten() {
+            fx.tunes.set(of, part, value.as_f64().unwrap_or(f64::NAN));
+        }
+    }
     for (key, value) in data["effects"].as_object().into_iter().flatten() {
         fx.set(key, &value.to_string()); // the few it does not know belong to the room and the screen
     }
@@ -196,6 +220,13 @@ fn split_sound(data: &mut Value, had: &Value) {
         for key in ["sound_radio_at", "sound_indoors_at"] {
             data["effects"][key] = at.clone();
         }
+    }
+}
+
+/// Settings from when the stations had the brightness of the rest of the game's world: they keep it.
+fn split_brightness(data: &mut Value, had: &Value) {
+    if let Some(bright) = had["effects"]["normal_brightness"].as_i64().filter(|b| *b != 100 && had.get("stations").is_none()) {
+        data["stations"] = json!({"music": {"bright": bright}, "talk": {"bright": bright}});
     }
 }
 
@@ -456,6 +487,7 @@ impl Store {
         merge(&mut data, &had);
         split_sound(&mut data, &had);
         split_devices(&mut data, &had);
+        split_brightness(&mut data, &had);
         for (part, key) in SECRETS {
             data[part][key] = unseal(data[part][key].as_str().unwrap_or_default()).into();
         }
@@ -731,5 +763,32 @@ mod tests {
         let again = Store::open(dir.clone(), vec![ini]).get();
         assert_eq!((&again["menu_key"], &again["menu"], &again["effects"]["ambilight"], &again["effects"]["hit"]), (&json!("alt+f1"), &json!(false), &json!(true), &json!(false)));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_stations_are_kept_by_name() {
+        let dir = std::env::temp_dir().join(format!("vice-lights-stations-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        // from before: the brightness goes on for them
+        fs::write(dir.join("config.json"), r#"{"effects": {"normal_brightness": 60}}"#).unwrap();
+        let store = Store::open(dir.clone(), vec![]);
+        assert_eq!(store.get()["stations"], json!({"music": {"bright": 60}, "talk": {"bright": 60}}));
+        store.update(&json!({"stations": {"music": {"bass": 999, "nothing": 5}, "V-Rock": {"voice": 40.6}, "Radio X": {"bass": 5}, "talk": {}}})).unwrap();
+        assert_eq!(store.get()["stations"], json!({"music": {"bass": 200}, "V-Rock": {"voice": 40}}));
+        let fx = effects(&Store::open(dir.clone(), vec![]).get());
+        let on = |name: &str| fx.tunes.playing(&vice_lights_core::game::Game { vehicle: true, radio: STATIONS.iter().find(|s| s.name == name).unwrap().hash(), ..vice_lights_core::game::Game::NOON });
+        assert_eq!((on("V-Rock").bass, on("V-Rock").voice, on("Flash FM").voice, on("Flash FM").bright, fx.normal_brightness), (200.0, 40.0, 100.0, 100.0, 60.0));
+        store.update(&json!({"stations": {}})).unwrap();
+        assert_eq!(Store::open(dir.clone(), vec![]).get()["stations"], json!({})); // and does not come back
+        // the page has the same names
+        let page = include_str!("index.html");
+        for (talk, list) in [(false, "MUSIC_STATIONS"), (true, "TALK_STATIONS")] {
+            let names: Vec<String> = serde_json::from_str(page.split(&format!("const {list} = ")).nth(1).unwrap().split(';').next().unwrap()).unwrap();
+            let mut ours: Vec<&str> = STATIONS.iter().map(|s| s.name).filter(|n| vice_lights_core::tune::talks(n) == talk).collect();
+            ours.sort_by_key(|n| n.to_lowercase());
+            assert_eq!(names, ours);
+        }
+        let _ = fs::remove_dir_all(dir);
     }
 }

@@ -173,6 +173,7 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 
 - **Fin** (End) ouvre le menu, au clavier, à la souris ou à la manette. Tu peux choisir une autre touche
 - La page **Musique** règle ce que chaque lumière montre quand la radio joue
+- La page **Stations** règle comment les stations bougent et leur luminosité, toutes ensemble ou une par une
 
 ## Bon à savoir
 
@@ -198,5 +199,6 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 
 - [MIT](../LICENSE). Mod original de [corgan2222](https://github.com/corgan2222/vice-lights), né de [Keyboard RGB for GTA VI](https://github.com/KrcBulve/gta-vi-keyboard-rgb) de KrcBulve
 - Les numéros des épisodes de podcast viennent de [waink-native-discord-presence](https://github.com/890uhjwg/waink-native-discord-presence) (MIT)
+- La façon de copier le son de la radio, et de savoir si la radio d'une auto joue vraiment, a été trouvée par c4k3ss dans [GTA-VI-Spotify-Radio](https://github.com/c4k3ss/GTA-VI-Spotify-Radio) (MIT)
 - Contient le SDK iCUE de Corsair (MIT). Icônes de [Simple Icons](https://simpleicons.org) (CC0). Les logos de Home Assistant, Philips Hue, iCUE et OpenRGB appartiennent à leurs propriétaires
 - Les marques appartiennent à leurs propriétaires. Aucun lien avec elles, ni avec Rockstar Games ou Take-Two Interactive

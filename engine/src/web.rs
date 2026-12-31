@@ -248,7 +248,7 @@ impl Page {
         let game = self.program.is_some() && Claim::held(&Names::default().game);
         match name {
             "config" => {
-                let open = ["language", "logs", "menu_key", "menu_pad", "menu", "lights", "roles", "positions", "devices", "effects", "tools"];
+                let open = ["language", "logs", "menu_key", "menu_pad", "menu", "lights", "roles", "positions", "devices", "effects", "tools", "stations"];
                 let changes: serde_json::Map<String, Value> = body.as_object().into_iter().flatten().filter(|(k, _)| open.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
                 let mut changes = Value::from(changes);
                 self.keep_other_lights(&mut changes);

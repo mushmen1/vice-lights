@@ -854,7 +854,7 @@ impl Director {
     /// What a new song and the time it has played add to the picture of its station, in the station's own colours: one
     /// wave from the middle to both edges, and F7 to F12 that fill up.
     #[allow(clippy::too_many_arguments)]
-    fn song_on(&self, color: Rgb, paint: &Paint, led: &Led, leds: &Leds, keyboard: bool, t: f64, bright: f64) -> Rgb {
+    fn song_on(&self, color: Rgb, paint: &Paint, led: &Led, leds: &Leds, bar: bool, t: f64, bright: f64, strength: f64) -> Rgb {
         let tint = |k: f64, white: f64| {
             let own = match paint {
                 Paint::Station(station, _) => station.color(k, t),
@@ -867,12 +867,12 @@ impl Director {
         let at = (t - self.song_at) / 1.9;
         if (0.0..1.0).contains(&at) && !self.beat.calm {
             let far = (led.x - 0.5).abs() * 2.0;
-            let wave = 0.78 * (-((far - (at * 1.7 - 0.3)) / 0.2).powi(2)).exp() * ((1.0 - at) / 0.2).min(1.0);
+            let wave = strength * (-((far - (at * 1.7 - 0.3)) / 0.2).powi(2)).exp() * ((1.0 - at) / 0.2).min(1.0);
             if let Some(tint) = tint(far, 0.22) {
                 out = mix(out, tint, wave);
             }
         }
-        if keyboard && let Some(key) = leds.song_key(led) && let Some(part) = self.stage.progress(t) && let Some(tint) = tint(key as f64 / 5.0, 0.18) {
+        if bar && let Some(key) = leds.song_key(led) && let Some(part) = self.stage.progress(t) && let Some(tint) = tint(key as f64 / 5.0, 0.18) {
             out = mix(mix(BLACK, out, 0.28), tint, 0.92 * (part * 6.0 - key as f64).clamp(0.0, 1.0));
         }
         out
@@ -923,11 +923,14 @@ impl Director {
                 if top.is_empty() { below } else { solid(top.iter().fold([below[0], below[1], below[2]], |below, l| l.paint.over(below, led, tall, t, 1.0))) }
             }))
         } else if fx.gradient {
-            let bright = fx.normal_brightness / 100.0;
+            let (usual, station) = (fx.normal_brightness / 100.0, fx.tunes.playing(g).bright / 100.0);
             (!own.is_empty()).then(|| leds.color(|led, tall| {
                 let mouse = leds.mice().contains(&led.device);
                 let keyboard = leds.keyboards().contains(&led.device);
                 solid(own.iter().fold(BLACK, |below, l| {
+                    // a station has a brightness and a clock of its own
+                    let radio = l.paint.radio();
+                    let (bright, own_t) = if radio { (station, self.stage.time()) } else { (usual, t) };
                     let scene = match &l.paint {
                         _ if !keyboard || self.beat.calm => None,
                         Paint::Station(station, _) => station.scene,
@@ -938,9 +941,9 @@ impl Director {
                     let color = if let Some(scene) = scene {
                         mix(BLACK, self.stage.color(scene, led), bright)
                     } else {
-                        l.paint.flag(led, mouse, t, bright).filter(|_| mouse || keyboard).unwrap_or_else(|| l.paint.over(below, led, tall, t, bright))
+                        l.paint.flag(led, mouse, own_t, bright).filter(|_| mouse || keyboard).unwrap_or_else(|| l.paint.over(below, led, tall, own_t, bright))
                     };
-                    if mouse || keyboard { self.song_on(color, &l.paint, led, leds, keyboard, t, bright) } else { color }
+                    if mouse || keyboard { self.song_on(color, &l.paint, led, leds, keyboard && fx.radio_bar, t, bright, fx.radio_wave / 100.0) } else { color }
                 }))
             }))
         } else {
@@ -964,9 +967,10 @@ impl Director {
         // Measured in the game: about 2 on a usual day, 15 in a thunderstorm
         let wind = if fx.rain && g.interior <= 0 { ((g.wind as f64 - 5.0) / 10.0).clamp(0.0, 1.0) } else { 0.0 };
         let mut layers = vec![];
+        let station_bright = fx.tunes.playing(g).bright;
         let mut add = |on: bool, at: Places, home: Places, looks: Looks, paint: Paint| {
             if on {
-                layers.push(Layer { at, home, looks: looks.dim(fx.normal_brightness), paint });
+                layers.push(Layer { at, home, looks: looks.dim(if paint.radio() { station_bright } else { fx.normal_brightness }), paint });
             }
         };
         let day = |color: Rgb, level: f64, floor: Option<Look>| Looks {

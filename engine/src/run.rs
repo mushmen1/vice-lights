@@ -539,7 +539,7 @@ impl Driver {
                 }
                 Command::Set(name, value) => {
                     let changes = match name {
-                        "clubs" => serde_json::json!({"clubs": value}),
+                        "clubs" | "stations" => serde_json::json!({name: value}),
                         _ => serde_json::json!({"effects": config::with_its_like(&self.store.get()["effects"], name, value)}),
                     };
                     if let Err(why) = self.store.update(&changes) {

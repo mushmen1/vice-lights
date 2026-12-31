@@ -2,7 +2,11 @@
 //! calls them by numbers only, and not all of them are known yet.
 //!
 //! Where they lie was found by ViceHook (src/radio.cpp, MIT, Ethan Aldrich) and is what the game's own functions for
-//! the radio read in build 1.0.2.1. Nothing is written and nothing called.
+//! the radio read in build 1.0.2.1. Nothing is written, and one function called, that only looks something up.
+//!
+//! That a vehicle's radio has a state of its own beside its switch, and where it is, was found by
+//! c4k3ss/GTA-VI-Spotify-Radio (asi/src/game.rs, MIT): getting into a parked car the switch is on already, and the
+//! radio still off.
 use std::io::Write;
 use std::time::{Duration, Instant};
 
@@ -14,6 +18,15 @@ use vice_lights_core::station::{OFF, PLAYER, find, playing};
 /// The game's radio, and what it begins with.
 const RADIO: usize = 0x0AB5_CDF8;
 const VTABLE: usize = 0x061D_A110;
+/// The vehicle the player sits in, as the radio's object has it, and what its radio does.
+const VEHICLE: usize = 0xF90;
+const STATE: usize = 0x38C;
+/// The game's own way from a vehicle to its radio: the vehicle, a 1, a 0. With how it begins, to be sure it is that.
+const RADIO_OF: (usize, [u8; 78]) = (0x64_3E10, [
+    0x48, 0x83, 0xec, 0x28, 0x48, 0x85, 0xc9, 0x75, 0x07, 0x31, 0xc0, 0x48, 0x83, 0xc4, 0x28, 0xc3, 0xf6, 0xc2, 0x01, 0x74, 0xf4, 0x45, 0x84, 0xc0, 0x75, 0x34,
+    0x8b, 0x89, 0x9c, 0x00, 0x00, 0x00, 0xe8, 0xeb, 0xf2, 0x78, 0x04, 0x48, 0x85, 0xc0, 0x74, 0xdf, 0x48, 0x8b, 0x10, 0x48, 0x89, 0xc1, 0xff, 0x92, 0x60, 0x01,
+    0x00, 0x00, 0x48, 0x89, 0xc1, 0xba, 0xb7, 0xe5, 0x24, 0x6e, 0xe8, 0x1d, 0x5e, 0x79, 0x04, 0x48, 0x85, 0xc0, 0x74, 0xc1, 0x48, 0x83, 0xc0, 0x70, 0xeb, 0xbd,
+]);
 /// What is known of a station that is no station of the wheel.
 const NOT_KNOWN: &str = "not known";
 
@@ -24,6 +37,20 @@ fn name(radio: i64) -> &'static str {
 /// The radio's object, if there is one yet.
 fn radio(base: usize) -> Option<usize> {
     address(base + RADIO).filter(|at| address(*at) == Some(base + VTABLE))
+}
+
+/// What the radio of the player's vehicle does, whatever its switch says: 2 it plays, 0 it does not, 5 it has no
+/// station; the game stops its sound with 0 and 5 only. -1 while there is none, as right after getting in. None where
+/// that cannot be read at all. Only on the tick thread.
+pub fn state() -> Option<i64> {
+    let base = game().ok()?;
+    bytes::<78>(base + RADIO_OF.0).filter(|code| *code == RADIO_OF.1)?;
+    let radio_of: unsafe extern "system" fn(usize, u32, u32) -> usize = unsafe { std::mem::transmute(base + RADIO_OF.0) };
+    let at = radio(base).and_then(|r| address(r + VEHICLE)).map_or(0, |vehicle| unsafe { radio_of(vehicle, 1, 0) });
+    if at == 0 {
+        return Some(-1);
+    }
+    number(at + STATE).filter(|state| *state < 16).map(i64::from)
 }
 
 /// The number of the station that is this object.
@@ -54,6 +81,8 @@ pub struct Stations {
     told: (i64, bool, i64, bool),
     moment: Option<(Said, bool, bool, String)>,
     track: Option<(i64, i64)>,
+    /// The station the last song was on, to say when a wave goes for the next one.
+    sang: i64,
     /// When the game had the player in a vehicle, and what has followed since: the mod knows, it plays the radio, the
     /// lights show it.
     entered: Option<(Instant, [bool; 3])>,
@@ -93,12 +122,20 @@ impl Stations {
 
     /// Every sample: a line for each new song or episode, with its number and the game's own times.
     pub fn track(&mut self, track: Track, now: &Game) {
-        if track.radio == 0 || self.track == Some((track.radio, track.sound)) {
+        if track.radio == 0 {
+            self.sang = 0; // switched off: the next one is not a change of songs
+            return;
+        }
+        if self.track == Some((track.radio, track.sound)) {
             return;
         }
         self.track = Some((track.radio, track.sound));
+        let wave = if track.sound != 0 && self.sang == track.radio && (track.length < 0 || track.length >= 60) { "yes" } else { "no" };
+        if track.sound != 0 {
+            self.sang = track.radio;
+        }
         let what = playing(now).map_or(NOT_KNOWN, |s| s.name);
-        self.line(&format!("{}  track  station: {:#010x} {}  sound: {:#010x}  left: {} s of {} s  shown as: {what}", clock(), track.radio, name(track.radio), track.sound, track.left, track.length));
+        self.line(&format!("{}  track  station: {:#010x} {}  sound: {:#010x}  left: {} s of {} s  shown as: {what}  wave: {wave}", clock(), track.radio, name(track.radio), track.sound, track.left, track.length));
     }
 
     /// Every sample: how long each step takes after the player got into a vehicle.
@@ -131,8 +168,8 @@ impl Stations {
             None => "not asked".into(),
             Some(n) => format!("{n:#010x} {}", if n == OFF { "off" } else { name(n) }),
         };
-        self.line(&format!("{}  moment  in a vehicle: game {}, mod {}  station: {station}  its radio on: {}  headphones: {}  mod plays it: {}  lights: {shows}",
-            clock(), yes(said.inside), yes(now.vehicle), answer(said.car), answer(said.own), yes(now.radio_on())));
+        self.line(&format!("{}  moment  in a vehicle: game {}, mod {}  station: {station}  its radio on: {}  state: {}  headphones: {}  mod plays it: {}  lights: {shows}",
+            clock(), yes(said.inside), yes(now.vehicle), answer(said.car), said.state.map_or("not known".into(), |s| s.to_string()), answer(said.own), yes(now.radio_on())));
         self.moment = Some(new);
     }
 

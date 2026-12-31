@@ -1,4 +1,5 @@
 //! The switches and numbers of the effects.
+use crate::tune::Tunes;
 
 pub trait Value: Sized {
     fn read(text: &str) -> Option<Self>;
@@ -10,6 +11,11 @@ impl Value for bool {
             "false" | "0" | "no" | "off" => Some(false),
             _ => None,
         }
+    }
+}
+impl Value for Tunes {
+    fn read(_: &str) -> Option<Self> {
+        None
     }
 }
 impl Value for f64 {
@@ -145,6 +151,12 @@ settings! {
     sound_music_only: bool = false,
     /// How high the bars go, in percent: 100 as they are measured.
     sound_strength: f64 = 100.0,
+    /// Percent: how strong the wave of light is that a new song sends. 0: none.
+    radio_wave: f64 = 80.0,
+    /// F7 to F12 show how far the song is.
+    radio_bar: bool = true,
+    /// Not by its name: see `Tunes::set`.
+    tunes: Tunes = Tunes::default(),
     /// The lights show what is on the screen ...
     ambilight: bool = false,
     police_at: Places = Places::ALL,
@@ -204,6 +216,7 @@ impl Settings {
         self.low_health_percent = self.low_health_percent.clamp(5.0, 90.0);
         self.top_speed = self.top_speed.clamp(60.0, 400.0);
         self.sound_strength = self.sound_strength.clamp(50.0, 200.0);
+        self.radio_wave = self.radio_wave.clamp(0.0, 100.0);
         for percent in [&mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
             *percent = percent.clamp(5.0, 100.0);
         }

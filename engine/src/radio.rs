@@ -24,6 +24,7 @@ const NONE: u16 = 0xffff;
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetCurrentProcess() -> *mut c_void;
+    fn GetLocalTime(now: *mut [u16; 8]);
     fn ReadProcessMemory(p: *mut c_void, from: *const c_void, to: *mut c_void, n: usize, got: *mut usize) -> i32;
     fn VirtualProtect(at: *const c_void, n: usize, protect: u32, old: *mut u32) -> i32;
     fn GetModuleHandleW(name: *const u16) -> *mut c_void;
@@ -124,6 +125,11 @@ pub fn note(text: &str) {
         return;
     }
     static FILE: OnceLock<Option<std::sync::Mutex<std::fs::File>>> = OnceLock::new();
+    static LINES: AtomicU32 = AtomicU32::new(0);
+    let lines = LINES.fetch_add(1, Ordering::Relaxed);
+    if lines > 5000 {
+        return; // a small file, however long somebody plays
+    }
     let file = FILE.get_or_init(|| {
         let mut module = std::ptr::null_mut();
         // 0x4: the module this address is in; 0x2: without counting it
@@ -134,7 +140,14 @@ pub fn note(text: &str) {
         std::fs::File::create(path.parent()?.join("RadioCapture.log")).ok().map(std::sync::Mutex::new)
     });
     if let Some(file) = file {
-        let _ = writeln!(crate::lock(file), "{text}");
+        let mut now = [0u16; 8];
+        unsafe { GetLocalTime(&mut now) };
+        let mut file = crate::lock(file);
+        if lines == 0 {
+            let _ = writeln!(file, "Vice Lights {}", crate::VERSION);
+        }
+        // the time of day, to lay it beside RadioStations.log
+        let _ = writeln!(file, "{:02}:{:02}:{:02}.{}  {text}", now[4], now[5], now[6], now[7] / 100);
     }
 }
 
