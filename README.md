@@ -33,6 +33,7 @@ Use only the PC, only the room, or both.
 - **Wanted stars** on F1 to F6, as the game draws them
 - **Radio stations:** each has a moving picture of its own on the keyboard, and two colours of its own on the other lights. The five podcasts too
 - **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
+- **Your own touch:** how much bass, voices and treble count, how fast the pictures move and how bright they are, for all stations or for one
 - **Clubs:** the lights follow the music in five clubs of the game, and in the places you add
 - **"Busted":** an effect of its own when you are arrested
 - **French** in the settings and in the menu in the game

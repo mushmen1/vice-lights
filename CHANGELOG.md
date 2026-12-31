@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v66, based on 0.9.35
+## Unofficial variant v67, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -60,7 +60,7 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 - StarStates.log, RadioStations.log and RadioCapture.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
 - RadioStations.log notes the stations, whether the radio is switched on and whether it plays, every song by its number and whether a wave went for it, and how long the lights take after you get into a vehicle.
-- RadioCapture.log has the time of day, and ends after 5000 lines.
+- RadioCapture.log has the time of day, and ends after 5000 lines. About clubs it notes something only indoors, or when something changes.
 
 ### Tested
 

@@ -689,11 +689,11 @@ impl Driver {
         // The sound is only listened to, and the screen only read, while it can matter.
         let waits = waits && fx.enabled && game.is_some_and(|g| !g.paused);
         self.listener.want((frame.listen || waits) && !scenes, fx.calm, radio);
-        // Why the lights dance in a club or do not: a line when that changes, and now and then
+        // Why the lights dance in a club or do not: a line when that changes, and indoors now and then
         if let Some(g) = game.filter(|g| options.plugin && !g.vehicle && !g.radio_on() && !g.paused) {
             let on = vice_lights_core::effects::sound_on(&g, &fx, &levels, now);
             let state = (g.interior, g.interior_name, frame.listen, on);
-            if self.club != state || now - self.club_at > 15.0 {
+            if self.club != state || g.interior > 0 && now - self.club_at > 15.0 {
                 (self.club, self.club_at) = (state, now);
                 crate::radio::note(&format!(
                     "club, {now:.0} s: interior {} {:#018x}, chosen: {} on {}, listens: {}, music for {:.0} s, bass {:.2}, bands {:.2?}, loudest {:.4}, beat: {}, only music: {}, dances: {on}{}",

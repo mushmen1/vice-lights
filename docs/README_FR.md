@@ -33,6 +33,7 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 - **Étoiles de recherche** sur F1 à F6, comme le jeu les dessine
 - **Stations de radio :** chacune a sa propre image animée sur le clavier, et ses deux couleurs sur les autres lumières. Les cinq podcasts aussi
 - **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
+- **À ton goût :** combien comptent les basses, les voix et les aigus, la vitesse des images et leur luminosité, pour toutes les stations ou pour une seule
 - **Clubs :** les lumières suivent la musique dans cinq clubs du jeu, et dans les lieux que tu ajoutes
 - **« Busted » :** un effet à lui quand tu te fais arrêter
 - **Français** dans les réglages et dans le menu en jeu
@@ -103,6 +104,7 @@ Il te faut Windows et GTA VI sur un lanceur PC avec VISE ou ViceHook. Cette vari
 
 - Avec `ViceLights.exe` : ouvre-le et clique sur **Installer** à côté de ton lanceur
 - À la main : copie `ViceLights.asi` dans les plugins de ton chargeur
+- Avec un gestionnaire de mods comme Palm : donne-lui le `.zip` que la compilation produit
 
 ### 2. Ouvrir les réglages
 
@@ -172,6 +174,7 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 <sub>Le menu tel que la version originale le dessine, sur une image à nous.</sub>
 
 - **Fin** (End) ouvre le menu, au clavier, à la souris ou à la manette. Tu peux choisir une autre touche
+- L'**ambilight** s'allume et s'éteint ici
 - La page **Musique** règle ce que chaque lumière montre quand la radio joue
 - La page **Stations** règle comment les stations bougent et leur luminosité, toutes ensemble ou une par une
 
