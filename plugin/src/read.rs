@@ -112,6 +112,11 @@ pub struct Reader {
     car: Option<[u64; 2]>,
     /// The game has said of a vehicle that its radio is on: from then on its no is believed as well.
     tells_radio: bool,
+    /// What the radio of the vehicle does, and how many times in a row it was silent though it is switched on.
+    state: fn() -> Option<i64>,
+    silent: u32,
+    /// How many times in a row there was no radio to look at.
+    none: u32,
     /// The interior whose name was asked for.
     inside: i64,
     next: usize,
@@ -138,7 +143,7 @@ struct Room([u64; 4]);
 
 impl Reader {
     pub fn new(natives: Natives) -> Self {
-        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
+        Self { natives, game: Game::NONE, ped: None, car: None, tells_radio: false, state: crate::radio::state, silent: u32::MAX, none: 0, inside: 0, next: 0, rounds: 0, renew: false, told: false, all: false, missed: 0, last: (Part::Player, std::time::Duration::ZERO), slowest: ("none", std::time::Duration::ZERO) }
     }
 
     /// Reads the next part. The game as far as it is known; None while there is no player, as in a loading
@@ -258,6 +263,7 @@ impl Reader {
                 *seat = g.vehicle.then(|| entity(n.vehicle, &[a, b, 0])).flatten();
                 if *seat != before {
                     (g.engine, g.height) = (-1, -1); // another one's
+                    (self.silent, self.none) = (u32::MAX, 0); // not to be heard until it plays
                 }
                 if g.vehicle {
                     if let Some(car) = *seat {
@@ -270,11 +276,20 @@ impl Reader {
                 // the same question for both: the game answers for what the player carries first, if that is on
                 if g.vehicle || g.headphones {
                     g.radio = call(n.radio, &[]).map_or(-1, |r| i64::from(r[0] as u32));
-                    // the station stays chosen when the radio of a vehicle is switched off. The 1: whether it is on,
-                    // not whether it is to be heard
+                    // The station stays chosen when the radio of a vehicle is switched off. The 1: the switch alone
                     if let Some(on) = seat.and_then(|[c, d]| call(n.car_radio, &[c, d, 1])).map(|r| r[0] as u32 != 0) {
                         self.tells_radio |= on;
-                        if !on && self.tells_radio && !yes(n.own_radio, &[]) {
+                        // Switched on is not yet to be heard: in a parked car it is on already, and plays later. The
+                        // lights showed its station all the while. The engine does not matter: it can play without.
+                        // Where the state cannot be read the switch counts
+                        let state = (self.state)();
+                        self.none = if state == Some(-1) { self.none.saturating_add(1) } else { 0 };
+                        // none for some seconds: a vehicle whose radio is kept elsewhere, then the switch counts as well
+                        let silent = matches!(state, Some(0 | 5)) || (1..30).contains(&self.none);
+                        self.silent = if silent && on { self.silent.saturating_add(1) } else if on { 0 } else { u32::MAX };
+                        // a moment of silence while the station changes is none
+                        let plays = on && self.silent < 3;
+                        if !plays && self.tells_radio && (on || !yes(n.own_radio, &[])) {
                             g.radio = OFF;
                         }
                     }
@@ -346,6 +361,7 @@ pub mod tests {
         static INSIDE: Cell<i32> = const { Cell::new(0) };
         static LISTENS: Cell<i32> = const { Cell::new(0) };
         static CAR_RADIO: Cell<i32> = const { Cell::new(0) };
+        static STATE: Cell<Option<i64>> = const { Cell::new(None) };
         static PLACE: Cell<(i32, u32)> = const { Cell::new((0, 0)) }; // the interior and its name
     }
 
@@ -467,6 +483,40 @@ pub mod tests {
         // what the player carries still plays
         LISTENS.set(1);
         assert!(now(1, 0));
+    }
+
+    /// The first car of a game was parked with its radio on: its station showed for 15 seconds, and nothing was to be
+    /// heard. But a radio can play without the engine.
+    #[test]
+    fn a_radio_that_is_on_shows_once_it_plays() {
+        let host = host();
+        let mut reader = Reader::new(Natives::find(&host).0);
+        reader.state = || STATE.get();
+        reader.step(&host);
+        let mut now = |inside: i32, on: i32, state: Option<i64>| {
+            (INSIDE.set(inside), CAR_RADIO.set(on), STATE.set(state));
+            (0..ORDER.len() * 2).map(|_| reader.step(&host).unwrap()).last().unwrap().radio_on()
+        };
+        // parked; it plays; switched off and on
+        assert_eq!([now(1, 1, Some(0)), now(1, 1, Some(2)), now(1, 0, Some(0)), now(1, 1, Some(2))], [false, true, false, true]);
+        // out, into the next parked one, and one without a station
+        assert_eq!([now(0, 1, None), now(1, 1, Some(0)), now(1, 1, Some(5)), now(1, 1, Some(1))], [false, false, false, true]);
+        // where it cannot be read: the switch
+        assert_eq!([now(1, 1, None), now(1, 0, None), now(1, 1, None)], [true, false, true]);
+        // not there yet, right after getting in; and one that never is
+        assert_eq!([now(0, 1, None), now(1, 1, Some(-1)), now(1, 1, Some(2)), now(0, 1, None), now(1, 1, Some(-1))], [false, false, true, false, false]);
+        assert!((0..4).map(|_| now(1, 1, Some(-1))).last().unwrap());
+        // one look at a silence between two stations is none
+        STATE.set(Some(2));
+        (0..ORDER.len()).for_each(|_| _ = reader.step(&host));
+        STATE.set(Some(0));
+        while reader.last.0 != Part::Vehicle {
+            reader.step(&host);
+        }
+        reader.step(&host);
+        assert!((0..4).all(|_| reader.step(&host).unwrap().radio_on()));
+        (0..ORDER.len()).for_each(|_| _ = reader.step(&host));
+        assert!(!reader.game.radio_on());
     }
 
     #[test]
