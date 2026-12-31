@@ -66,6 +66,12 @@ fn far(led: &Led, tall: bool) -> f64 {
     (x * x + y * y).sqrt().min(1.0)
 }
 
+/// Who talks sits beside the next: `n` parts of a device side by side, each with one colour, 0 to 1.
+fn sides(x: f64, n: usize) -> f64 {
+    let n = n as f64;
+    (1..n as usize).map(|edge| ((x * n - edge as f64) / 0.4 + 0.5).clamp(0.0, 1.0)).sum::<f64>() / (n - 1.0)
+}
+
 impl Paint {
     /// Shows in the room whatever else plays: also over the music and the screen.
     pub fn covers(&self) -> bool {
@@ -154,8 +160,9 @@ impl Paint {
                 let steady = 0.35 + 0.65 * beat.loud;
                 let moves = if beat.calm && station.moves != Moves::Rainbow { Moves::Wave } else { station.moves };
                 let pulse = by((1.0 - t.rem_euclid(1.0)).powf(1.6), beat.bass);
+                let drift = t * 2.0 / station.colors.len() as f64; // more colours take longer, none goes by faster
                 let (color, k) = match moves {
-                    Moves::Pulse => (turn(x * 0.5 + y * 0.2 - t / 8.0), 0.2 + 0.8 * pulse),
+                    Moves::Pulse => (turn(x * 0.5 + y * 0.2 - drift / 8.0), 0.2 + 0.8 * pulse),
                     Moves::Rainbow => return full(hue(x - t / 6.0), if beat.calm { 0.7 } else { 0.35 + 0.65 * pulse }),
                     Moves::Bass => {
                         let (out, since) = (far(led, tall), t.rem_euclid(1.2));
@@ -174,8 +181,8 @@ impl Paint {
                         let at = 0.5 + 0.42 * (2.0 * PI * t / 2.4).sin();
                         (x, 0.15 + 0.85 * (1.0 - (x - at).abs() * 2.4).max(0.0) * by(1.0, steady))
                     }
-                    Moves::Wave => (turn(x * 0.7 - t / 9.0), 0.2 + 0.8 * turn(x + y * 0.3 - t / 6.0) * by(1.0, steady)),
-                    Moves::Voice => (((x - 0.4) / 0.2).clamp(0.0, 1.0), by(0.45 + 0.35 * smooth_chance(t * 4.0) * turn(t / 3.1), 0.15 + 0.85 * beat.voice)),
+                    Moves::Wave => (turn(x * 0.7 - drift / 9.0), 0.2 + 0.8 * turn(x + y * 0.3 - t / 6.0) * by(1.0, steady)),
+                    Moves::Voice => (sides(x, station.colors.len()), by(0.45 + 0.35 * smooth_chance(t * 4.0) * turn(t / 3.1), 0.15 + 0.85 * beat.voice)),
                 };
                 full(station.color(color, t), on_ground(k))
             }

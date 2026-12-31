@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v67, based on 0.9.35
+## Unofficial variant v68, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -15,7 +15,8 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 **Radio**
 - On a keyboard every radio station of the wheel has a picture of its own. It fills all the keys. It follows all of the music, the bass, the middle and the treble, or the voices on the two stations where people talk: a wall of flames on V-Rock, palms before a low sun on Vice City FM, a skull whose eyes burn with the drums on The Chamber 106.6, a skyline of neon on VCRR, and so on. WKTT is the flag of the USA, and its stars go with the voice. A glass of beer fills up before the flag on the radio of the Mud Club.
-- On the mouse, the other lights of the PC and the lamps every station has two colours and a way to move of its own. A keyboard shows them only with "No flashes", and plain with "Moving patterns on the PC lights" switched off. The mouse shows the flag for WKTT as well.
+- On the mouse, the other lights of the PC and the lamps every station has the main colours of its picture, two to six of them, and a way to move of its own. A keyboard shows them only with "No flashes", and plain with "Moving patterns on the PC lights" switched off. The mouse shows the flag for WKTT as well.
+- Each lamp of a room has one of these colours and goes on to the next every twelve seconds, so two lamps show all of them in turn. Several lamps at one place have a colour each.
 - Each of the five podcasts has a picture that goes with the voices: a crown (Drunk Kings), a heart, a ring and a knife (F*ck, Marry, Murder), an old film (Vice City True Stories), three figures (Final Act) and the doors of a shelter that are shut when the episode is over (The Safe Trap). The Sniper of La Perle has painted panels. As long as the game does not say what plays, a microphone shows.
 - A new song sends one soft wave from the middle to both edges of the keyboard and the mouse, in the colours of the station. Not for anything shorter than a minute, and not with "No flashes".
 - F7 to F12 fill up while a song or an episode plays, in the colours of the station. Not for anything shorter than a minute either.
@@ -66,12 +67,12 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
 
-- **Seen in the game** (v41 to v48): 21 radio stations with their two colours, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
+- **Seen in the game** (v41 to v48): 21 radio stations with the two colours each had then, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
 - **Seen in the game** (v61): the song on F7 to F12, the doors of The Safe Trap up to the alarm at the end, and the bars of the menu that can be clicked. On the settings page, the 16 sockets of a real Nollie 16CH.
 - **Seen in the game** (v65): a parked car with its radio switched on, where the lights waited nearly five seconds until it played, three minutes of radio with the engine off, the radio going out with the engine, about twenty changes of station, and the wave at a new song, after three advertisements that sent none. v66 has the same code for this, without the measurements that were in the log for it.
 - **Seen in the game** (v66): the light indoors over "Neon nights", and "This place is a club".
 - **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
-- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, the pictures of the Mud Club and The Sniper of La Perle, and the first start. Also three stars and more, the bulbs of a room, and "Sensitivity".
+- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, a room with many lamps, the pictures of the Mud Club and The Sniper of La Perle, and the first start. Also three stars and more, the bulbs of a room, and "Sensitivity".
 
 ### Known gaps
 

@@ -31,7 +31,7 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 
 - **Clavier et souris** choisis séparément pour chaque effet
 - **Étoiles de recherche** sur F1 à F6, comme le jeu les dessine
-- **Stations de radio :** chacune a sa propre image animée sur le clavier, et ses deux couleurs sur les autres lumières. Les cinq podcasts aussi
+- **Stations de radio :** chacune a sa propre image animée sur le clavier, et les couleurs de cette image sur la souris, les autres lumières du PC et les ampoules. Les cinq podcasts aussi
 - **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
 - **À ton goût :** combien comptent les basses, les voix et les aigus, la vitesse des images et leur luminosité, pour toutes les stations ou pour une seule
 - **Clubs :** les lumières suivent la musique dans cinq clubs du jeu, et dans les lieux que tu ajoutes

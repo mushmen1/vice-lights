@@ -26,7 +26,7 @@ fn grid(k: i64) -> Option<Grid> {
 
 fn look(text: &str) -> Look {
     let v: Vec<f64> = text.split(',').map(|n| n.parse().unwrap()).collect();
-    Look { color: [v[0] as u8, v[1] as u8, v[2] as u8], level: v[3], seconds: v[4], fire: v[5] == 1.0, flash: false }
+    Look { color: [v[0] as u8, v[1] as u8, v[2] as u8], level: v[3], seconds: v[4], fire: v[5] == 1.0, flash: false, shades: None }
 }
 
 fn near(a: Option<Look>, b: Option<Look>) -> bool {
@@ -1169,7 +1169,8 @@ fn the_flag_of_wktt_stands_and_its_stars_talk() {
     let calm = play("WKTT", &Settings { calm: true, ..fx.clone() }, 1.0);
     let jump = calm.windows(2).flat_map(|w| w[0].iter().zip(&w[1]).take(195)).flat_map(|(a, b)| (0..3).map(|i| a[i].abs_diff(b[i]))).max().unwrap();
     assert!(jump < 25, "{jump}");
-    assert!(loud[50][195..].iter().all(|c| c[1] < 60));
+    let strip = |f: &Vec<[u8; 4]>| [f[195], f[195 + (f.len() - 195) / 2], *f.last().unwrap()].map(|c| (c[0] > 20, c[1] > 20, c[2] > 20));
+    assert!(loud.iter().any(|f| strip(f) == [(true, false, false), (true, true, true), (false, false, true)]), "{:?}", strip(&loud[50])); // its three colours, no flag
     let wipe = play("The Wipe", &fx, 1.0);
     assert!((0..132).all(|i| wipe[50][i] != loud[50][i]));
 }
@@ -1480,4 +1481,43 @@ fn every_station_can_be_tuned() {
     let (no_wave, no_bar) = (Settings { radio_wave: 0.0, ..fx.clone() }, Settings { radio_bar: false, ..fx.clone() });
     assert!(song(&fx, false)[40] != song(&no_wave, false)[40] && song(&fx, false)[10] == song(&no_wave, false)[10]);
     assert!(song(&fx, true)[10] != song(&no_bar, true)[10] && song(&no_bar, true) == song(&no_bar, false));
+}
+
+/// A station has as many colours beside the keyboard as its picture, and all of them are seen: on a mouse, on a strip,
+/// on two lamps as they take turns, and at once on many lamps at one place.
+#[test]
+fn every_colour_of_a_station_is_seen() {
+    use vice_lights_core::{effects::{Led, Leds, Look}, game::Game, station::{Moves, STATIONS}};
+    let strip = |n: i32, device: usize| (0..n).map(move |i| Led { x: f64::from(i) / f64::from(n - 1), y: 0.5, device });
+    let leds = Leds::new(strip(11, 0).chain(strip(60, 1)).collect()).with_mice(vec![0]);
+    let mut fx = Settings { sound: false, sky: false, speed: false, neon: false, ..Settings::default() };
+    assert!(fx.set("radio_at", "mouse, pc, sky, lamps, floor"));
+    // the same colour, however bright it is
+    let alike = |a: [f64; 3], b: [u8; 3]| {
+        let whole = |c: [f64; 3]| { let top = c.iter().copied().fold(1e-9, f64::max); c.map(|v| v / top) };
+        let (a, b) = (whole(a), whole(b.map(|v| (f64::from(v) / 255.0).powf(2.2)))); // as it is sent
+        (0..3).all(|i| (a[i] - b[i]).abs() < 0.12)
+    };
+    for s in STATIONS.iter().filter(|s| s.scene.is_some() || s.flag) {
+        let (mut show, mut seen, mut lamps) = (Show::default(), vec![[false; 2]; s.colors.len()], vec![[false; 2]; s.colors.len()]);
+        for i in 0..2400 {
+            let f = show.frame(f64::from(i) / 20.0, Some(&Game { vehicle: true, radio: s.hash(), ..Game::NOON }), &fx, &leds, None, None);
+            let looks = f.looks.unwrap();
+            for (n, color) in s.colors.iter().enumerate() {
+                for (part, range) in [0..11, 11..71].into_iter().enumerate() {
+                    seen[n][part] |= f.colors[range].iter().any(|c| c[0].max(c[1]).max(c[2]) > 30 && alike([0, 1, 2].map(|i| f64::from(c[i])), *color));
+                }
+                for (side, look) in [looks.left, looks.right].into_iter().enumerate() {
+                    lamps[n][side] |= look.unwrap().color == *color;
+                }
+            }
+            // as many lamps at one place as there are colours: each has another one
+            let many: Vec<Look> = (0..s.colors.len()).map(|n| looks.left.unwrap().lamp(n)).collect();
+            assert!(many[0].color == looks.left.unwrap().color && (1..many.len()).all(|n| many[..n].iter().all(|o| o.color != many[n].color)), "{} {i}", s.name);
+            assert!(s.colors.len() < 2 || looks.left.unwrap().color != looks.right.unwrap().color, "{} {i}", s.name);
+        }
+        // the flag moves on a mouse, and a rainbow has every colour there is
+        assert!(s.flag || s.moves == Moves::Rainbow || seen.iter().all(|n| *n == [true; 2]), "{} {seen:?}", s.name);
+        assert!(lamps.iter().all(|n| *n == [true; 2]), "{} {lamps:?}", s.name);
+    }
 }

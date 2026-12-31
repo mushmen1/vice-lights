@@ -1,4 +1,4 @@
-//! The radio stations of GTA VI: two colours and a way to move for each, and what of their music moves it.
+//! The radio stations of GTA VI: the colours and a way to move for each, and what of their music moves it.
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -31,19 +31,17 @@ pub struct Station {
     pub name: &'static str,
     /// What the game may call it: the first one is known, unless there are more to choose from.
     ids: &'static [&'static str],
-    pub colors: [Rgb; 2],
+    /// Those of its picture, in an order in which neighbours blend well.
+    pub colors: &'static [Rgb],
     pub moves: Moves,
     /// Shows as the flag of the USA on a keyboard and a mouse.
     pub flag: bool,
-    /// What a keyboard shows instead of the two colours.
+    /// What a keyboard shows instead of the plain colours.
     pub scene: Option<Scene>,
 }
 
-const fn station(name: &'static str, ids: &'static [&'static str], moves: Moves, a: u32, b: u32) -> Station {
-    const fn rgb(c: u32) -> Rgb {
-        [(c >> 16) as u8, (c >> 8) as u8, c as u8]
-    }
-    Station { name, ids, colors: [rgb(a), rgb(b)], moves, flag: false, scene: None }
+const fn station<const N: usize>(name: &'static str, ids: &'static [&'static str], moves: Moves, colors: &'static [Rgb; N]) -> Station {
+    Station { name, ids, colors, moves, flag: false, scene: None }
 }
 
 const fn with(scene: Scene, station: Station) -> Station {
@@ -52,36 +50,36 @@ const fn with(scene: Scene, station: Station) -> Station {
 
 /// The stations of the wheel, and then what is on demand.
 pub static STATIONS: [Station; 30] = [
-    with(Scene::Beams, station("Flash FM", &["radio_flash_fm"], Moves::Pulse, 0xFF1493, 0x00E5FF)),
-    with(Scene::Dusk, station("Vice City FM", &["radio_vice_city_fm"], Moves::Pulse, 0x00E5C8, 0xFF5FA2)),
-    with(Scene::Glass, station("Kaleidoscope FM", &["radio_kaleidoscope_fm", "radio_kaleidoscope"], Moves::Rainbow, 0xFF0000, 0x0000FF)),
-    with(Scene::Tent, station("Circoloco Records Radio", &["radio_circoloco"], Moves::Pulse, 0xFF1E1E, 0xFFFFFF)),
-    with(Scene::Tunnel, station("Stockyard FM", &["radio_stockyard_fm"], Moves::Pulse, 0xE6FF00, 0xFF00C8)),
-    with(Scene::Ribbons, station("Worldwide FM", &["radio_wwfm", "radio_worldwide_fm", "radio_worldwide"], Moves::Pulse, 0x0078FF, 0x00D278)),
-    with(Scene::Sticks, station("The Vault", &["radio_thevault", "radio_the_vault", "radio_vault"], Moves::Pulse, 0x3C00FF, 0x00FFC8)),
-    with(Scene::Skyline, station("VCRR", &["radio_vcrr"], Moves::Bass, 0x00B7FF, 0xFFFFFF)),
-    with(Scene::Lowrider, station("Dirty South Classics", &["radio_dirty_south_classics"], Moves::Bass, 0x7B00FF, 0xC08CFF)),
-    with(Scene::Honey, station("Honey FM", &["radio_honey_fm"], Moves::Bass, 0xFFC400, 0xFF7A00)),
-    with(Scene::Fire, station("V-Rock", &["radio_v_rock"], Moves::Shards, 0xFF0000, 0xFF6A00)),
-    with(Scene::Skull, station("The Chamber 106.6", &["radio_the_chamber"], Moves::Shards, 0xDDE6FF, 0xA00000)),
-    with(Scene::Coconuts, station("Cocoteo FM", &["radio_cocoteo_fm"], Moves::Sway, 0x7CFF00, 0xFFD000)),
-    with(Scene::Sea, station("Radio La Ola", &["radio_la_ola"], Moves::Sway, 0xFF4B2B, 0x00C8B4)),
-    with(Scene::Kente, station("AfroBank FM", &["radio_african", "radio_afrobank_fm", "radio_afrobank"], Moves::Sway, 0xFF7A00, 0x4B00C8)),
-    with(Scene::Dub, station("Radio On-U", &["radio_on_u", "radio_radio_on_u"], Moves::Sway, 0x00B030, 0xFFD000)),
-    with(Scene::Swamp, station("Back Country Radio", &["radio_back_country"], Moves::Sway, 0xD2691E, 0xFFB000)),
-    with(Scene::Heart, station("Emotion 98.3", &["radio_emotion"], Moves::Wave, 0xFF2D55, 0xA060FF)),
-    with(Scene::Solo, station("Leonida Jazz Radio", &["radio_leonida_jazz", "radio_leonida_jazz_radio", "radio_jazz"], Moves::Wave, 0xA0003C, 0xFF9E00)),
-    with(Scene::Strings, station("Gloriana Blues Radio", &["radio_gloriana_blues", "radio_gloriana_blues_radio", "radio_blues"], Moves::Wave, 0x1030C0, 0x3C78FF)),
-    with(Scene::Orchestra, station("Symphony FM", &["radio_symphony_fm"], Moves::Wave, 0xFFE9C4, 0xC89632)),
-    Station { flag: true, ..station("WKTT", &["radio_wktt"], Moves::Voice, 0xFF2020, 0x2040FF) },
-    with(Scene::Call, station("The Wipe", &["radio_the_wipe"], Moves::Voice, 0x9FE8FF, 0xFFB0D8)),
-    with(Scene::Beer, station("Thrillbilly Mud Club Radio", &["radio_mudclub", "radio_mud_club"], Moves::Shards, 0xC84800, 0x39FF14)),
-    with(Scene::Shelter, station("The Safe Trap", &["audio_podcast_the_safe_trap", "audio_podcast_safetrap", "radio_podcast_safetrap", "podcast_safetrap", "radio_podcast_the_safe_trap"], Moves::Voice, 0x00C853, 0xFFB800)),
-    with(Scene::Crown, station("Drunk Kings", &["audio_podcast_drunk_kings", "radio_podcast_drunk_kings", "podcast_drunk_kings"], Moves::Voice, 0xFF9A00, 0x8A2BE2)),
-    with(Scene::Three, station("F*ck, Marry, Murder", &["audio_podcast_fmm", "radio_podcast_fmm", "podcast_fmm"], Moves::Voice, 0xFF6FB5, 0x9C0014)),
-    with(Scene::Film, station("Vice City True Stories", &["audio_podcast_vc_true_stories", "audio_podcast_vice_city_true_stories", "radio_podcast_vice_city_true_stories", "podcast_vice_city_true_stories", "radio_podcast_vc_true_stories"], Moves::Voice, 0x00D0C0, 0xFF6A1A)),
-    with(Scene::Suspects, station("Final Act", &["audio_podcast_final_act", "radio_podcast_final_act", "podcast_final_act"], Moves::Voice, 0xD0001C, 0xFFF4E0)),
-    with(Scene::TapTap, station("The Sniper of La Perle", &["radio_laperle", "radio_la_perle", "radio_haitian_mixtape", "audio_haitian_mixtape", "haitian_mixtape", "audio_podcast_haitian_mixtape", "radio_podcast_haitian_mixtape"], Moves::Sway, 0x0032FF, 0xE01030)),
+    with(Scene::Beams, station("Flash FM", &["radio_flash_fm"], Moves::Pulse, &[[255, 20, 147], [120, 30, 220], [14, 96, 255], [0, 229, 255]])),
+    with(Scene::Dusk, station("Vice City FM", &["radio_vice_city_fm"], Moves::Pulse, &[[0, 140, 224], [0, 214, 200], [190, 50, 210], [255, 60, 140], [255, 140, 60], [255, 208, 64]])),
+    with(Scene::Glass, station("Kaleidoscope FM", &["radio_kaleidoscope_fm", "radio_kaleidoscope"], Moves::Rainbow, &[[255, 24, 60], [255, 176, 0], [0, 190, 120], [0, 96, 255], [150, 20, 230]])),
+    with(Scene::Tent, station("Circoloco Records Radio", &["radio_circoloco"], Moves::Pulse, &[[255, 30, 30], [255, 190, 60], [255, 255, 255]])),
+    with(Scene::Tunnel, station("Stockyard FM", &["radio_stockyard_fm"], Moves::Pulse, &[[230, 255, 0], [255, 0, 200]])),
+    with(Scene::Ribbons, station("Worldwide FM", &["radio_wwfm", "radio_worldwide_fm", "radio_worldwide"], Moves::Pulse, &[[74, 30, 208], [0, 124, 255], [0, 214, 96], [255, 178, 16]])),
+    with(Scene::Sticks, station("The Vault", &["radio_thevault", "radio_the_vault", "radio_vault"], Moves::Pulse, &[[110, 255, 20], [0, 240, 255], [90, 20, 255], [255, 30, 160]])),
+    with(Scene::Skyline, station("VCRR", &["radio_vcrr"], Moves::Bass, &[[0, 196, 255], [124, 30, 220], [255, 30, 150]])),
+    with(Scene::Lowrider, station("Dirty South Classics", &["radio_dirty_south_classics"], Moves::Bass, &[[80, 0, 200], [168, 0, 255], [255, 168, 20]])),
+    with(Scene::Honey, station("Honey FM", &["radio_honey_fm"], Moves::Bass, &[[255, 196, 0], [255, 140, 0], [200, 72, 0]])),
+    with(Scene::Fire, station("V-Rock", &["radio_v_rock"], Moves::Shards, &[[200, 0, 0], [255, 60, 0], [255, 140, 0], [255, 210, 74]])),
+    with(Scene::Skull, station("The Chamber 106.6", &["radio_the_chamber"], Moves::Shards, &[[160, 0, 0], [255, 40, 0], [255, 140, 40], [221, 230, 255]])),
+    with(Scene::Coconuts, station("Cocoteo FM", &["radio_cocoteo_fm"], Moves::Sway, &[[110, 30, 200], [255, 50, 150], [210, 105, 30], [230, 240, 245]])),
+    with(Scene::Sea, station("Radio La Ola", &["radio_la_ola"], Moves::Sway, &[[255, 64, 60], [255, 140, 60], [0, 196, 186], [0, 100, 210]])),
+    with(Scene::Kente, station("AfroBank FM", &["radio_african", "radio_afrobank_fm", "radio_afrobank"], Moves::Sway, &[[255, 196, 0], [255, 92, 0], [92, 12, 214]])),
+    with(Scene::Dub, station("Radio On-U", &["radio_on_u", "radio_radio_on_u"], Moves::Sway, &[[0, 205, 56], [255, 200, 0], [246, 16, 14]])),
+    with(Scene::Swamp, station("Back Country Radio", &["radio_back_country"], Moves::Sway, &[[90, 30, 180], [222, 52, 66], [255, 116, 36], [255, 224, 120]])),
+    with(Scene::Heart, station("Emotion 98.3", &["radio_emotion"], Moves::Wave, &[[255, 22, 84], [255, 95, 160], [146, 46, 200], [92, 34, 210]])),
+    with(Scene::Solo, station("Leonida Jazz Radio", &["radio_leonida_jazz", "radio_leonida_jazz_radio", "radio_jazz"], Moves::Wave, &[[110, 15, 140], [180, 20, 60], [255, 140, 20], [255, 208, 96]])),
+    with(Scene::Strings, station("Gloriana Blues Radio", &["radio_gloriana_blues", "radio_gloriana_blues_radio", "radio_blues"], Moves::Wave, &[[18, 62, 214], [224, 86, 30], [255, 152, 36], [255, 224, 160]])),
+    with(Scene::Orchestra, station("Symphony FM", &["radio_symphony_fm"], Moves::Wave, &[[160, 16, 30], [210, 90, 20], [255, 176, 50], [255, 240, 208]])),
+    Station { flag: true, ..station("WKTT", &["radio_wktt"], Moves::Voice, &[[255, 32, 32], [255, 255, 255], [32, 64, 255]]) },
+    with(Scene::Call, station("The Wipe", &["radio_the_wipe"], Moves::Voice, &[[0, 170, 255], [255, 60, 160]])),
+    with(Scene::Beer, station("Thrillbilly Mud Club Radio", &["radio_mudclub", "radio_mud_club"], Moves::Shards, &[[14, 40, 215], [255, 255, 255], [255, 14, 22], [255, 160, 0]])),
+    with(Scene::Shelter, station("The Safe Trap", &["audio_podcast_the_safe_trap", "audio_podcast_safetrap", "radio_podcast_safetrap", "podcast_safetrap", "radio_podcast_the_safe_trap"], Moves::Voice, &[[20, 200, 60], [160, 255, 80], [255, 196, 0]])),
+    with(Scene::Crown, station("Drunk Kings", &["audio_podcast_drunk_kings", "radio_podcast_drunk_kings", "podcast_drunk_kings"], Moves::Voice, &[[0, 110, 255], [92, 20, 210], [236, 0, 44], [255, 176, 0]])),
+    with(Scene::Three, station("F*ck, Marry, Murder", &["audio_podcast_fmm", "radio_podcast_fmm", "podcast_fmm"], Moves::Voice, &[[40, 80, 230], [255, 60, 150], [200, 0, 16], [255, 190, 20]])),
+    with(Scene::Film, station("Vice City True Stories", &["audio_podcast_vc_true_stories", "audio_podcast_vice_city_true_stories", "radio_podcast_vice_city_true_stories", "podcast_vice_city_true_stories", "radio_podcast_vc_true_stories"], Moves::Voice, &[[255, 90, 120], [255, 170, 80], [255, 245, 220], [0, 170, 190]])),
+    with(Scene::Suspects, station("Final Act", &["audio_podcast_final_act", "radio_podcast_final_act", "podcast_final_act"], Moves::Voice, &[[40, 130, 255], [70, 220, 60], [255, 130, 20]])),
+    with(Scene::TapTap, station("The Sniper of La Perle", &["radio_laperle", "radio_la_perle", "radio_haitian_mixtape", "audio_haitian_mixtape", "haitian_mixtape", "audio_podcast_haitian_mixtape", "radio_podcast_haitian_mixtape"], Moves::Sway, &[[0, 84, 255], [0, 196, 110], [255, 196, 0], [255, 34, 30], [255, 60, 160]])),
 ];
 
 /// How the game makes a number of a name.
@@ -96,6 +94,12 @@ pub const fn hash(name: &str) -> i64 {
     h = h.wrapping_add(h << 3);
     h ^= h >> 11;
     h.wrapping_add(h << 15) as i64
+}
+
+/// The colour at a place in a row that begins again after the last. It stays longer at a colour than between two.
+pub fn between(colors: &[Rgb], at: f64) -> Rgb {
+    let (n, part) = (at.floor() as usize, at.fract());
+    mix(colors[n % colors.len()], colors[(n + 1) % colors.len()], part * part * (3.0 - 2.0 * part))
 }
 
 /// The radio is off.
@@ -137,9 +141,9 @@ impl Station {
         hash(self.ids[0])
     }
 
-    /// Between its two colours, 0 to 1.
+    /// Through all its colours, 0 to 1. Each has room of its own, and blends only with the next.
     pub fn color(&self, k: f64, t: f64) -> Rgb {
-        if self.moves == Moves::Rainbow { hue(k * 0.5 + t / 24.0) } else { mix(self.colors[0], self.colors[1], k) }
+        if self.moves == Moves::Rainbow { hue(k * 0.5 + t / 24.0) } else { between(self.colors, k.clamp(0.0, 1.0) * (self.colors.len() - 1) as f64) }
     }
 }
 
