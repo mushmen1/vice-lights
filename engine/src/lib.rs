@@ -12,6 +12,7 @@ pub mod hue;
 pub mod icue;
 pub mod machine;
 pub mod openrgb;
+pub mod pause;
 pub mod rig;
 pub mod room;
 pub mod run;
@@ -22,7 +23,7 @@ pub mod usb;
 pub mod web;
 
 /// The version, and which one of this variant.
-pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " · v93");
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " · v95");
 pub mod win;
 
 use std::sync::{Mutex, MutexGuard};

@@ -452,7 +452,8 @@ fn menu_key(data: &Value) -> Option<String> {
 
 /// What the engine says to the player, in their language, and with the key of the menu behind it.
 pub fn said(text: &str, data: &Value) -> String {
-    const WORDS: [[&str; 3]; 3] = [
+    const WORDS: [[&str; 3]; 4] = [
+        [vice_lights_engine::pause::SHORT, "Effekte von OpenRGB laufen noch: dort anhalten", "Des effets d'OpenRGB roulent encore : arrête-les là-bas"],
         ["Lights: Equalizer", "Lichter: Equalizer", "Lumières : égaliseur"], ["Lights: Ambilight", "Lichter: Ambilight", "Lumières : ambilight"], ["Lights: Game world", "Lichter: Spielwelt", "Lumières : monde du jeu"],
     ];
     let text = match EFFECTS.iter().find(|e| text.strip_prefix("Lights: ") == Some(e.name[0])) {

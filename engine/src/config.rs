@@ -44,6 +44,7 @@ pub fn defaults() -> Value {
         "positions": [],           // [light, x, y] where the user put it in the picture of the room, 0 to 1
         "devices": {
             "icue": true, "chroma": false, "openrgb": true, "dualsense": true, "openrgb_host": "127.0.0.1", "openrgb_port": 6742,
+            "openrgb_effects": true, // whether the effects OpenRGB plays by itself rest meanwhile, see `pause`
             "skip": [],            // devices to leave alone, by a part of their name
             "off": [],             // single devices switched off, by the names `rig` gives them
             "also": [],            // devices of OpenRGB to use although iCUE has them too

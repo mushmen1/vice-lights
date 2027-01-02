@@ -159,6 +159,7 @@
       <div class="source" role="group" aria-label="iCUE, OpenRGB"><button data-source="icue">iCUE</button><button data-source="openrgb">OpenRGB</button><button data-source="both" data-t>both</button></div></div>
     <div class="row"><div class="grow"><b data-t>Razer Chroma (experimental)</b><small data-t>Razer keyboards, mice, mousepads, headsets and keypads through Razer Synapse, which stays open. Synapse does not say which devices you have, so all kinds are listed. Tried with a Huntsman Elite keyboard and a Basilisk V3 mouse. If something looks wrong on yours, switch it off and use OpenRGB.</small></div><input type="checkbox" class="switch" data-dev="chroma" aria-label="Razer Chroma"></div>
     <div class="row" id="openrgb-row"><div class="grow"><b data-t>Start OpenRGB by itself</b><small id="openrgb-exe"></small></div><button id="openrgb-forget" data-t>Do not start it</button><a id="openrgb-site" href="https://openrgb.org" target="_blank" rel="noopener noreferrer" style="color:var(--cyan)">openrgb.org</a><button id="openrgb-search" data-t>Look for it</button><button id="openrgb-pick"></button><button id="openrgb-get" class="main"></button></div>
+    <div class="row" id="openrgb-effects-row"><div class="grow"><b data-t>Pause the effects of OpenRGB</b><small data-t>Effects that OpenRGB plays by itself make the lights flicker. They stop when the game or this window opens, and play again after that. With two alike, save your profile in OpenRGB first: a change that is not saved would be lost.</small></div><input type="checkbox" class="switch" data-dev="openrgb_effects" aria-label="Pause the effects of OpenRGB"></div>
     <div class="row" id="dark-row"><div class="grow"><b data-t>Find a device</b><small data-t>"Test" at a device lights only that one, all others go dark. With "All off" it stays dark between the tests as well.</small></div><button id="dark"></button></div>
     <div id="tools"></div>
     <div id="devices"></div>
@@ -551,6 +552,9 @@ const DE = {
   "Start OpenRGB by itself": "OpenRGB selbst starten", "Do not start it": "Nicht starten", "Choose another": "Andere wählen", "Choose OpenRGB.exe": "OpenRGB.exe auswählen",
   "is started in the background when it does not run": "wird im Hintergrund gestartet, wenn es nicht läuft",
   "Show where OpenRGB.exe is, and it is started in the background, with its SDK server on, when it does not run.": "Zeig, wo OpenRGB.exe liegt. Läuft es nicht, wird es dann im Hintergrund gestartet, mit eingeschaltetem SDK-Server.",
+  "Pause the effects of OpenRGB": "Effekte von OpenRGB pausieren",
+  "Effects that OpenRGB plays by itself make the lights flicker. They stop when the game or this window opens, and play again after that. With two alike, save your profile in OpenRGB first: a change that is not saved would be lost.": "Effekte, die OpenRGB selbst abspielt, lassen die Lichter flackern. Sie halten an, wenn das Spiel oder dieses Fenster öffnet, und laufen danach weiter. Sind zwei gleich, speichere vorher dein Profil in OpenRGB: Eine nicht gespeicherte Änderung ginge verloren.",
+  "Effects of OpenRGB still run, so the lights may flicker. Right-click OpenRGB's icon next to the clock and choose \"Stop All Effects\".": "Effekte von OpenRGB laufen noch, deshalb können die Lichter flackern. Klicke mit der rechten Maustaste auf das Symbol von OpenRGB neben der Uhr und wähle „Stop All Effects“.",
   "Download OpenRGB": "OpenRGB herunterladen", "Downloading…": "Wird geladen…",
   "Do you not have it yet? The download takes the newest release from the OpenRGB project on codeberg.org, about 22 MB, unpacks it and starts it.": "Noch nicht da? Der Download holt die neueste Ausgabe vom OpenRGB-Projekt auf codeberg.org, etwa 22 MB, entpackt sie und startet sie.",
   "iCUE is starting…": "iCUE startet…",
@@ -994,6 +998,9 @@ const FR = {
   "Choose OpenRGB.exe": "Choisir OpenRGB.exe",
   "is started in the background when it does not run": "s'ouvre en arrière-plan quand il n'est pas ouvert",
   "Show where OpenRGB.exe is, and it is started in the background, with its SDK server on, when it does not run.": "Montre où est OpenRGB.exe, et il s'ouvrira en arrière-plan, avec son serveur SDK allumé, quand il n'est pas ouvert.",
+  "Pause the effects of OpenRGB": "Mettre en pause les effets d'OpenRGB",
+  "Effects that OpenRGB plays by itself make the lights flicker. They stop when the game or this window opens, and play again after that. With two alike, save your profile in OpenRGB first: a change that is not saved would be lost.": "Les effets qu'OpenRGB joue tout seul font scintiller les lumières. Ils s'arrêtent quand le jeu ou cette fenêtre s'ouvre, puis repartent après. Avec deux effets pareils, sauvegarde d'abord ton profil dans OpenRGB : un changement non sauvegardé serait perdu.",
+  "Effects of OpenRGB still run, so the lights may flicker. Right-click OpenRGB's icon next to the clock and choose \"Stop All Effects\".": "Des effets d'OpenRGB roulent encore, alors les lumières peuvent scintiller. Fais un clic droit sur l'icône d'OpenRGB près de l'horloge et choisis « Stop All Effects ».",
   "Download OpenRGB": "Télécharger OpenRGB",
   "Downloading…": "Téléchargement…",
   "Do you not have it yet? The download takes the newest release from the OpenRGB project on codeberg.org, about 22 MB, unpacks it and starts it.": "Tu ne l'as pas encore ? Le téléchargement prend la version la plus récente du projet OpenRGB sur codeberg.org, environ 22 Mo, la décompresse et l'ouvre.",
@@ -1515,7 +1522,7 @@ function draw() {
   const hint = { icue: "Start iCUE and allow SDK control in its settings.", openrgb: "Install OpenRGB and switch on its SDK server." };
   // "none": the user does not want it started
   const refused = c.openrgb_exe === "none", program = refused ? "" : c.openrgb_exe;
-  $("#openrgb-row").hidden = !c.devices.openrgb; $("#openrgb-forget").hidden = !program;
+  $("#openrgb-row").hidden = !c.devices.openrgb; $("#openrgb-effects-row").hidden = !c.devices.openrgb; $("#openrgb-forget").hidden = !program;
   $("#openrgb-search").hidden = program || !(S.in_game || refused); $("#openrgb-site").hidden = program || !S.in_game; $("#openrgb-pick").hidden = S.in_game;
   $("#openrgb-get").hidden = program || S.in_game; $("#openrgb-get").disabled = loading; $("#openrgb-get").textContent = t(loading ? "Downloading…" : "Download OpenRGB");
   $("#openrgb-pick").textContent = t(program ? "Choose another" : "Choose OpenRGB.exe");
@@ -1523,7 +1530,7 @@ function draw() {
   const tools = d.tools || [], answered = (x) => x.choice === "close" || x.choice === "leave";
   $("#tools").innerHTML = tools.filter((x) => x.runs && !answered(x)).map((x) => `<div class="note"><b>${t("{0} is running and controls lights as well.", esc(x.name))}</b><br>${t(S.in_game ? "Its devices then do not show what Vice Lights sends. May it be closed while the game runs, and started again after that? Its other functions, such as macros, rest meanwhile." : "Its devices then do not show what Vice Lights sends. May it be closed while the game or this window is open, and started again after that? Its other functions, such as macros, rest meanwhile.")}<div class="inline" style="margin-top:10px"><button class="main" data-tool="${x.id} close">${t("Yes, close and start it again")}</button><button data-tool="${x.id} leave">${t("No, leave it running")}</button></div></div>`).join("")
     + (tools.some(answered) ? `<h3 class="group">${t("Other programs that control lights")}</h3>` + tools.filter(answered).map((x) => `<label class="row"><div class="grow"><b>${esc(x.name)}</b><small>${t(x.closed ? S.in_game ? "Closed. It is started again when the game is closed." : "Closed. It is started again when the game and this window are closed." : x.runs && x.choice === "leave" ? "Is running and keeps its devices to itself." : x.runs ? "Is running." : "Is not running.")}</small></div><span class="small">${t("Close while playing")}</span><input type="checkbox" class="switch" data-tool-close="${x.id}" aria-label="${esc(x.name)}"${x.choice === "close" ? " checked" : ""}></label>`).join("") : "")
-    + (d.tool_problems || []).map((x) => { const [, name] = /^(.*) could not be closed\./.exec(x) || []; return `<p class="note">${name ? t("{0} could not be closed. If it runs as administrator, close it yourself.", esc(name)) : esc(x)}</p>`; }).join("");
+    + (d.tool_problems || []).map((x) => { const [, name] = /^(.*) could not be closed\./.exec(x) || []; return `<p class="note">${name ? t("{0} could not be closed. If it runs as administrator, close it yourself.", esc(name)) : esc(t(x))}</p>`; }).join("");
   $("#dark").textContent = t(st.dark ? "Lights back on" : "All off"); $("#dark").className = st.dark ? "try on" : ""; $("#dark-row").hidden = !d.controlled.some((x) => x.on && x.leds);
   const live = st.alive && (st.device || st.dark || st.trial || st.test || S.tour || (fx.enabled && !st.paused)), looks = live ? st.looks || {} : {};
   const names = Object.fromEntries(S.lights.map((l) => [l.id, l.name]));

@@ -28,7 +28,7 @@ use crate::rig::{self, Backend, Choice, Rig};
 use crate::screen::Watcher;
 use crate::usb::{self, Found};
 use crate::win::Claim;
-use crate::{icue, lock, openrgb, tools};
+use crate::{icue, lock, openrgb, pause, tools};
 
 const FRAME: Duration = Duration::from_millis(1000 / FPS as u64);
 const TRIAL_SECONDS: f64 = 60.0;
@@ -308,6 +308,11 @@ struct Driver {
     /// once only: who closes it later wants it closed.
     launched: HashMap<&'static str, (Option<Instant>, Result<(), String>)>,
     alive_at: f64,
+    /// The effects of OpenRGB rest while its lights are ours.
+    pause: Option<pause::Pause>,
+    warned: bool,
+    /// Who may take over from us, by its claim: what rests stays so then.
+    heir: Option<String>,
 }
 
 /// Has the settings program, where there is one, wait for the end of this game: a plugin ends with the game and
@@ -374,6 +379,7 @@ impl Driver {
             watcher: Watcher::start(),
             s, store, clock, show: Show::default(), rig: Rig::default(), usb: vec![], scan: None, devices: Value::Null, shown: vec![],
             play: None, dark: false, following: None, turning: None, again: false, tools: None, tool_problems: vec![], sweep: true, launched: HashMap::new(), alive_at: f64::NEG_INFINITY,
+            pause: None, warned: false, heir: None,
         }
     }
 
@@ -460,6 +466,27 @@ impl Driver {
         self.scan = Some(Scan { results, thread: Some(thread) });
     }
 
+    /// Both at once flicker: what OpenRGB plays by itself rests while we have its lights.
+    fn rest_effects(&mut self, ours: bool) {
+        self.pause = None;
+        if !ours || self.devices["openrgb_effects"] != true {
+            return self.resume_effects();
+        }
+        let (host, port) = (self.devices["openrgb_host"].as_str().unwrap_or("127.0.0.1").to_owned(), self.devices["openrgb_port"].as_u64().unwrap_or(6742) as u16);
+        let (s, store, s2) = (self.s.clone(), self.store.clone(), self.s.clone());
+        self.warned = false;
+        self.pause = Some(pause::Pause::start(host, port, self.store.folder.clone(), move || guard(&s, &store), move |text| s2.note(text)));
+    }
+
+    /// In the background: OpenRGB may need a moment.
+    fn resume_effects(&mut self) {
+        self.pause = None;
+        if pause::waiting(&self.store.folder) {
+            let (folder, s) = (self.store.folder.clone(), self.s.clone());
+            thread::spawn(move || if let Some(what) = pause::resume(&folder) { s.note(format!("OpenRGB: its own effects play again: {what}")) });
+        }
+    }
+
     fn take_found_lights(&mut self) {
         loop {
             let Some(scan) = &self.scan else { return };
@@ -479,6 +506,11 @@ impl Driver {
                     if ["iCUE", "Chroma"].contains(&name) && found.is_ok() && self.rig.has("OpenRGB") {
                         self.rig.drop_way("OpenRGB"); // it was there first: some of its devices are the other's now
                         self.again = true;
+                    }
+                    if name == "OpenRGB"
+                        && let Ok(backend) = &found
+                    {
+                        self.rest_effects(backend.describe().iter().any(|d| d.on && d.leds > 0));
                     }
                     self.rig.add(name, found);
                     self.shown.clear();
@@ -570,6 +602,7 @@ impl Driver {
     fn run(&mut self, options: &Options, board: Option<&Board>) {
         let [mut checked, mut plugged, mut retried, mut told, mut listened] = [Instant::now(); 5];
         self.devices = wanted(&self.store.get());
+        self.heir = (!options.plugin).then(|| options.names.game.clone());
         if options.pc_lights {
             self.look_for_lights(!options.plugin);
         }
@@ -590,6 +623,9 @@ impl Driver {
                 self.sweep |= ["tools", "icue", "chroma", "openrgb"].iter().any(|k| new[k] != self.devices[k]);
                 self.devices = new;
                 self.tools = None;
+                if self.devices["openrgb"] != true || self.devices["openrgb_effects"] != true {
+                    self.resume_effects();
+                }
                 if options.pc_lights {
                     self.rig = Rig::default();
                     self.shown.clear();
@@ -737,7 +773,11 @@ impl Driver {
         let mut devices = self.rig.report(&self.usb);
         devices["scanning"] = self.scan.is_some().into();
         devices["tools"] = self.tools(data);
-        devices["tool_problems"] = self.tool_problems.clone().into();
+        let still = self.pause.as_ref().and_then(pause::Pause::problem);
+        if options.plugin && still.is_some() && !std::mem::replace(&mut self.warned, true) {
+            *lock(&self.s.notice) = Some(pause::SHORT.into());
+        }
+        devices["tool_problems"] = self.tool_problems.iter().cloned().chain(still).collect();
         json!({
             "tour": matches!(self.play, Some(Play::Tour(_))),
             "devices": devices,
@@ -766,5 +806,10 @@ impl Drop for Driver {
         self.rig.clear();
         self.scan = None; // waits for its thread, which may be in the middle of connecting
         self.rig.leds = Leds::default();
+        self.pause = None;
+        // The game takes over from the settings program: they rest on, and it has them play again
+        if self.heir.as_ref().is_none_or(|game| !Claim::held(game)) {
+            pause::resume(&self.store.folder);
+        }
     }
 }
