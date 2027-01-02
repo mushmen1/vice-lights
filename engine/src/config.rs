@@ -49,7 +49,7 @@ pub fn defaults() -> Value {
             "enabled": true, "calm": false, "room": true, "gradient": true, "announce": true, "room_brightness": 100, "pc_brightness": 100,
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true,
-            "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
+            "speed": true, "top_speed": 200, "damage_percent": 40, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
             "sound": true, "sound_radio": true, "sound_indoors": true, "ambilight": false, "ambilight_screen": 0,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor"],
@@ -108,7 +108,7 @@ fn limit(data: &mut Value) {
     data["menu_key"] = key_name(data["menu_key"].as_str().unwrap_or_default()).into();
     let fx = &mut data["effects"];
     fx["police_seconds"] = fx["police_seconds"].as_f64().unwrap_or(0.5).clamp(0.4, 2.0).into(); // seizure risk below 0.4
-    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
+    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("damage_percent", 5.0, 100.0), ("ambilight_screen", 0.0, 15.0)] {
         fx[key] = (fx[key].as_f64().unwrap_or(low).clamp(low, high) as i64).into();
     }
     let mut lights: Vec<String> = texts(&data["lights"]).filter(|l| l.starts_with("light.") || l.starts_with(crate::hue::PREFIX)).map(str::to_owned).collect();

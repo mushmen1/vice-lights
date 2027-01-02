@@ -48,8 +48,6 @@ const JUMP_AFTER: f64 = 0.7;
 const JUMP_SECONDS: f64 = 5.0;
 /// Metres above the ground from which a vehicle flies.
 const HIGH: i64 = 50;
-/// Percent of the engine below which it shows.
-const WORN: i64 = 40;
 
 /// Where a light sits on its device: x from 0 (left) to 1 (right), y from 0 (top) to 1 (bottom).
 #[derive(Clone, Copy, Debug)]
@@ -755,9 +753,9 @@ impl Director {
                 layers.push(Layer { at, home, looks, paint });
             }
         };
-        if g.vehicle && (0..WORN).contains(&g.engine) {
+        if g.vehicle && g.engine >= 0 && (g.engine as f64) < fx.damage_percent {
             // the last fifth breathes, in steps of a second and a half
-            let gone = 1.0 - g.engine as f64 / WORN as f64;
+            let gone = 1.0 - g.engine as f64 / fx.damage_percent;
             let level = if gone > 0.8 && (t / 1.5) as u64 % 2 == 0 { 90.0 } else { 190.0 };
             always(fx.damage, fx.damage_at, Places::FLOOR, Looks::all(look(paint::damage(gone), level, 1.4)), Paint::Damage(gone));
         }

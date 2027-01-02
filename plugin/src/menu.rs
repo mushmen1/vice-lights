@@ -44,6 +44,14 @@ const fn switch(key: &'static str, name: [&'static str; 2], about: [&'static str
 const fn level(key: &'static str, low: i64, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
     Line { key, name, about, kind: Kind::Level(low) }
 }
+/// The highest value of a level, how far one press goes, and what it is counted in.
+fn range(line: &Line) -> (i64, i64, &'static str) {
+    match line.key {
+        "low_health_percent" => (60, 5, "%"),
+        "top_speed" => (400, 20, "km/h"),
+        _ => (100, 5, "%"),
+    }
+}
 const fn action(key: &'static str, name: [&'static str; 2], about: [&'static str; 2]) -> Line {
     Line { key, name, about, kind: Kind::Action }
 }
@@ -76,6 +84,7 @@ static PAGES: [Page; 5] = [
     Page { name: ["You", "Du"], lines: &[
         switch("police", ["Police", "Polizei"], ["Red and blue, faster with more stars.", "Rot und Blau, schneller mit mehr Sternen."]),
         switch("low_health", ["Low health", "Wenig Gesundheit"], ["A red heartbeat.", "Ein roter Herzschlag."]),
+        level("low_health_percent", 10, ["Low health starts below", "Wenig Gesundheit ab"], ["Health below which the heartbeat starts.", "Gesundheit, unter der der Herzschlag beginnt."]),
         switch("hit", ["Hit", "Treffer"], ["A short amber flash.", "Ein kurzer bernsteinfarbener Blitz."]),
         switch("shots", ["Shots", "Schüsse"], ["A short pale flash when you shoot.", "Ein kurzer heller Blitz, wenn du schießt."]),
         level("shots_strength", 5, ["Shots: strength", "Schüsse: Stärke"], ["How strong the flash of a shot is.", "Wie stark der Blitz bei einem Schuss ist."]),
@@ -91,7 +100,9 @@ static PAGES: [Page; 5] = [
         switch("neon", ["Neon nights", "Neonnächte"], ["Pink on the left, cyan on the right. At night in the game, while no radio plays.", "Pink links, Cyan rechts. Nachts im Spiel, solange kein Radio läuft."]),
         switch("radio", ["Radio colours", "Radiofarben"], ["Every station has its own colours.", "Jeder Sender hat eigene Farben."]),
         switch("speed", ["Speedometer", "Tacho"], ["The floor goes from teal to red as you speed up.", "Der Boden wechselt beim Beschleunigen von Türkis zu Rot."]),
+        level("top_speed", 80, ["Speedometer is red at", "Tacho ist rot bei"], ["The speed at which the speedometer is full.", "Das Tempo, bei dem der Tacho voll ist."]),
         switch("damage", ["Engine damage", "Motorschaden"], ["Amber, then deep red, the more your engine gives up.", "Orange, dann tiefrot, je mehr der Motor aufgibt."]),
+        level("damage_percent", 10, ["Engine damage starts below", "Motorschaden ab"], ["Condition of the engine below which it shows. Higher: with less damage.", "Zustand des Motors, unter dem es zu sehen ist. Höher: schon bei weniger Schaden."]),
         switch("flying", ["In the air", "In der Luft"], ["Sky blue with a parachute, or high up in a helicopter or a plane.", "Himmelblau am Fallschirm oder weit oben im Hubschrauber oder Flugzeug."]),
         switch("jump", ["Big jump", "Großer Sprung"], ["Light rushes up while your car flies.", "Licht schießt nach oben, solange dein Auto fliegt."]),
         switch("water", ["Water", "Wasser"], ["Slow waves when you swim or dive.", "Langsame Wellen beim Schwimmen und Tauchen."]),
@@ -446,7 +457,8 @@ impl Menu {
             (Press::Enter, Kind::Switch, Shown::Switch(on)) => Some((!on).into()),
             (Press::Left | Press::Right, Kind::Switch, Shown::Switch(on)) if on != (press == Press::Right) => Some((!on).into()),
             (Press::Left | Press::Right, Kind::Level(low), Shown::Level(now)) => {
-                let new = (now + if press == Press::Right { 5 } else { -5 }).clamp(low, 100);
+                let (high, step, _) = range(line);
+                let new = (now + if press == Press::Right { step } else { -step }).clamp(low, high);
                 (new != now).then(|| new.into())
             }
             _ => None,
@@ -741,7 +753,7 @@ pub fn draw(d: &Draw, v: &View) {
                     pen.text(x + 20.0, y + 12.0, label, 12.0, 2, if lit { INK } else { SOFT }, 1);
                 }
             }
-            Shown::Level(now) => pen.text(684.0, y + 9.0, &format!("<  {now} %  >"), 17.0, 1, if on { WHITE } else { ROSE }, 2),
+            Shown::Level(now) => pen.text(684.0, y + 9.0, &format!("<  {now} {}  >", range(line).2), 17.0, 1, if on { WHITE } else { ROSE }, 2),
             Shown::Text(now) => pen.text(684.0, y + 10.0, now, 15.0, 1, if on { WHITE } else { ROSE }, 2),
         }
     }
@@ -779,9 +791,14 @@ pub fn draw(d: &Draw, v: &View) {
             }
         }
         (None, Some(Shown::Level(now))) => {
-            pen.text(748.0, 250.0, word(["BRIGHTNESS", "HELLIGKEIT"]), 12.0, 1, SOFT, 0);
+            let what = match chosen.key {
+                "low_health_percent" | "damage_percent" => ["THRESHOLD", "SCHWELLE"],
+                "top_speed" => ["SPEED", "TEMPO"],
+                _ => ["BRIGHTNESS", "HELLIGKEIT"],
+            };
+            pen.text(748.0, 250.0, word(what), 12.0, 1, SOFT, 0);
             for i in 0..20 {
-                let lit = (i + 1) * 5 <= *now;
+                let lit = (i + 1) * range(chosen).1 <= *now;
                 pen.slab(748.0 + 19.5 * i as f32, 282.0, 14.0, 30.0, [if lit { blend(PINK, VIOLET, i as f32 / 19.0) } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
             }
         }
@@ -1041,6 +1058,27 @@ mod tests {
     use super::*;
     use serde_json::json;
     use vice_lights_engine::lock;
+
+    /// The thresholds lie under what they belong to, in their own unit and steps.
+    #[test]
+    fn thresholds_are_set_in_the_menu() {
+        let mut data = vice_lights_engine::config::defaults();
+        for (key, usual, step, low, top, of) in [("low_health_percent", 30, 5, 10, 60, "low_health"), ("top_speed", 200, 20, 80, 400, "speed"), ("damage_percent", 40, 5, 10, 100, "damage")] {
+            let (page, line) = PAGES.iter().enumerate().find_map(|(p, page)| Some((p, page.lines.iter().position(|l| l.key == key)?))).unwrap();
+            assert_eq!(PAGES[page].lines[line - 1].key, of);
+            let mut menu = Menu { page, line, open: true, ..Menu::default() };
+            assert!(menu.value(&data, &PAGES[page].lines[line]) == Shown::Level(usual));
+            assert_eq!(menu.act(Press::Right, &data), Some((key, json!(usual + step))));
+            for (press, end) in [(Press::Right, top), (Press::Left, low)] {
+                for _ in 0..40 {
+                    if let Some((key, value)) = menu.act(press, &data) {
+                        data["effects"][key] = value;
+                    }
+                }
+                assert_eq!(data["effects"][key], end, "{key}");
+            }
+        }
+    }
 
     #[test]
     fn every_line_is_a_setting_and_presses_change_it() {

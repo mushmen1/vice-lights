@@ -540,3 +540,21 @@ fn what_happens_to_the_vehicle_shows() {
         assert_eq!(after(8, Game { height: 80, ..drive }, screen), after(8, drive, screen)); // a boat over deep water
     }
 }
+
+/// From which condition of the engine on its light shows is chosen.
+#[test]
+fn the_damage_of_the_engine_starts_where_it_is_chosen() {
+    let leds = keyboard();
+    let lit = |engine: i64, percent: &str| {
+        let mut fx = Settings { sound: false, ..Settings::default() };
+        everywhere(&mut fx);
+        (fx.damage, fx.sky, fx.neon, fx.speed, fx.rain) = (true, false, false, false, false);
+        assert!(fx.set("damage_percent", percent));
+        let game = Game { vehicle: true, engine, ..Game::NOON };
+        Show::default().frame(50.0, Some(&game), &fx, &leds, None, None).looks.unwrap().floor.is_some()
+    };
+    assert_eq!([39, 40, 41].map(|engine| lit(engine, "40")), [true, false, false]); // as before
+    assert_eq!([79, 80].map(|engine| lit(engine, "80")), [true, false]);
+    assert_eq!([0, 9, 10].map(|engine| lit(engine, "10")), [true, true, false]);
+    assert_eq!([-1, 99, 100].map(|engine| lit(engine, "100")), [false, true, false]); // a whole one never does
+}
