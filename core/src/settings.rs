@@ -165,6 +165,14 @@ settings! {
     club_vyb: Signature = Signature::new(44),
     /// How the lamps of the room share the music of a club.
     club_lamps: Lamps = Lamps::Strongest,
+    /// Percent, of each light in a club and nowhere else: of its effect, or of the ambience where it shows none. Not of
+    /// what happens to the player.
+    club_bright_keyboard: f64 = 100.0,
+    club_bright_mouse: f64 = 100.0,
+    club_bright_pc: f64 = 100.0,
+    club_bright_sky: f64 = 100.0,
+    club_bright_lamps: f64 = 100.0,
+    club_bright_floor: f64 = 100.0,
     /// Lights that go with music listen to the radio itself, and elsewhere wait for a regular beat. Off: to all the PC plays.
     sound_music_only: bool = false,
     /// How high the bars go, in percent: 100 as they are measured.
@@ -238,6 +246,7 @@ impl Settings {
         for at in [&mut fx.police_at, &mut fx.low_health_at, &mut fx.hit_at, &mut fx.shots_at, &mut fx.blasts_at, &mut fx.escaped_at, &mut fx.dead_at, &mut fx.busted_at, &mut fx.cash_at, &mut fx.character_at, &mut fx.sky_at, &mut fx.neon_at, &mut fx.radio_at, &mut fx.radio_still_at, &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_radio_at, &mut fx.sound_indoors_at, &mut fx.ambilight_at] {
             *at = at.as_pc(own);
         }
+        fx.club_bright_pc = if own == Places::MOUSE { fx.club_bright_mouse } else { fx.club_bright_keyboard };
         fx
     }
 
@@ -247,7 +256,7 @@ impl Settings {
         self.top_speed = self.top_speed.clamp(60.0, 400.0);
         self.sound_strength = self.sound_strength.clamp(50.0, 200.0);
         self.radio_wave = self.radio_wave.clamp(0.0, 100.0);
-        for percent in [&mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
+        for percent in [&mut self.club_bright_keyboard, &mut self.club_bright_mouse, &mut self.club_bright_pc, &mut self.club_bright_sky, &mut self.club_bright_lamps, &mut self.club_bright_floor, &mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
             *percent = percent.clamp(5.0, 100.0);
         }
     }

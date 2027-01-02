@@ -56,7 +56,7 @@ pub fn defaults() -> Value {
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "busted": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true, "radio_live": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "club_nine1nine": "spiral", "club_terrace": "beams", "club_vault": "door", "club_vault_up": "jungle", "club_jack": "money", "club_studio": "tape", "club_delights": "pole", "club_anchor": "sunset", "club_vyb": "propeller", "club_lamps": "strongest", "sound_music_only": false, "sound_strength": 100, "sound_balanced": true, "sound_balanced_clubs": true, "radio_wave": 80, "radio_bar": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
+            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "club_nine1nine": "spiral", "club_terrace": "beams", "club_vault": "door", "club_vault_up": "jungle", "club_jack": "money", "club_studio": "tape", "club_delights": "pole", "club_anchor": "sunset", "club_vyb": "propeller", "club_lamps": "strongest", "club_bright_keyboard": 100, "club_bright_mouse": 100, "club_bright_pc": 100, "club_bright_sky": 100, "club_bright_lamps": 100, "club_bright_floor": 100, "sound_music_only": false, "sound_strength": 100, "sound_balanced": true, "sound_balanced_clubs": true, "radio_wave": 80, "radio_bar": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -117,7 +117,7 @@ fn limit(data: &mut Value) {
     data["menu_key"] = key_name(data["menu_key"].as_str().unwrap_or_default()).into();
     let fx = &mut data["effects"];
     fx["police_seconds"] = fx["police_seconds"].as_f64().unwrap_or(0.5).clamp(0.4, 2.0).into(); // seizure risk below 0.4
-    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("sound_strength", 50.0, 200.0), ("radio_wave", 0.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
+    for (key, low, high) in [("room_brightness", 10.0, 100.0), ("pc_brightness", 5.0, 100.0), ("club_bright_keyboard", 5.0, 100.0), ("club_bright_mouse", 5.0, 100.0), ("club_bright_pc", 5.0, 100.0), ("club_bright_sky", 5.0, 100.0), ("club_bright_lamps", 5.0, 100.0), ("club_bright_floor", 5.0, 100.0), ("sound_strength", 50.0, 200.0), ("radio_wave", 0.0, 100.0), ("normal_brightness", 5.0, 100.0), ("ambilight_brightness", 5.0, 100.0), ("shots_strength", 5.0, 100.0), ("blasts_strength", 5.0, 100.0), ("low_health_percent", 5.0, 90.0), ("top_speed", 60.0, 400.0), ("ambilight_screen", 0.0, 15.0)] {
         fx[key] = (fx[key].as_f64().unwrap_or(low).clamp(low, high) as i64).into();
     }
     data["stations"] = stations(&data["stations"]);
@@ -169,7 +169,9 @@ pub fn effects(data: &Value) -> Settings {
         }
     }
     for (key, value) in data["effects"].as_object().into_iter().flatten() {
-        fx.set(key, &value.to_string()); // the few it does not know belong to the room and the screen
+        // a text without the quotes it has in the file, or no choice by a name would ever count
+        let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+        fx.set(key, &text); // the few it does not know belong to the room and the screen
     }
     fx
 }
@@ -678,6 +680,41 @@ mod tests {
         }
         fs::remove_dir_all(dir).unwrap();
         assert_eq!([place(5), place(-2)], ["0x0000000000000005", "0xfffffffffffffffe"]);
+    }
+
+    /// From the choice in the menu or on the page to what the lights go by: every one, and each setting of its own.
+    #[test]
+    fn what_is_chosen_reaches_the_lights() {
+        use vice_lights_core::signature::{CHOICES, LAMP_WAYS, Lamps, VENUES};
+        let dir = folder("chosen");
+        let store = Store::open(dir.clone(), vec![]);
+        let choose = |key: &str, what: &str| {
+            store.update(&json!({"effects": with_its_like(&store.get()["effects"], key, json!(what))})).unwrap();
+            // as the game reads it, and as the next start does
+            let (now, next) = (effects(&store.get()), effects(&Store::open(dir.clone(), vec![]).get()));
+            assert_eq!(now, next, "{key} {what}");
+            now
+        };
+        for (venue, key) in VENUES.iter().enumerate() {
+            for (n, (slug, _)) in CHOICES[venue].iter().enumerate() {
+                let fx = choose(key, slug);
+                assert_eq!(fx.signature(venue).effect(), (n < 5).then_some(venue * 5 + n), "{key} {slug}");
+            }
+        }
+        for (slug, _) in LAMP_WAYS {
+            assert_eq!(Some(choose("club_lamps", slug).club_lamps), {
+                let mut fx = Settings::default();
+                fx.set("club_lamps", slug).then_some(fx.club_lamps)
+            });
+        }
+        assert_ne!(choose("club_lamps", "round").club_lamps, Lamps::default());
+        // no setting of the effects is one that the lights do not understand
+        let data = store.get();
+        for (key, value) in data["effects"].as_object().unwrap() {
+            let known = Settings::default().set(key, value.as_str().map_or_else(|| value.to_string(), str::to_owned).as_str());
+            assert!(known || ["announce", "split_devices", "room_brightness", "ambilight_screen"].contains(&key.as_str()), "{key}");
+        }
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

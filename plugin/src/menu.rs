@@ -59,6 +59,10 @@ fn high(line: &Line) -> i64 {
         None => if line.key == "sound_strength" { 200 } else { 100 },
     }
 }
+/// The lights that have a brightness of their own in clubs, in the order of the choice, and the setting of each.
+const CLUB_LIGHTS: Options = &[("keyboard", ["Keyboard", "Tastatur", "Clavier"]), ("mouse", ["Mouse", "Maus", "Souris"]), ("pc", ["Other PC", "Rest PC", "Autre PC"]), ("sky", ["Ceiling", "Decke", "Plafond"]), ("lamps", ["Sides", "Seiten", "Côtés"]), ("floor", ["Floor", "Boden", "Sol"])];
+const CLUB_BRIGHT: [&str; 6] = ["club_bright_keyboard", "club_bright_mouse", "club_bright_pc", "club_bright_sky", "club_bright_lamps", "club_bright_floor"];
+
 /// What of a station a line sets, None for another line.
 fn tune_part(line: &Line) -> Option<&'static str> {
     line.key.strip_prefix("tune_").filter(|part| PARTS.iter().any(|p| p.0 == *part))
@@ -158,6 +162,8 @@ static PAGES: [Page; 8] = [
         choice("club_anchor", &CHOICES[7], ["The Rusty Anchor", "The Rusty Anchor", "Rusty Anchor"], CLUB_SHOWS),
         choice("club_vyb", &CHOICES[8], ["VYB", "VYB", "VYB"], CLUB_SHOWS),
         choice("club_lamps", &LAMP_WAYS, ["Room lamps in clubs", "Lampen in Clubs", "Lampes de la pièce"], ["How the lamps of the room follow the effects of the clubs, however many they are. Original equalizer: floor bass, sides mids, ceiling treble, as before. Affects: room lamps.", "Wie die Lampen im Raum den Effekten der Clubs folgen, egal wie viele. Equalizer wie zuvor: Boden Bass, Seiten Mitten, Decke Höhen. Wirkt auf: Lampen im Raum.", "Façon dont les lampes suivent les effets des clubs, quel que soit leur nombre. Égaliseur d'origine : sol basses, côtés médiums, plafond aigus, comme avant. Agit sur : lampes de la pièce."]),
+        choice("club_light_for", CLUB_LIGHTS, ["Light to adjust", "Licht zum Einstellen", "Lumière à régler"], ["Which light the brightness below is for.", "Für welches Licht die Helligkeit darunter gilt.", "La lumière que règle la luminosité ci-dessous."]),
+        level("club_bright", 5, ["Brightness in clubs", "Helligkeit in Clubs", "Luminosité en club"], ["Brightness in clubs of the light chosen above, from 5 to 100 %. Has no effect outside. Alerts, such as the police and damage, keep theirs. PC and room brightness still apply.", "Helligkeit des oben gewählten Lichts in Clubs, von 5 bis 100 %. Draußen ohne Wirkung. Warnungen wie Polizei und Schaden behalten ihre. PC- und Raumhelligkeit gelten weiter.", "Luminosité, dans les clubs, de la lumière choisie au-dessus, de 5 à 100 %. Sans effet ailleurs. Les alertes, comme la police, gardent la leur. Celles du PC et de la pièce comptent aussi."]),
         switch("sound_balanced_clubs", ["Balanced club equalizer", "Clubs ausgleichen", "Équilibrage des clubs"], ["Raises the mids and the treble, which the bass would hide: every band goes up to the top. Off: the bass leads. Only for a club set to the equalizer, or the lamps on \"Original equalizer\".", "Hebt Mitten und Höhen an, die der Bass sonst überdeckt: Jedes Band reicht bis oben. Aus: Der Bass führt. Nur für Clubs mit „Equalizer“ und Lampen mit „Equalizer wie zuvor“.", "Rehausse les médiums et les aigus, masqués par les basses. Désactivé : les basses dominent. Seulement pour un club en « Égaliseur » ou des lampes en « Égaliseur d'origine »."]),
         switch("club_here", ["Set as club", "Als Club festlegen", "Définir comme club"], ["Adds the current place to the recognised clubs, so that the equalizer works there. Switch it on inside the place. It is remembered. Off: the place is removed.", "Fügt den aktuellen Ort den bekannten Clubs hinzu, damit der Equalizer dort arbeitet. Im Ort einschalten. Er bleibt gespeichert. Aus: Der Ort wird entfernt.", "Ajoute le lieu actuel aux clubs reconnus, pour que l'égaliseur y fonctionne. À activer à l'intérieur du lieu. Le lieu est mémorisé. Désactivé : le lieu est retiré."]),
     ] },
@@ -201,7 +207,7 @@ fn place_key(line: &Line) -> Option<&'static str> {
 
 /// The effect that shows what a line changes, None for a line that cannot be tried out.
 fn trial(line: &Line) -> Option<&'static str> {
-    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else if VENUES.contains(&line.key) { Some(line.key) } else if line.key == "club_lamps" { Some("sound_indoors") } else { place_key(line).map(|_| line.key) }
+    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else if VENUES.contains(&line.key) { Some(line.key) } else if line.key == "club_lamps" || line.key.starts_with("club_bright") || line.key == "club_light_for" { Some("sound_indoors") } else { place_key(line).map(|_| line.key) }
 }
 
 /// Which of a line's options lies there, in parts of the screen.
@@ -213,8 +219,8 @@ fn option_at(x: f32, y: f32, line: &Line) -> Option<usize> {
         _ => return None,
     };
     (0..options.len()).find(|i| {
-        let (left, top, wide) = option_place(*i, options.len());
-        (left..left + wide).contains(&u) && (top..top + OPTION_HIGH).contains(&v)
+        let (left, top, wide, high) = option_place(*i, options.len());
+        (left..left + wide).contains(&u) && (top..top + high).contains(&v)
     })
 }
 
@@ -227,13 +233,15 @@ const OPTION_FIRST: f32 = 266.0;
 const OPTION_STEP: f32 = 25.0;
 const OPTION_HIGH: f32 = 22.0;
 
-/// Where an option lies, its left, its top and its width: one below the other, and side by side once they are too many.
-fn option_place(i: usize, all: usize) -> (f32, f32, f32) {
+/// Where an option lies, its left, its top, its width and its height: one below the other, side by side once they are too
+/// many, and closer together where that is not enough.
+fn option_place(i: usize, all: usize) -> (f32, f32, f32, f32) {
     if all <= 3 {
-        return (748.0, OPTION_FIRST + OPTION_STEP * i as f32, 252.0);
+        return (748.0, OPTION_FIRST + OPTION_STEP * i as f32, 252.0, OPTION_HIGH);
     }
     let rows = all.div_ceil(2);
-    (748.0 + 196.0 * (i / rows) as f32, OPTION_FIRST + OPTION_STEP * (i % rows) as f32, 192.0)
+    let step = OPTION_STEP.min(78.0 / rows as f32);
+    (748.0 + 196.0 * (i / rows) as f32, OPTION_FIRST + step * (i % rows) as f32, 192.0, step - OPTION_STEP + OPTION_HIGH)
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -425,6 +433,8 @@ pub struct Menu {
     pub playing: Option<(&'static str, bool)>,
     /// Which of its options the line "Set it for" has.
     tune_for: usize,
+    /// Which of `CLUB_LIGHTS` the brightness in clubs is set for.
+    club_light: usize,
     pub test_changed: bool,
     /// The player asked for a measurement on the Debug page.
     pub measure: bool,
@@ -440,7 +450,7 @@ pub struct Menu {
 impl Default for Menu {
     fn default() -> Self {
         let keys = KEYS.into_iter().map(|(code, press)| Held { code, press, since: None, fired: Instant::now() }).collect();
-        Self { option: None, here: None, playing: None, tune_for: 0, open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), shows: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
+        Self { option: None, here: None, playing: None, tune_for: 0, club_light: 0, open: false, page: 0, line: 0, tabs: false, side: None, keys, pad: 0, pad_held: [(None, Instant::now()); 4], last: None, by_pad: false, by_mouse: false, pointer: None, looks: 0, stuck: None, closed: None, set: HashMap::new(), now: String::new(), shows: String::new(), playstation: false, testing: None, test_changed: false, measure: false, open_settings: false, address: String::new(), notes: vec![], slowest: ("nothing", Duration::ZERO) }
     }
 }
 
@@ -529,10 +539,24 @@ impl Menu {
         }
     }
 
+    /// What a line chooses that is no setting: which of several the next lines are for.
+    fn only_here(&mut self, line: &Line) -> Option<&mut usize> {
+        match line.key {
+            "tune_for" => Some(&mut self.tune_for),
+            "club_light_for" => Some(&mut self.club_light),
+            _ => None,
+        }
+    }
+
+    /// The setting behind a line.
+    fn key_of(&self, line: &Line) -> &'static str {
+        if line.key == "club_bright" { CLUB_BRIGHT[self.club_light] } else { line.key }
+    }
+
     /// A line's new value, as the settings take it.
     fn change(&mut self, data: &Value, line: &'static Line, value: Value) -> Option<(&'static str, Value)> {
         let (key, value) = match (tune_part(line), self.scope()) {
-            (None, _) => (line.key, value),
+            (None, _) => (self.key_of(line), value),
             (Some(_), None) => return None,
             (Some(part), Some((of, _))) => {
                 let mut all = self.value_of(data, "stations");
@@ -556,8 +580,12 @@ impl Menu {
         if line.key == "tune_for" {
             return Shown::Choice(self.tune_for);
         }
-        let saved = &data["effects"][line.key];
-        let value = self.set.get(line.key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v);
+        if line.key == "club_light_for" {
+            return Shown::Choice(self.club_light);
+        }
+        let key = self.key_of(line);
+        let saved = &data["effects"][key];
+        let value = self.set.get(key).filter(|(_, at)| at.elapsed() < Duration::from_secs(2)).map_or(saved, |(v, _)| v);
         match line.kind {
             // switched off for both in the .ini
             Kind::Switch if line.key.starts_with("sound_") && !["sound_music_only", "sound_balanced", "sound_balanced_clubs"].contains(&line.key) && data["effects"]["sound"] == false && value == saved => Shown::Switch(false),
@@ -694,8 +722,8 @@ impl Menu {
             (Press::Left | Press::Right, Kind::Switch, Shown::Switch(on)) if on != (press == Press::Right) => Some((!on).into()),
             (Press::Enter | Press::Left | Press::Right, Kind::Choice(options), Shown::Choice(now)) => {
                 let n = options.len();
-                if line.key == "tune_for" {
-                    self.tune_for = (now + if press == Press::Left { n - 1 } else { 1 }) % n;
+                if let Some(which) = self.only_here(line) {
+                    *which = (now + if press == Press::Left { n - 1 } else { 1 }) % n;
                     return None;
                 }
                 return Some(self.choose(line, options, (now + if press == Press::Left { n - 1 } else { 1 }) % n));
@@ -724,7 +752,7 @@ impl Menu {
 
     fn view(&self, data: &Value) -> View {
         let lines = PAGES[self.page].lines;
-        View { language: language(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing.is_some() && self.testing == trial(&lines[self.line]), now: if self.shows.is_empty() { &self.now } else { &self.shows }.clone(), scope: self.scope_name(language(data)) }
+        View { language: language(data), page: self.page, line: self.line, tabs: self.tabs, pad: self.by_pad, playstation: self.playstation, mouse: self.by_mouse, pointer: self.pointer, debug: None, values: lines.iter().map(|l| self.value(data, l)).collect(), places: self.places(data), side: self.side, testing: self.testing.is_some() && self.testing == trial(&lines[self.line]), now: if self.shows.is_empty() { &self.now } else { &self.shows }.clone(), scope: if lines[self.line].key == "club_bright" { CLUB_LIGHTS[self.club_light].1[language(data)].to_uppercase() } else { self.scope_name(language(data)) } }
     }
 
     /// The presses since the last tick, with whether each came from the controller, and whether the buttons
@@ -854,8 +882,10 @@ impl Menu {
         }
         let line = &PAGES[self.page].lines[self.line];
         let option = self.option.take().filter(|_| self.open);
-        if let (Some(which), "tune_for") = (option, line.key) {
-            self.tune_for = which;
+        if let Some(which) = option
+            && let Some(own) = self.only_here(line)
+        {
+            *own = which;
         } else if let (Some(which), Kind::Choice(options)) = (option, line.kind) {
             changes.push(self.choose(line, options, which));
         } else if let (Some(which), Kind::Level(low)) = (option, line.kind) {
@@ -1058,7 +1088,7 @@ pub fn draw(d: &Draw, v: &View) {
         }
         (None, Some(Shown::Level(now))) => {
             let what = match chosen.key {
-                _ if tune_part(chosen).is_some() => v.scope.as_str(),
+                _ if tune_part(chosen).is_some() || chosen.key == "club_bright" => v.scope.as_str(),
                 "sound_strength" => word(["GAIN", "VERSTÄRKUNG", "GAIN"]),
                 "radio_wave" => word(["STRENGTH", "STÄRKE", "INTENSITÉ"]),
                 _ => word(["BRIGHTNESS", "HELLIGKEIT", "LUMINOSITÉ"]),
@@ -1077,9 +1107,9 @@ pub fn draw(d: &Draw, v: &View) {
             let Kind::Choice(options) = chosen.kind else { return };
             pen.text(748.0, 247.0, word(["CHOOSE", "AUSWAHL", "AU CHOIX"]), 12.0, 1, SOFT, 0);
             for (i, (_, name)) in options.iter().enumerate() {
-                let ((x, y, wide), lit) = (option_place(i, options.len()), i == *now);
-                pen.slab(x, y, wide, OPTION_HIGH, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
-                pen.text(x + 10.0, y + 4.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
+                let ((x, y, wide, high), lit) = (option_place(i, options.len()), i == *now);
+                pen.slab(x, y, wide, high, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
+                pen.text(x + 10.0, y + 4.0 + (high - OPTION_HIGH) / 2.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
             }
             if trial(chosen).is_some() {
                 // beside the options, or over them where they take the whole width
@@ -1348,6 +1378,7 @@ mod tests {
             let there = match line.kind {
                 Kind::Action => true,
                 _ if line.key == "club_here" => data["clubs"].is_array(),
+                _ if line.key == "club_light_for" || line.key == "club_bright" => CLUB_BRIGHT.iter().zip(CLUB_LIGHTS).all(|(key, light)| data["effects"][*key] == 100 && key.ends_with(light.0) && PLACES.iter().any(|p| p == light)),
                 _ if line.key.starts_with("tune_") => data["stations"].is_object() && (line.key == "tune_for" || tune_part(line).is_some()),
                 Kind::Text => line.key == "version" || data[line.key].is_string(),
                 Kind::Choice(_) if line.key.starts_with("music_") => PLACES.iter().any(|p| line.key == format!("music_{}", p.0)),
@@ -1409,12 +1440,26 @@ mod tests {
         menu.open = true;
         let over = |u: f32, v: f32| Some(((u + (368.0 - v) * LEAN) / 1280.0, v / 720.0));
         for (which, what) in [(3, "none"), (0, "station"), (2, "equalizer"), (1, "still")] {
-            let (left, top, _) = option_place(which, 4);
+            let (left, top, ..) = option_place(which, 4);
             menu.pointer = over(left + 50.0, top + 10.0);
             assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("music_keyboard", json!(what))]);
         }
         menu.pointer = over(1200.0, 300.0);
         assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
+        // in clubs each light has a brightness of its own: first which, then how bright
+        {
+            let data = vice_lights_engine::config::defaults();
+            let at = |key: &str| PAGES[4].lines.iter().position(|l| l.key == key).unwrap();
+            let mut menu = Menu { open: true, page: 4, line: at("club_bright"), ..Menu::default() };
+            assert_eq!(menu.act(Press::Left, &data), Some(("club_bright_keyboard", json!(95))));
+            menu.line = at("club_light_for");
+            assert_eq!((menu.act(Press::Right, &data), menu.act(Press::Right, &data), menu.club_light), (None, None, 2));
+            menu.line = at("club_bright");
+            assert_eq!(menu.value(&data, &PAGES[4].lines[menu.line]), Shown::Level(100), "the PC has its own");
+            assert_eq!(menu.act(Press::Left, &data), Some(("club_bright_pc", json!(95))));
+            menu.line = at("club_light_for");
+            assert_eq!((menu.act(Press::Left, &data), menu.act(Press::Left, &data), menu.act(Press::Left, &data), menu.club_light), (None, None, None, 5));
+        }
         // a level is clicked where it is to go, and no lower than it may
         let level = PAGES[2].lines.iter().position(|l| l.key == "sound_strength").unwrap();
         menu.line = level;

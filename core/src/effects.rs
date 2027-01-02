@@ -252,6 +252,12 @@ pub struct Look {
 pub const LAMPS: usize = 6;
 
 impl Look {
+    /// Darker, by percent.
+    fn dim(&mut self, percent: f64) {
+        self.level *= percent / 100.0;
+        self.lamps.iter_mut().flatten().for_each(|lamp| lamp.1 *= percent / 100.0);
+    }
+
     /// What the lamp of this number at its place shows, from 0.
     pub fn lamp(&self, n: usize) -> Self {
         if let Some(lamps) = self.lamps {
@@ -296,10 +302,7 @@ impl Looks {
     }
 
     fn dim(mut self, percent: f64) -> Self {
-        self.each().into_iter().flatten().for_each(|look| {
-            look.level *= percent / 100.0;
-            look.lamps.iter_mut().flatten().for_each(|lamp| lamp.1 *= percent / 100.0);
-        });
+        self.each().into_iter().flatten().for_each(|look| look.dim(percent));
         self
     }
 
@@ -1007,6 +1010,11 @@ impl Director {
             };
             room.lay(&looks, equalizer_at(g, fx));
         }
+        if g.in_club() {
+            for (look, percent) in [(&mut room.sky, fx.club_bright_sky), (&mut room.left, fx.club_bright_lamps), (&mut room.right, fx.club_bright_lamps), (&mut room.floor, fx.club_bright_floor)] {
+                look.iter_mut().for_each(|l| l.dim(percent));
+            }
+        }
         // Whoever burns sees fire, whatever plays, and an explosion as well
         for layer in world.iter().filter(|l| l.paint.covers()) {
             room.lay(&layer.looks, layer.at);
@@ -1060,6 +1068,12 @@ impl Director {
             }
             pc_base(&view, leds)
         };
+        let pc = pc.map(|mut colors| {
+            if g.in_club() {
+                dim(&mut colors, fx.club_bright_pc);
+            }
+            colors
+        });
         (room, pc)
     }
 

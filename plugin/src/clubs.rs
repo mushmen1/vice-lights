@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use crate::heat::{clock, log_path};
 use crate::stations::name;
-use vice_lights_core::game::{CLUBS, Game, Music, STUDIO_MUSIC, instead};
+use vice_lights_core::game::{Game, Music, STUDIO_MUSIC, instead};
 use vice_lights_core::sound::{BANDS, EDGES, WINDOW, bands};
 use vice_lights_core::station::hash;
 use vice_lights_engine::radio::{PARTS_MIXES, PARTS_ON, PARTS_WANTED, RATE, TRACKS, WATCHED, decoded, forget, install, part, stations};
@@ -102,7 +102,7 @@ impl Clubs {
         let new = ((now.interior, now.interior_name, now.room), now.club_music());
         self.look_for(new.1);
         if new.1.is_some() {
-            self.parts(now.interior_name == CLUBS[1]);
+            self.parts();
         }
         // another floor or room at once, else every ten seconds
         if self.told == Some(new) && (up - self.up).abs() < 20 && self.at.is_some_and(|at| at.elapsed() < Duration::from_secs(10)) {
@@ -146,16 +146,16 @@ impl Clubs {
         }
     }
 
-    /// The parts of the music one by one: looked at every sample, and a line about each every two seconds. In The Vault
-    /// on both floors, and what is meant for the other as well: who plays where is to be checked.
-    fn parts(&mut self, vault: bool) {
+    /// The parts of the music one by one: looked at every sample, and a line about each every two seconds. The mixes
+    /// as well: who plays where is to be checked.
+    fn parts(&mut self) {
         if self.looks.1 & 0xffff == 0 || self.looks.1 & 0xffff == 0xffff && self.parts_at.is_none_or(|at| at.elapsed() > Duration::from_secs(2)) {
             let of = match self.looks.0 {
                 Some(Music::Station(n)) => n,
                 _ => hash(NAMES[2]),
             };
             let sound = stations().into_iter().find(|s| s.1 == of).map_or(0xffff, |s| u32::from(s.0));
-            self.looks.1 = PARTS_ON | if vault { PARTS_MIXES } else { 0 } | sound;
+            self.looks.1 = PARTS_ON | PARTS_MIXES | sound;
         }
         PARTS_WANTED.store(self.looks.1, Ordering::Relaxed);
         for (i, sum) in self.parts.iter_mut().enumerate() {

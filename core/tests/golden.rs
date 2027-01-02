@@ -1480,6 +1480,77 @@ fn a_station_can_stand_still() {
     assert!(some.iter().skip(1).all(|f| f[15..132] == some[1][15..132]) && some.iter().any(|f| steps(&f[132..195], &some[1][132..195]) > 60) && some.iter().any(|f| steps(&f[195..], &some[1][195..]) > 60));
 }
 
+/// In a club every light has a brightness of its own, which changes nothing elsewhere and nothing of an alert; and the
+/// lamps show the ambience where the music was not chosen for them.
+#[test]
+fn clubs_have_a_brightness_for_each_light_and_lamps_can_stay_out() {
+    use vice_lights_core::{effects::{Led, Leds, Look}, game::Game, settings::Places, sound::Levels};
+    let row = |n: i32, device: usize| (0..n).map(move |i| Led { x: f64::from(i) / f64::from(n - 1), y: 0.5, device });
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let leds = Leds::new(keys.chain(row(20, 1)).chain(row(60, 2)).collect()).with_keyboards(vec![0]).with_mice(vec![1]);
+    let parts = [0..132, 132..152, 152..212];
+    // everything a light shows in ten seconds of music, added up: keyboard, mouse, PC, ceiling, sides, floor
+    let sums = |g: Game, fx: &Settings| {
+        let (mut show, mut levels, mut sums) = (Show::default(), Levels::synthetic(0.0), [0.0; 6]);
+        for i in 0..250 {
+            let t = f64::from(i) / 25.0;
+            levels = if i == 0 { levels } else { Levels::synthetic(t) };
+            let f = show.frame(t, Some(&g), fx, &leds, Some(&levels), None);
+            for (sum, part) in sums.iter_mut().zip(&parts) {
+                // as the eye has it: lights get it bent
+                *sum += f.colors[part.clone()].iter().flat_map(|c| &c[..3]).map(|v| (f64::from(*v) / 255.0).powf(1.0 / 2.2)).sum::<f64>();
+            }
+            let l = f.looks.unwrap();
+            let of = |l: Option<Look>| l.map_or(0.0, |l| l.level);
+            [of(l.sky), of(l.left) + of(l.right), of(l.floor)].iter().zip(&mut sums[3..]).for_each(|(v, sum)| *sum += v);
+        }
+        sums
+    };
+    let names = ["keyboard", "mouse", "pc", "sky", "lamps", "floor"];
+    let usual = Settings::default();
+    for venue in 0..9 {
+        let g = Game::in_venue(venue);
+        for equalizer in [false, true] {
+            let mut base = usual.clone();
+            if equalizer {
+                assert!(vice_lights_core::signature::VENUES.iter().all(|v| base.set(v, "equalizer")));
+            }
+            let all = sums(g, &base);
+            for (n, name) in names.iter().enumerate() {
+                let mut fx = base.clone();
+                assert!(fx.set(&format!("club_bright_{name}"), "40"));
+                let some = sums(g, &fx);
+                for i in 0..6 {
+                    let part = some[i] / all[i];
+                    assert!(if i == n { (0.33..0.47).contains(&part) } else { part == 1.0 }, "{venue} {name} {equalizer}: {} has {part}", names[i]);
+                }
+            }
+        }
+    }
+    let mut dark = usual.clone();
+    names.iter().for_each(|n| assert!(dark.set(&format!("club_bright_{n}"), "5")));
+    for g in [Game::NOON, Game { interior: 1, ..Game::NOON }, Game { vehicle: true, radio: 5, ..Game::NOON }] {
+        assert_eq!(sums(g, &dark), sums(g, &usual), "only in clubs");
+    }
+    // the police is as bright as ever
+    let chase = Game { wanted: 5, ..Game::in_venue(4) };
+    let (a, b) = (sums(chase, &dark), sums(chase, &usual));
+    assert!((0..6).all(|i| (a[i] / b[i] - 1.0).abs() < 0.02), "{a:?} {b:?}");
+    // lamps that stay out show what they show in any other building; the PC dances on
+    let mut out = usual.clone();
+    assert!(out.set("sound_indoors_at", "keyboard, mouse, pc") && !out.sound_indoors_at.has(Places::ROOM));
+    for venue in [0, 4, 7] {
+        let (mut with, mut plain) = (Show::default(), Show::default());
+        for i in 0..100 {
+            let (t, g) = (f64::from(i) / 25.0, Game::in_venue(venue));
+            let levels = Levels::synthetic(t);
+            let f = with.frame(t, Some(&g), &out, &leds, Some(&levels), None);
+            assert_eq!(f.looks, plain.frame(t, Some(&Game { interior_name: 7, ..g }), &out, &leds, None, None).looks, "{venue}");
+            assert!(i < 30 || f.name == "music" && f.colors.iter().any(|c| c[3] > 0), "{venue}");
+        }
+    }
+}
+
 /// F7 to F12 fill up while a song plays, in the colours of its station. Without the game's times they stay as they were.
 #[test]
 fn f7_to_f12_show_how_far_the_song_is() {
