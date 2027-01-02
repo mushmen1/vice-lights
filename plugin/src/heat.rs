@@ -75,6 +75,9 @@ impl Notes {
             // so, and without it the phase
             (0xD411_401B, 1, phase @ 1..=5) => if self.blink == 1 || self.blink != 0 && phase > 3 { 4 } else { 1 },
             (0x875A_01C9, 1, 2) => 2,
+            // the log of 2027-01-01, 18:02: one that flashed four times for 7 to 16 seconds, without a chase and without any
+            // count of stars; the next time it was one
+            (0x875A_01C9 | 0xD411_401B, 1, 0) if self.blink == 1 => 7,
             // white without being seen is the outline: turned so the moment they knew nothing of him any more
             (0x875A_01C9, 1, 1 | 3..=5) => 6,
             // while an officer looks at him in the heat, the colour changes twice a second
@@ -543,6 +546,23 @@ mod tests {
         assert_eq!([after(gray, 3, 9), after(white, 3, 3), after(white, 2, 1), after(gray, 2, 1), after(gray, 3, 1)], [1, 1, 2, 1, 1]);
         // from hollow to seen, at once
         assert_eq!([after(white, 3, 9), after(white, 2, 1)], [6, 2]);
+    }
+
+    /// The evening of 2027-01-01: a white star flashed for a while, and no chase came of it until the last time.
+    #[test]
+    fn a_star_flashes_before_there_is_a_chase() {
+        let white = 0x875A_01C9;
+        let mut heat = Heat::new();
+        let mut after = |count, active, phase, blink| {
+            heat.notes = Notes { colour: white, count, active, phase, blink, ..Notes::NONE };
+            heat.judge();
+            heat.drawn
+        };
+        assert_eq!([after(0, 1, 0, 1), after(0, 0, 0, 1), after(0, 1, 0, 1), after(1, 1, 2, 0), after(2, 1, 2, 0)], [7, 0, 7, 2, 2]);
+        // without the word that it flashes nothing is made of it
+        assert_eq!(Notes { colour: white, count: 0, active: 1, phase: 0, blink: 0, ..Notes::NONE }.screen(true), -1);
+        // and it is no chase
+        assert_eq!(drawn_alert(0, 7, 0), 0);
     }
 
     /// What a log of the game said on 2026-12-27, four searches: stars, unseen, evasion, heat, held, chase, reported,
