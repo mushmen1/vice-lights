@@ -1,5 +1,5 @@
 //! The whole engine against a stand-in Home Assistant. Touches no real light.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -442,6 +442,15 @@ struct FakeHue {
     pressed: Arc<Mutex<bool>>,
     lights: Arc<Mutex<Vec<Value>>>,
     calls: Arc<Mutex<Vec<(Instant, String, Value)>>>,
+    /// So many changes are refused, as by a busy bridge.
+    busy: Arc<Mutex<u32>>,
+    /// The lamps are of another maker: they take nothing that fades, a brightness by itself turns them white, and they miss
+    /// so many of the next orders. The bridge believes all the same that they have it. What they really show, by light.
+    other: Arc<Mutex<Option<(u32, HashMap<String, Value>)>>>,
+    /// A scene the user has chosen for the first light, as the bridge tells it.
+    chosen: Arc<Mutex<Option<Value>>>,
+    /// A moving scene that plays on the first light, and what was asked of it.
+    scene: Arc<Mutex<Vec<Value>>>,
 }
 
 impl FakeHue {
@@ -456,11 +465,15 @@ impl FakeHue {
             pressed: Arc::default(),
             lights: Arc::new(Mutex::new(vec![light("a", "Go left", true), light("b", "Go right", false), white])),
             calls: Arc::default(),
+            busy: Arc::default(),
+            scene: Arc::default(),
+            other: Arc::default(),
+            chosen: Arc::default(),
         };
-        let (pressed, lights, calls) = (hue.pressed.clone(), hue.lights.clone(), hue.calls.clone());
+        let (pressed, lights, calls, busy, scene, other, chosen) = (hue.pressed.clone(), hue.lights.clone(), hue.calls.clone(), hue.busy.clone(), hue.scene.clone(), hue.other.clone(), hue.chosen.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (pressed, lights, calls) = (pressed.clone(), lights.clone(), calls.clone());
+                let (pressed, lights, calls, busy, scene, other, chosen) = (pressed.clone(), lights.clone(), calls.clone(), busy.clone(), scene.clone(), other.clone(), chosen.clone());
                 std::thread::spawn(move || {
                     let mut reader = BufReader::new(stream.try_clone().unwrap());
                     loop {
@@ -490,9 +503,30 @@ impl FakeHue {
                             _ if key != "the-key" => (403, json!({"errors": [{"description": "unauthorized"}]})),
                             ("GET", "/clip/v2/resource/light") => (200, json!({"data": *lock(&lights)})),
                             ("GET", "/clip/v2/resource/room") => (200, json!({"data": [{"metadata": {"name": "Office"}, "children": [{"rid": "dev-a"}, {"rid": "dev-b"}]}]})),
+                            ("GET", "/clip/v2/resource/scene") if lock(&other).is_some() => (200, json!({"data": lock(&chosen).iter().collect::<Vec<_>>()})),
+                            ("GET", "/clip/v2/resource/scene") => (200, json!({"data": [{"id": "sea", "status": {"active": "dynamic_palette"}, "actions": [{"target": {"rid": "a"}}]}]})),
+                            ("GET", p) if p.starts_with("/clip/v2/resource/device/") => {
+                                let maker = if lock(&other).is_some() { "Other" } else { "Signify Netherlands B.V." };
+                                (200, json!({"data": [{"product_data": {"manufacturer_name": maker, "model_id": "M1", "product_name": "Lamp"}}]}))
+                            }
+                            ("PUT", "/clip/v2/resource/scene/sea") => {
+                                lock(&scene).push(body);
+                                (200, json!({"data": [], "errors": []}))
+                            }
+                            ("PUT", _) if *lock(&busy) > 0 => {
+                                *lock(&busy) -= 1;
+                                (429, json!({}))
+                            }
                             ("GET", _) => (200, json!({"data": lock(&lights).iter().filter(|l| Some(l["id"].as_str().unwrap()) == id).collect::<Vec<_>>()})),
                             _ => {
                                 lock(&calls).push((Instant::now(), id.unwrap().into(), body.clone()));
+                                if let Some((misses, shown)) = &mut *lock(&other) {
+                                    if *misses > 0 {
+                                        *misses -= 1;
+                                    } else if body["dynamics"]["duration"] == 0 && body["on"]["on"] != false {
+                                        shown.insert(id.unwrap().into(), body.get("color").or(body.get("color_temperature")).cloned().unwrap_or("white".into()));
+                                    }
+                                }
                                 let mut all = lock(&lights);
                                 let light = all.iter_mut().find(|l| Some(l["id"].as_str().unwrap()) == id).unwrap();
                                 for part in ["on", "dimming", "color"] {
@@ -549,7 +583,7 @@ fn a_hue_bridge_is_set_up_plays_and_gets_its_lights_back() {
     assert!(wait(6, || lock(&bridge.lights)[0]["effects"]["status"] == "fire")); // the lamp's own
     engine.tell(Command::Test(String::new()));
     assert!(wait(8, || !room::left_behind(&s.store)));
-    assert_eq!(*lock(&bridge.lights), before);
+    assert!(wait(6, || *lock(&bridge.lights) == before)); // the one that was off gets its colour once it is off
     assert!(lock(&s.ha.calls).is_empty()); // Home Assistant is left alone
     // After a crash the file says what they were like
     engine.tell(Command::Test("police".into()));
@@ -560,8 +594,109 @@ fn a_hue_bridge_is_set_up_plays_and_gets_its_lights_back() {
     std::fs::write(s.folder.join("room-active-hue"), active).unwrap();
     std::fs::write(s.folder.join("hue-before.json"), kept).unwrap();
     room::recover(s.store.clone());
+    assert!(!room::left_behind(&s.store) && room::unsettled(&s.store) && lock(&bridge.lights)[1]["on"]["on"] == false);
+    room::settle(&s.store, 1, &|| false); // as ViceLights.exe does it after the game
     assert_eq!(*lock(&bridge.lights), before);
-    assert!(!room::left_behind(&s.store) && !s.folder.join("hue-before.json").exists());
+    assert!(!room::unsettled(&s.store) && !s.folder.join("hue-before.json").exists());
+}
+
+/// However often the lamps are taken and given back, they become what they were before the first time. Between the
+/// times they fade, and would be remembered half way: after a pause of the game, or one test after the other.
+#[test]
+fn the_lamps_are_remembered_once_and_put_back_until_they_are() {
+    let s = Setup::new("once");
+    let bridge = paired(&s);
+    lock(&bridge.lights)[0]["dynamics"] = json!({"status": "dynamic_palette"}); // one plays a moving scene
+    lock(&bridge.lights)[0]["color"] = json!({"xy": {"x": 0.15, "y": 0.2}});
+    let before = lock(&bridge.lights).clone();
+    let engine = s.engine(false, || None);
+    let play = |refused: u32| {
+        let calls = lock(&bridge.calls).len();
+        engine.tell(Command::Test("police".into()));
+        assert!(wait(6, || lock(&bridge.calls).len() >= calls + 4));
+        *lock(&bridge.busy) = refused;
+        engine.tell(Command::Test(String::new()));
+    };
+    play(0);
+    assert!(wait(4, || !room::left_behind(&s.store)));
+    for light in &mut lock(&bridge.lights)[..2] {
+        light["color"] = json!({"xy": {"x": 0.6, "y": 0.3}}); // half way
+        light["on"] = json!({"on": true});
+    }
+    play(3); // and the bridge is busy when they are to go back
+    assert!(wait(20, || *lock(&bridge.busy) == 0 && !room::left_behind(&s.store)));
+    assert!(wait(6, || *lock(&bridge.lights) == before));
+    assert!(wait(3, || *lock(&bridge.scene) == [json!({"recall": {"action": "dynamic_palette"}})]), "{:?}", lock(&bridge.scene));
+    let log = std::fs::read_to_string(s.folder.join("Lamps.log")).unwrap();
+    assert_eq!(log.matches(" was {").count(), 2, "{log}");
+    assert!(log.contains("could not be put back, try 1") && log.contains(" is now {") && !log.contains("the-key"));
+    drop(engine);
+}
+
+/// The bridge says that all went well, and the lamp keeps the colour of the test.
+#[test]
+fn lamps_of_other_makers_get_their_colour_back_too() {
+    let s = Setup::new("other-maker");
+    let bridge = paired(&s);
+    *lock(&bridge.other) = Some((0, HashMap::new()));
+    let before = lock(&bridge.lights).clone();
+    let engine = s.engine(false, || None);
+    engine.tell(Command::Test("police".into()));
+    assert!(wait(6, || lock(&bridge.other).as_ref().unwrap().1.get("a").is_some_and(|c| *c != before[0]["color"])));
+    let shows = || lock(&bridge.other).as_ref().unwrap().1["a"].clone();
+    std::thread::sleep(Duration::from_millis(500));
+    lock(&bridge.other).as_mut().unwrap().0 = 200; // so busy are they
+    engine.tell(Command::Test(String::new()));
+    assert!(wait(4, || !room::left_behind(&s.store)));
+    std::thread::sleep(Duration::from_secs(4)); // the first time and the next are lost
+    assert!(shows() != before[0]["color"]);
+    lock(&bridge.other).as_mut().unwrap().0 = 0;
+    assert!(wait(6, || shows() == before[0]["color"] && *lock(&bridge.lights) == before));
+    assert!(wait(8, || !room::unsettled(&s.store)));
+    let calls = lock(&bridge.calls).len();
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(lock(&bridge.calls).len(), calls); // and then it is over
+    drop(engine);
+}
+
+/// The bridge tells an old colour of a lamp of another maker. What the user sees are the colours of the scene that is on,
+/// or was, as bright as the bridge says; but a colour chosen after the scene counts.
+#[test]
+fn lamps_of_other_makers_go_back_to_their_scene() {
+    let s = Setup::new("scene");
+    let bridge = paired(&s);
+    *lock(&bridge.other) = Some((0, HashMap::new()));
+    let scene = |active: &str| json!({"id": "c", "metadata": {"name": "Concentrate"}, "status": {"active": active, "last_recall": "2027-01-01T21:00:00.000Z"},
+        "actions": [{"target": {"rid": "a", "rtype": "light"}, "action": {"on": {"on": true}, "dimming": {"brightness": 100.0}, "color_temperature": {"mirek": 233}}}]});
+    *lock(&bridge.chosen) = Some(scene("static"));
+    let play = |want: Value, level: f64| {
+        let engine = s.engine(false, || None); // each time another start of the program
+        assert!(wait(3, || engine.drives()));
+        engine.tell(Command::Test("police".into()));
+        assert!(wait(6, || room::left_behind(&s.store) && lock(&bridge.other).as_ref().unwrap().1.get("a").is_some_and(|c| c["xy"]["x"] == 0.6401))); // red
+        engine.tell(Command::Test(String::new()));
+        assert!(wait(6, || lock(&bridge.other).as_ref().unwrap().1["a"] == want), "{want} {}", std::fs::read_to_string(s.folder.join("Lamps.log")).unwrap());
+        assert!(wait(3, || lock(&bridge.lights)[0]["dimming"]["brightness"] == level && room::unsettled(&s.store)));
+        assert!(wait(14, || !room::unsettled(&s.store)));
+        assert!(lock(&bridge.lights)[0]["dimming"]["brightness"] == level && lock(&bridge.other).as_ref().unwrap().1["a"] == want);
+    };
+    let white = json!({"mirek": 233});
+    play(white.clone(), 42.0); // dimmed by the user: the scene is still on, and wants 100
+    lock(&bridge.lights)[0]["dimming"] = json!({"brightness": 15.0}); // and more
+    lock(&bridge.lights)[0]["color_temperature"] = json!({"mirek": 233, "mirek_valid": true});
+    *lock(&bridge.chosen) = Some(scene("inactive"));
+    play(white, 15.0);
+    let green = json!({"xy": {"x": 0.2, "y": 0.7}}); // and then takes another colour
+    lock(&bridge.lights)[0]["color"] = green.clone();
+    lock(&bridge.lights)[0]["color_temperature"] = json!({"mirek": null, "mirek_valid": false});
+    play(green, 15.0);
+    // Back to the scene, and after the test the lamp tells the last colour of it: only dimmed since, it is still the scene
+    *lock(&bridge.chosen) = Some(scene("static"));
+    play(json!({"mirek": 233}), 15.0);
+    *lock(&bridge.chosen) = Some(scene("inactive"));
+    lock(&bridge.lights)[0]["dimming"] = json!({"brightness": 17.0});
+    assert_eq!(lock(&bridge.lights)[0]["color"]["xy"]["x"], 0.6401); // the red of the police
+    play(json!({"mirek": 233}), 17.0);
 }
 
 /// Whoever disconnects while the lamps play gets them back first; what an older version left behind is dropped.
@@ -588,7 +723,7 @@ fn signing_out_gives_the_lights_back_and_leaves_nothing() {
     engine.tell(Command::Test("police".into()));
     assert!(wait(6, || lock(&bridge.calls).len() >= 4) && room::left_behind(&s.store));
     post("hue_forget");
-    assert_eq!(*lock(&bridge.lights), before);
+    assert!(lock(&bridge.lights).iter().zip(&before).all(|(now, was)| now["on"] == was["on"]) && lock(&bridge.lights)[0] == before[0]);
     assert!(!room::left_behind(&s.store) && !s.folder.join("hue-before.json").exists());
     assert!(wait(5, || engine.drives()), "the rest goes on");
     // The same with Home Assistant

@@ -321,7 +321,10 @@ impl Page {
                     return Err("Unknown light.".into());
                 }
                 let bridge = self.bridge();
-                self.spawn(move |_| drop(bridge.blink(&light)));
+                self.spawn(move |page| {
+                    let _ = bridge.blink(&light);
+                    room::blinked(&page.store, &light);
+                });
             }
             _ => return Err("Unknown action.".into()),
         }
