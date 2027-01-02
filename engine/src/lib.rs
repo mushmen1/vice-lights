@@ -11,6 +11,7 @@ pub mod hue;
 pub mod icue;
 pub mod machine;
 pub mod openrgb;
+pub mod pause;
 pub mod rig;
 pub mod room;
 pub mod run;

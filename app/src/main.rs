@@ -20,7 +20,7 @@ use vice_lights_engine::config::{self, Store, own_folder};
 use vice_lights_engine::ha::Account;
 use vice_lights_engine::run::{Engine, Names, Options};
 use vice_lights_engine::web::Page;
-use vice_lights_engine::{room, tools};
+use vice_lights_engine::{pause, room, tools};
 use vice_lights_engine::win::Claim;
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
@@ -132,6 +132,7 @@ fn after(id: u32) {
     std::thread::sleep(Duration::from_secs(2));
     let names = Names::default();
     if !Claim::held(&names.game) && !Claim::held(&names.lights) {
+        pause::resume(&store.folder); // the game ended before it could
         tools::reopen(&store.folder);
     }
 }

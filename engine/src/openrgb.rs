@@ -269,21 +269,21 @@ impl Drop for OpenRgb {
     }
 }
 
-struct Reader<'a>(&'a [u8]);
+pub(crate) struct Reader<'a>(pub(crate) &'a [u8]);
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let (part, rest) = self.0.split_at_checked(n)?;
         self.0 = rest;
         Some(part)
     }
-    fn short(&mut self) -> Option<usize> {
+    pub(crate) fn short(&mut self) -> Option<usize> {
         Some(u16::from_le_bytes(self.take(2)?.try_into().ok()?).into())
     }
-    fn long(&mut self) -> Option<usize> {
+    pub(crate) fn long(&mut self) -> Option<usize> {
         Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?) as usize)
     }
-    fn text(&mut self) -> Option<String> {
+    pub(crate) fn text(&mut self) -> Option<String> {
         let n = self.short()?;
         let bytes = self.take(n)?;
         Some(String::from_utf8_lossy(bytes.split(|b| *b == 0).next()?).into())

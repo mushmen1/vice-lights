@@ -630,3 +630,73 @@ fn only_one_way_to_the_room_is_used_at_a_time() {
     std::thread::sleep(Duration::from_millis(1000));
     assert_eq!(lock(&bridge.calls).len(), hue);
 }
+
+/// OpenRGB with one strip and its Effects Plugin, which plays "Rain". Notes what it is told to stop and start.
+fn openrgb() -> (u16, Arc<Mutex<(bool, Vec<&'static str>)>>) {
+    let (listener, state) = (TcpListener::bind("127.0.0.1:0").unwrap(), Arc::new(Mutex::new((true, vec![]))));
+    let (port, shared) = (listener.local_addr().unwrap().port(), state.clone());
+    let text = |s: &str| [&(s.len() as u16 + 1).to_le_bytes()[..], s.as_bytes(), &[0]].concat();
+    let longs = |n: &[u32]| n.iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<_>>();
+    let strip = [
+        longs(&[0, 4]), ["Strip", "", "", "", ""].map(text).concat(), vec![1, 0], longs(&[0]), text("Direct"), longs(&[0; 9]), vec![0, 0], // one mode
+        vec![1, 0], text("Zone"), longs(&[1, 2, 2, 2]), vec![0, 0], // one zone of two lights
+        vec![2, 0], text("a"), longs(&[0]), text("b"), longs(&[1]), vec![2, 0], vec![7; 8],
+    ].concat();
+    let plugins = [vec![1, 0], ["OpenRGB Effects Plugin", "", "1"].map(text).concat(), longs(&[0, 2])].concat();
+    std::thread::spawn(move || for c in listener.incoming() {
+        let (mut c, state, strip, plugins) = (c.unwrap(), shared.clone(), strip.clone(), plugins.clone());
+        std::thread::spawn(move || {
+            let mut h = [0; 16];
+            while c.read_exact(&mut h).is_ok() {
+                let n = |i: usize| u32::from_le_bytes(h[i..i + 4].try_into().unwrap());
+                let mut data = vec![0; n(12) as usize];
+                c.read_exact(&mut data).unwrap();
+                let body = match n(8) {
+                    0 => longs(&[1]),
+                    1 => strip.clone(),
+                    40 => longs(&[5]),
+                    200 => [longs(&[plugins.len() as u32 + 4]), plugins.clone()].concat(),
+                    201 if data[0] == 0 => [vec![0; 4], vec![1, 0], text("Rain"), text(""), vec![u8::from(lock(&state).0), 0, 0, 0, 0]].concat(),
+                    201 => {
+                        let mut state = lock(&state);
+                        state.0 = data[0] == 20;
+                        state.1.push(if data[0] == 20 { "start" } else { "stop" });
+                        continue;
+                    }
+                    _ => continue,
+                };
+                let _ = c.write_all(&[b"ORGB".to_vec(), longs(&[0, n(8), body.len() as u32]), body].concat());
+            }
+        });
+    });
+    (port, state)
+}
+
+#[test]
+fn the_effects_of_openrgb_rest_until_the_last_of_us_ends() {
+    let s = Setup::new("rest");
+    let (port, state) = openrgb();
+    s.store.update(&json!({"openrgb_exe": "none", "devices": {"icue": false, "dualsense": false, "openrgb": true, "openrgb_port": port}})).unwrap();
+    let engine = |plugin: bool| Engine::start(s.store.clone(), s.account.clone(), Options { game: Box::new(move || plugin.then_some(Game::NOON)), plugin, pc_lights: true, names: s.names() });
+    let told = || lock(&state).1.clone();
+    let page = engine(false);
+    assert!(wait(8, || told() == ["stop"]), "{:?} {}", page.notes(), page.report());
+    // The game takes over: they rest on
+    let plugin = engine(true);
+    assert!(wait(8, || plugin.drives() && plugin.report()["devices"]["controlled"][0]["name"] == "Strip"));
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(told(), ["stop"]);
+    // It ends, and the open settings program has the lights again
+    plugin.leave();
+    assert_eq!(told(), ["stop", "start"], "before the game is gone");
+    drop(plugin);
+    assert!(wait(10, || told() == ["stop", "start", "stop"]));
+    // Switched off, they play at once, and are left alone
+    s.store.update(&json!({"devices": {"openrgb_effects": false}})).unwrap();
+    assert!(wait(5, || told().len() == 4 && lock(&state).0));
+    std::thread::sleep(Duration::from_millis(1500));
+    s.store.update(&json!({"devices": {"openrgb_effects": true}})).unwrap();
+    assert!(wait(8, || told().len() == 5));
+    page.stop();
+    assert!(lock(&state).0 && told().len() == 6 && !vice_lights_engine::pause::waiting(&s.folder));
+}
