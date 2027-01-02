@@ -77,8 +77,11 @@ impl Show {
             return dark(if fx.enabled { "waiting" } else { "off" });
         };
         let name = self.alerts.update(game, now, fx);
-        if !fx.enabled || game.paused {
+        if !fx.enabled {
             return dark("off");
+        }
+        if game.paused {
+            return self.resting(now, game, fx, leds);
         }
         let follow = effects::radio_wanted(game, fx);
         let listen = follow || effects::sound_wanted(game, fx);
@@ -136,6 +139,16 @@ impl Show {
         }
         let name = if dancing.is_some() && name == "normal" { "music".into() } else { name };
         Frame { name, looks: Some(looks), colors, listen, watch }
+    }
+
+    /// While the game is paused, its map is open as well: what always shows here while nothing happens, the sky or the lamps
+    /// of the building and the weather. No music, no radio, no police, no flashes. Where nothing is chosen for that, the
+    /// lights are their own.
+    fn resting(&self, now: f64, game: &Game, fx: &Settings, leds: &Leds) -> Frame {
+        let quiet = Game { hour: game.hour, minute: game.minute, rain: game.rain, snow: game.snow, interior: game.interior, ..Game::NOON };
+        let calm = Settings { lightning: false, ambilight: false, sound: false, star_keys: false, ..fx.clone() };
+        let frame = Self::default().frame(now, Some(&quiet), &calm, leds, None, None);
+        Frame { name: "paused".into(), looks: frame.looks.filter(|looks| *looks != Looks::default()), listen: false, watch: false, ..frame }
     }
 
     /// The bass, the mids and the treble as the effects of the clubs have them, for the log.

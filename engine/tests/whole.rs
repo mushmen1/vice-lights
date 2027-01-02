@@ -348,7 +348,7 @@ fn follows_the_game_and_the_settings_program_steps_back() {
     std::thread::sleep(Duration::from_millis(300));
     assert!(second.report().is_null() && second.notes().iter().any(|n| n.contains("another copy")));
     *lock(&game) = Some(Game { paused: true, wanted: 3, ..Game::NOON });
-    assert!(wait(3, || effect(&plugin) == "off" && plugin.report()["status"]["paused"] == true));
+    assert!(wait(3, || effect(&plugin) == "paused" && plugin.report()["status"]["paused"] == true));
     // What is changed in the game, which has settings of its own from the same file, reaches the open program too
     Store::open(s.folder.clone(), vec![]).update(&json!({"effects": {"police": false}})).unwrap();
     assert!(wait(3, || s.store.get()["effects"]["police"] == false));

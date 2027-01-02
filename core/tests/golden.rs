@@ -118,6 +118,11 @@ fn shows_what_the_first_version_showed() {
                     if let Some(want) = lines.next_if(|l| l.starts_with(&format!("O {i} "))) {
                         let w: Vec<&str> = want.split('|').collect();
                         let at = format!("{play}, frame {i}, {game:?}, {fx:?}");
+                        if f.name == "paused" {
+                            assert_eq!(w[1], "off", "{at}"); // it went out in a pause
+                            i += 1;
+                            continue;
+                        }
                         assert_eq!(f.name, w[1], "{at}");
                         assert!(w[0].ends_with(&format!(" {}{}", f.listen as u8, f.watch as u8)), "{at}: {}", w[0]);
                         let hex: String = f.colors.iter().flatten().map(|v| format!("{v:02x}")).collect();
@@ -1758,4 +1763,27 @@ fn every_club_has_an_effect_of_its_own() {
     assert!(fx.set("sound_indoors_at", "pc") && fx.set("interior_at", ""));
     let colors = show(&fx, &Game::in_venue(0)).colors;
     assert!(colors[..132].iter().all(|c| c[3] == 0) && colors[132..].iter().any(|c| c[..3].iter().any(|v| *v > 100)));
+}
+
+/// The game is paused, its map is open too: what shows while nothing happens, whatever happened a moment before.
+#[test]
+fn a_pause_shows_what_shows_when_nothing_happens() {
+    let (mut fx, leds) = (Settings::default(), keyboard());
+    everywhere(&mut fx);
+    (fx.sky, fx.interior, fx.neon) = (true, true, false);
+    let drive = Game { wanted: 4, health: 10, vehicle: true, speed: 90, siren: true, hour: 9, rain: 90, ..Game::NOON };
+    let frame = |game: Game, fx: &Settings| Show::default().frame(50.0, Some(&game), fx, &leds, None, None);
+    let calm = Settings { lightning: false, star_keys: false, ..fx.clone() };
+    for (now, quiet) in [(drive, Game { hour: 9, rain: 90, ..Game::NOON }), (Game { interior: 4, ..drive }, Game { interior: 4, hour: 9, rain: 90, ..Game::NOON })] {
+        let (paused, usual) = (frame(Game { paused: true, ..now }, &fx), frame(quiet, &calm));
+        assert!(paused.colors == usual.colors && paused.looks == usual.looks && paused.looks.is_some() && !paused.listen);
+        assert!(paused.colors.iter().any(|c| c[3] > 0) && paused.colors != frame(now, &fx).colors);
+        assert_eq!(paused.name, "paused");
+    }
+    // Nothing chosen for that: all lights are their own. Nor when everything is switched off
+    (fx.sky, fx.interior, fx.rain) = (false, false, false);
+    for fx in [fx.clone(), Settings { enabled: false, sky: true, ..fx }] {
+        let paused = frame(Game { paused: true, ..drive }, &fx);
+        assert!(paused.looks.is_none() && paused.colors.iter().all(|c| c[3] == 0));
+    }
 }
