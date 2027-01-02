@@ -90,6 +90,12 @@ const WANTED_INFO: u64 = 0x67F5_50CE_A206_9617;
 /// LAW::_GET_EVASION_STATE_FOR_PED: the figure, which of the chases, and whether one that is over counts.
 const EVASION: u64 = 0x336F_F3B1_61B9_577A;
 
+/// The condition of an engine in percent. This game has 1 for a new one and 0 for one that is gone, not 1000 as those
+/// before it: taken for that, every engine was at its end.
+fn condition(health: f32) -> i64 {
+    (health * 100.0).clamp(0.0, 100.0).round() as i64
+}
+
 /// An explosion within this many metres shows.
 const NEAR: f32 = 60.0;
 
@@ -413,9 +419,8 @@ impl Reader {
                 // a club has other music in another room
                 g.room = if g.interior > 0 { call(n.room, &ped).map_or(0, |r| i64::from(r[0] as u32)) } else { 0 };
                 if let Some([c, d]) = *seat {
-                    // 1000 when new, below 0 when it burns
                     let engine = call(n.engine, &[c, d]).map(|r| f32::from_bits(r[0] as u32)).filter(|v| v.is_finite());
-                    g.engine = engine.map_or(-1, |v| (v / 10.0).clamp(0.0, 100.0).round() as i64);
+                    g.engine = engine.map_or(-1, condition);
                     g.height = float(n.height, &[c, d, 0], 1.0);
                 }
             }
@@ -530,6 +535,13 @@ pub mod tests {
 
     /// The loading screen has a figure of its own. It was read for ever: no shots, no explosions, and red light once
     /// it was gone.
+    /// VISE's own scripts and a mod that reads the game's code say the same: 1 is a new one.
+    #[test]
+    fn a_new_engine_is_whole() {
+        assert_eq!([1.0, 0.794, 0.4, 0.05, 0.0].map(condition), [100, 79, 40, 5, 0]);
+        assert_eq!([-4000.0, 1.2].map(condition), [0, 100]);
+    }
+
     #[test]
     fn the_figure_of_the_loading_screen_is_forgotten() {
         let host = host();
