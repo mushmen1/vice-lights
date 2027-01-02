@@ -35,7 +35,10 @@ Use only the PC, only the room, or both.
 - **Songs:** a soft wave when a new one starts, and F7 to F12 show how far it is
 - **Your own touch:** how much bass, voices and treble count, how fast the pictures move and how bright they are, for all stations or for one
 - **Clubs:** the lights follow the music of six clubs of the game itself, without shots, voices or other programs, and the sound in the places you add
+- **Club effects:** five for each of nine places, such as a vault door, a mirror ball or money rain, where bass, mids and treble each move a part. Six ways for the lamps of the room, and a brightness of its own for each light
 - **"Busted":** an effect of its own when you are arrested
+- **Thresholds** for low health, the speedometer and engine damage
+- **OpenRGB's own effects** stop while the mod has the lights, and play again afterwards
 - **French** in the settings and in the menu in the game
 
 The whole list, with what was tested, is in the [changelog](CHANGELOG.md).
@@ -178,11 +181,12 @@ Take the mod alone if you use a mod manager. Take the program as well if you wan
 - **End** opens the menu, by keyboard, mouse or controller. You can choose another key
 - **Ambilight** is switched on and off here
 - The page **Music** sets what each light shows while the radio plays
+- The page **Clubs** sets the effect of each club, the lamps and the brightness there
 - The page **Stations** sets how the stations move and how bright they are, all together or one by one
 
 ## Good to know
 
-- Your lamps go back to how they were when you stop playing, and while the pause menu is open
+- Your lamps go back to how they were when you stop playing. While the game is paused or its map is open, all lights show what shows when nothing happens
 - **No flashes** swaps every flash for a slow fade or nothing at all
 - Contains no game files and changes none. It reads from the game's memory and writes there in one case only: "Music only" lets the sound of the radio and of the clubs pass through the mod, to copy it
 - No account, no telemetry. Sound and screen are never recorded

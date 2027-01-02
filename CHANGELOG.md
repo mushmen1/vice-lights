@@ -1,6 +1,6 @@
 # Changelog
 
-## Unofficial variant v90, based on 0.9.35
+## Unofficial variant v108, based on 0.9.35
 
 Everything that is different from the original. Made for GTA VI build 1.0.2.1, on Darner with VISE.
 
@@ -28,15 +28,25 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 - "Balanced radio equalizer": the mids and the treble reach the top as well. Off, the bass leads.
 
 **Music and clubs**
-- Each light shows what you choose while the radio plays: the station, the music as bars or brightness, or nothing. On the settings page and on a page "Music" of the menu in the game.
+- Each light shows what you choose while the radio plays: the station, its colours without any movement, the music as bars or brightness, or nothing. On the settings page and on a page "Music" of the menu in the game.
 - Six clubs are known: NINE1NINE, The Vault, Jack of Hearts, Delights Cabaret, The Rusty Anchor and VYB, with places of their own for the equalizer.
 - With "Music only" the lights follow the music of the club itself. The game gives every club a hidden station, and the mod takes the sound of that one: no engines, shots or voices, no other club next door, and no other program of the PC.
 - In The Vault each floor has its music. Upstairs the cheers of the crowd and the smoke machines come under the same number as the music; the lights stay with the music.
 - The terrace of NINE1NINE belongs to the club, though it is outdoors for the game. The recording studio over the Jack of Hearts has its own song. In The Rusty Anchor the lights go on with the jukebox.
 - When a song goes over into the next the lights follow the louder one.
+- When a club's own music stays silent for three seconds, the lights follow the mix that plays in its place.
+- Every club has effects of its own, five for each of nine places: NINE1NINE and its terrace, both floors of The Vault, Jack of Hearts and its studio, Delights Cabaret, The Rusty Anchor and VYB. The bass, the mids and the treble each have a part, on the keyboard, the mouse and the other lights of the PC. The equalizer stays as a choice.
+- "Room lamps in clubs": six ways for the lamps to follow the music, for any number of lamps. All alike in the colour of the loudest part, shared out, ping-pong, blended, round the room, or the original equalizer.
+- "Brightness in clubs": one for each of the keyboard, the mouse, the other PC lights, the ceiling, the sides and the floor. It changes nothing outside the clubs, and alerts keep theirs.
 - "Balanced club equalizer": the mids and the treble reach the top as well. Off, the bass leads.
-- "Set as club", on the page "Music" of the menu in the game: go into a bar the mod does not know and switch it on, and the lights follow the music there from then on.
-- "Equalizer gain", 50 to 200 percent: how high the bars of the music go.
+- "Set as club", on the page "Clubs" of the menu in the game: go into a bar the mod does not know and switch it on, and the lights follow the music there from then on.
+- "Music gain", 50 to 200 percent: how strongly the lights follow the music, for the equalizer and the effects of the clubs.
+
+**Thresholds**
+- Three can be set under their effects, on the settings page and in the menu: the health below which the red heartbeat starts (10 to 60 %), the speed at which the speedometer is full (80 to 400 km/h), and the condition of the engine below which its light shows (10 to 100 %).
+
+**OpenRGB**
+- "Pause the effects of OpenRGB": with an effect of its Effects Plugin running, both write to the same lights and they flicker. The effects stop when the game or the settings program opens, and play again when it ends, also after a crash. A list of effects that is not saved is left alone, and a line says what to do.
 
 **Language and menu**
 - French, on the settings page and in the menu in the game.
@@ -45,6 +55,8 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 ### Changed
 
+- While the game is paused or its map is open the lights show "normal", which is what shows when nothing happens. Before, the lamps of the room went back to how they were.
+- A star that flashes on the screen before there is a chase flashes on F1 as well. The rest of the lights wait for the chase.
 - Someone who installs this variant for the first time sees the station on the keyboard and the mouse, and the music on the other lights. Settings from before stay as they are.
 - The lights dance indoors only in the six clubs and in places added as a club. Before, any steady bass indoors would do, also at home.
 - "Music only" never listens to the whole PC in its place. If the sound of the game cannot be read, for example after an update of the game, the lights do not follow it, and the settings page and RadioCapture.log say so. Places added with "Set as club" are the exception: their music is not known, so all sounds count there.
@@ -57,6 +69,8 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 ### Fixed
 
+- The lamps of the room come back as they were when the game or the settings program ends, with their colour or scene and their brightness. They were remembered again while they still faded back, so half way, and what a busy Hue bridge refused was lost. Lamps of other makers at a Hue bridge get their colour and brightness at once and without fading. Moving scenes and effects of Hue play again.
+- "Engine damage" stays away from an engine in good condition. In this game its condition goes from 1 to 0 and was read as if it went from 1000, so every engine was taken for one at its end.
 - "Money" plays only for a gain, not after loading or a change of character.
 - The settings page fits a small window.
 - A controller with many sockets, such as a Nollie with 16 or 32, no longer makes the settings page wider than the window: at most eight sockets stand in a line.
@@ -67,22 +81,24 @@ Everything that is different from the original. Made for GTA VI build 1.0.2.1, o
 
 ### Log files
 
-- StarStates.log, RadioStations.log, RadioCapture.log and ClubMusic.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
+- StarStates.log, RadioStations.log, RadioCapture.log, ClubMusic.log and Lamps.log beside the mod help to find mistakes. They stay on your PC, and "Write logs" on the settings page switches them off.
 - RadioStations.log notes the stations, whether the radio is switched on and whether it plays, every song by its number and whether a wave went for it, and how long the lights take after you get into a vehicle.
 - RadioCapture.log has the time of day, and ends after 5000 lines. About clubs it notes something only indoors, or when something changes.
 - ClubMusic.log is about the six clubs only: the room, the height, which stations the game decodes there and how loud they are. No sound is recorded.
+- Lamps.log notes how each lamp of the room was before, what was sent to bring it back, and whether it came.
 
 ### Tested
 
-Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB.
+Devices: Razer Huntsman Elite keyboard and Razer Basilisk V3 mouse through Razer Chroma, and PC lights on a Nollie 16CH, as part of a group in OpenRGB. In the room two Tuya bulbs at a Philips Hue bridge.
 
 - **Seen in the game** (v41 to v48): 21 radio stations with the two colours each had then, not with the pictures yet, headphones, the five clubs, the stars on F1 to F6 with one and two stars, "Busted", the green wave, "Money" and the change of character.
 - **Seen in the game** (v61): the song on F7 to F12, the doors of The Safe Trap up to the alarm at the end, and the bars of the menu that can be clicked. On the settings page, the 16 sockets of a real Nollie 16CH.
 - **Seen in the game** (v65): a parked car with its radio switched on, where the lights waited nearly five seconds until it played, three minutes of radio with the engine off, the radio going out with the engine, about twenty changes of station, and the wave at a new song, after three advertisements that sent none. v66 has the same code for this, without the measurements that were in the log for it.
 - **Seen in the game** (v66): the light indoors over "Neon nights", and "Set as club".
 - **Seen in the game** (v83 to v89): the music of NINE1NINE with its terrace, The Vault on both floors, Jack of Hearts with its studio, Delights Cabaret and The Rusty Anchor with its jukebox; the equalizer with the radio, balanced and not; and a vehicle with its radio off. By the log 23 stations, each shown a tenth or two of a second after the change.
+- **Seen in the game** (v93 to v108): the effects of NINE1NINE with its terrace, The Vault, Jack of Hearts with its studio, Delights Cabaret and The Rusty Anchor, on the keyboard, the mouse and the PC; another effect chosen, all six ways for the lamps, the brightness in clubs, the equalizer in clubs balanced and not, and the police in a club. The stars, the green wave, "Busted" and "Wasted", shots, hits and explosions, low health, "Money", the change of character, the big jump, day and night, neon, water, rain and lightning. The stations with and without movement, and the radio switched off. The effects of OpenRGB 1.0rc1 that stop and come back. The two bulbs that come back to their scene at their brightness. Pause and map. The three thresholds.
 - **By the log of the game** (v58 to v61): the pictures of 23 stations, all of the wheel but the Mud Club, and of the five podcasts were switched on in turn, and the sound of all of them comes through. The game says how much of a song is left. The lights follow a tenth of a second or two after the radio is on or the station changes.
-- **Only in automatic tests so far:** what else is new since v49. That is what can be set for the stations, a room with many lamps, the pictures of the Mud Club and The Sniper of La Perle, and the first start. Also three stars and more, the bulbs of a room, "Equalizer gain", VYB, and the switch "Balanced club equalizer".
+- **Only in automatic tests so far:** VYB, a room with more than two lamps, the pictures of the Mud Club and The Sniper of La Perle, the first start, and the mix that stands in when a club's own music is silent.
 
 ### Known gaps
 

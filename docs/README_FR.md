@@ -35,7 +35,10 @@ Utilise seulement le PC, seulement la pièce, ou les deux.
 - **Chansons :** une vague douce quand une nouvelle commence, et F7 à F12 montrent où elle est rendue
 - **À ton goût :** combien comptent les basses, les voix et les aigus, la vitesse des images et leur luminosité, pour toutes les stations ou pour une seule
 - **Clubs :** les lumières suivent la vraie musique de six clubs du jeu, sans tirs, voix ni autres programmes, et le son des lieux que tu ajoutes
+- **Effets des clubs :** cinq pour chacun des neuf lieux, comme une porte de coffre, une boule disco ou une pluie de billets, où les basses, les médiums et les aigus font chacun bouger une partie. Six façons de suivre pour les lampes de la pièce, et une luminosité à part pour chaque lumière
 - **« Busted » :** un effet à lui quand tu te fais arrêter
+- **Seuils** réglables pour la santé critique, le compteur de vitesse et les dégâts du moteur
+- **Les effets propres à OpenRGB** s'arrêtent pendant que le mod a les lumières, et repartent ensuite
 - **Français** dans les réglages et dans le menu en jeu
 
 La liste complète, avec ce qui a été testé, est dans le [journal des changements](../CHANGELOG.md).
@@ -176,11 +179,12 @@ Dans la partie des effets, clique sur le bouton de test à côté d'un effet. Ch
 - **Fin** (End) ouvre le menu, au clavier, à la souris ou à la manette. Tu peux choisir une autre touche
 - L'**ambilight** s'allume et s'éteint ici
 - La page **Musique** règle ce que chaque lumière montre quand la radio joue
+- La page **Clubs** règle l'effet de chaque club, les lampes et la luminosité dans les clubs
 - La page **Stations** règle comment les stations bougent et leur luminosité, toutes ensemble ou une par une
 
 ## Bon à savoir
 
-- Tes lampes reviennent comme avant quand tu arrêtes de jouer, et pendant que le menu pause est ouvert
+- Tes lampes reviennent comme avant quand tu arrêtes de jouer. En pause ou sur la carte du jeu, toutes les lumières montrent ce qu'elles montrent quand rien ne se passe
 - L'option **sans flashs** remplace chaque flash par un fondu lent, ou par rien
 - Le mod ne contient aucun fichier du jeu et n'en change aucun. Il lit la mémoire du jeu et n'y écrit que dans un cas : « Musique seule » fait passer le son de la radio et des clubs par le mod, pour le copier
 - Pas de compte, pas de télémétrie. Le son et l'écran ne sont jamais enregistrés

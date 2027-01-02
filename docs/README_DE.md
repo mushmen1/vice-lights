@@ -35,7 +35,10 @@ Nimm nur den PC, nur den Raum oder beides.
 - **Songs:** eine sanfte Welle, wenn ein neuer beginnt, und F7 bis F12 zeigen, wie weit er ist
 - **Nach deinem Geschmack:** wie viel Bass, Stimmen und Höhen zählen, wie schnell sich die Bilder bewegen und wie hell sie sind, für alle Sender oder für einen
 - **Clubs:** Die Lichter folgen der Musik von sechs Clubs des Spiels selbst, ohne Schüsse, Stimmen oder andere Programme, und dem Ton an den Orten, die du hinzufügst
+- **Effekte in Clubs:** fünf für jeden von neun Orten, etwa eine Tresortür, eine Discokugel oder Geldregen, in denen Bass, Mitten und Höhen je einen Teil bewegen. Sechs Arten für die Lampen im Raum und eine eigene Helligkeit für jedes Licht
 - **„Busted“:** ein eigener Effekt, wenn du verhaftet wirst
+- **Schwellen** für wenig Gesundheit, den Tacho und den Motorschaden
+- **Die Effekte von OpenRGB selbst** pausieren, solange die Mod die Lichter hat, und laufen danach weiter
 - **Französisch** in den Einstellungen und im Menü im Spiel
 
 Die ganze Liste, auch was getestet wurde, steht im [Changelog](../CHANGELOG.md) (auf Englisch).
@@ -178,11 +181,12 @@ Nimm nur die Mod, wenn du einen Mod-Manager benutzt. Nimm das Programm dazu, wen
 - **Ende** öffnet das Menü, bedienbar mit Tastatur, Maus oder Controller. Die Taste kannst du ändern
 - **Ambilight** schaltest du hier ein und aus
 - Die Seite **Musik** legt fest, was jedes Licht zeigt, während das Radio läuft
+- Die Seite **Clubs** legt den Effekt jedes Clubs, die Lampen und die Helligkeit dort fest
 - Die Seite **Sender** legt fest, wie sich die Sender bewegen und wie hell sie sind, alle zusammen oder jeder für sich
 
 ## Gut zu wissen
 
-- Deine Lampen sind nach dem Spielen und im Pausenmenü wieder so wie vorher
+- Deine Lampen sind nach dem Spielen wieder so wie vorher. In der Pause und auf der Karte zeigen alle Lichter das, was zu sehen ist, wenn nichts passiert
 - **Ohne Blitze** ersetzt jeden Blitz durch langsames Überblenden oder lässt ihn weg
 - Enthält keine Spieldateien und ändert keine. Die Mod liest aus dem Speicher des Spiels und schreibt dort nur in einem Fall: „Nur Musik“ leitet den Ton des Radios und der Clubs durch die Mod, um ihn zu kopieren
 - Kein Konto, keine Telemetrie. Ton und Bild werden nie aufgenommen
