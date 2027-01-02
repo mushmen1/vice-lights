@@ -354,6 +354,7 @@ fn controller(data: &[u8]) -> Option<Controller> {
     let (mut places, mut zones) = (vec![], vec![]);
     for _ in 0..r.short()? {
         let zone = r.text()?;
+        let zone_name = zone.clone();
         r.take(4)?; // type
         let (least, most, count) = (r.long()?, r.long()?, r.long()?);
         if count > data.len() {
@@ -362,7 +363,15 @@ fn controller(data: &[u8]) -> Option<Controller> {
         zones.push(Zone { name: zone, leds: count, least, most });
         // along the strip, or where a keyboard's map has it
         let first = places.len();
-        places.extend((0..count).map(|i| (i as f64 / count.saturating_sub(1).max(1) as f64, 0.5)));
+        // the wheel and the logo of a mouse are one light each: one before, one behind the others
+        let name = zone_name.to_lowercase();
+        let y = match () {
+            () if !mouse || count != 1 => 0.5,
+            () if name.contains("wheel") => 0.2,
+            () if name.contains("logo") => 0.8,
+            () => 0.5,
+        };
+        places.extend((0..count).map(|i| (i as f64 / count.saturating_sub(1).max(1) as f64, y)));
         let size = r.short()?;
         if size > 0 {
             let mut map = Reader(r.take(size)?);

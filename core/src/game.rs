@@ -134,6 +134,28 @@ impl Game {
         by_name.or_else(|| self.near(VYB.0, VYB.1).then_some(5))
     }
 
+    /// Which place with effects of its own the player is in, by its number in `signature::VENUES`: a club, and apart from it
+    /// the terrace of NINE1NINE, the upper floor of The Vault and the studio over the Jack of Hearts.
+    pub fn venue(&self) -> Option<usize> {
+        Some(match self.club()? {
+            0 => usize::from(self.interior <= 0),
+            1 => 2 + usize::from(self.at.is_some_and(|at| at[2] >= VAULT_UPSTAIRS)),
+            2 => 4 + usize::from(self.in_studio()),
+            club => club + 3,
+        })
+    }
+
+    /// A night in that place, for trying out what it shows.
+    pub fn in_venue(venue: usize) -> Self {
+        let night = Self { hour: 23, interior: 1, ..Self::NOON };
+        match venue {
+            1 => Self { interior: 0, at: Some([-6_800, 4_800, 76]), ..night },
+            2 | 3 => Self { interior_name: CLUBS[1], at: Some([0, 0, if venue == 2 { 44 } else { 126 }]), ..night },
+            5 => Self { interior_name: CLUBS[2], room: STUDIO[0], ..night },
+            _ => Self { interior_name: CLUBS[[0, 0, 0, 0, 2, 2, 3, 4, 5][venue.min(8)]], ..night },
+        }
+    }
+
     /// What is to be heard in the club the player is in. None where it is not known: in one the player has named.
     pub fn club_music(&self) -> Option<Music> {
         let name = match self.club()? {

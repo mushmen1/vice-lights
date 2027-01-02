@@ -1,4 +1,5 @@
 //! The switches and numbers of the effects.
+use crate::signature::{Lamps, Signature};
 use crate::tune::Tunes;
 
 pub trait Value: Sized {
@@ -147,6 +148,26 @@ settings! {
     sound_radio: bool = true,
     /// In the clubs, see `game::CLUBS`.
     sound_indoors: bool = true,
+    /// What each of them shows: an effect of its own, see `signature`, or the equalizer.
+    club_nine1nine: Signature = Signature::new(0),
+    club_terrace: Signature = Signature::new(7),
+    club_vault: Signature = Signature::new(11),
+    club_vault_up: Signature = Signature::new(15),
+    club_jack: Signature = Signature::new(21),
+    club_studio: Signature = Signature::new(28),
+    club_delights: Signature = Signature::new(31),
+    club_anchor: Signature = Signature::new(36),
+    club_vyb: Signature = Signature::new(44),
+    /// How the lamps of the room share the music of a club.
+    club_lamps: Lamps = Lamps::Strongest,
+    /// Percent, of each light in a club and nowhere else: of its effect, or of the ambience where it shows none. Not of
+    /// what happens to the player.
+    club_bright_keyboard: f64 = 100.0,
+    club_bright_mouse: f64 = 100.0,
+    club_bright_pc: f64 = 100.0,
+    club_bright_sky: f64 = 100.0,
+    club_bright_lamps: f64 = 100.0,
+    club_bright_floor: f64 = 100.0,
     /// Lights that go with music listen to the radio itself, and elsewhere wait for a regular beat. Off: to all the PC plays.
     sound_music_only: bool = false,
     /// How high the bars go, in percent: 100 as they are measured.
@@ -208,6 +229,11 @@ settings! {
 }
 
 impl Settings {
+    /// What the place of this number shows, see `Game::venue`.
+    pub fn signature(&self, venue: usize) -> Signature {
+        [self.club_nine1nine, self.club_terrace, self.club_vault, self.club_vault_up, self.club_jack, self.club_studio, self.club_delights, self.club_anchor, self.club_vyb].get(venue).copied().unwrap_or_default()
+    }
+
     /// The same settings as the mouse or the keyboard sees them: `PC` stands where an effect was chosen for it.
     pub fn for_device(&self, own: Places) -> Self {
         let mut fx = self.clone();
@@ -217,6 +243,7 @@ impl Settings {
         ] {
             *at = at.as_pc(own);
         }
+        fx.club_bright_pc = if own == Places::MOUSE { fx.club_bright_mouse } else { fx.club_bright_keyboard };
         fx
     }
 
@@ -226,7 +253,7 @@ impl Settings {
         self.top_speed = self.top_speed.clamp(60.0, 400.0);
         self.sound_strength = self.sound_strength.clamp(50.0, 200.0);
         self.radio_wave = self.radio_wave.clamp(0.0, 100.0);
-        for percent in [&mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
+        for percent in [&mut self.club_bright_keyboard, &mut self.club_bright_mouse, &mut self.club_bright_pc, &mut self.club_bright_sky, &mut self.club_bright_lamps, &mut self.club_bright_floor, &mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
             *percent = percent.clamp(5.0, 100.0);
         }
     }

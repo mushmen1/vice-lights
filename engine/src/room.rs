@@ -6,7 +6,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use vice_lights_core::effects::{Look, Looks};
+use vice_lights_core::effects::{LAMPS, Look, Looks};
 
 use crate::audio::Switch;
 use crate::config::{PLACES, Store, texts};
@@ -42,7 +42,7 @@ pub trait Bridge: Send + Sync {
     fn blink(&self, light: &str) -> Result<(), String> {
         let lights = [light.to_string()];
         self.remember("test", &lights)?;
-        self.set(&lights, &Look { color: [255, 60, 160], level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None }, None, false)?;
+        self.set(&lights, &Look { color: [255, 60, 160], level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None, lamps: None }, None, false)?;
         std::thread::sleep(Duration::from_millis(1200));
         self.restore("test")
     }
@@ -69,7 +69,15 @@ fn differs(new: &Look, old: Option<&Look>) -> bool {
     if new.fire {
         return false; // the lamp plays it by itself
     }
-    new.shades != old.shades && new.shades.is_some() || new.color.iter().zip(old.color).any(|(a, b)| a.abs_diff(b) > 10) || (new.level - old.level).abs() > (old.level * 0.08).max(5.0)
+    let apart = |color: [u8; 3], level: f64, was: ([u8; 3], f64)| color.iter().zip(was.0).any(|(a, b)| a.abs_diff(b) > 10) || (level - was.1).abs() > (was.1 * 0.08).max(5.0);
+    if new.lamps.is_some() || old.lamps.is_some() {
+        // each lamp by itself
+        return (0..LAMPS).any(|n| {
+            let (new, old) = (new.lamp(n), old.lamp(n));
+            apart(new.color, new.level, (old.color, old.level))
+        });
+    }
+    new.shades != old.shades && new.shades.is_some() || apart(new.color, new.level, (old.color, old.level))
 }
 
 fn place(looks: &Looks, name: &str) -> Option<Look> {
@@ -314,8 +322,9 @@ impl Hand {
         // Those with the same colour go together
         let mut groups: Vec<(Look, Vec<String>)> = vec![];
         for (n, light) in lights.iter().enumerate() {
-            let own = Look { level: look.level * bright, ..look.lamp(n) };
-            match groups.iter_mut().find(|g| g.0.color == own.color) {
+            let own = look.lamp(n);
+            let own = Look { level: own.level * bright, ..own };
+            match groups.iter_mut().find(|g| (g.0.color, g.0.level) == (own.color, own.level)) {
                 Some(group) => group.1.push(light.clone()),
                 None => groups.push((own, vec![light.clone()])),
             }
@@ -391,7 +400,7 @@ mod tests {
 
     #[test]
     fn only_what_the_eye_notices_is_sent() {
-        let look = Look { color: [100, 100, 100], level: 100.0, seconds: 1.0, fire: false, flash: false, shades: None };
+        let look = Look { color: [100, 100, 100], level: 100.0, seconds: 1.0, fire: false, flash: false, shades: None, lamps: None };
         assert!(differs(&look, None));
         assert!(!differs(&Look { level: 107.0, color: [110, 100, 100], ..look }, Some(&look)));
         assert!(differs(&Look { level: 109.0, ..look }, Some(&look)) && differs(&Look { color: [111, 100, 100], ..look }, Some(&look)));
@@ -445,7 +454,7 @@ mod tests {
             let pause = hand.step(Some(Looks { left: Some(look), ..Looks::default() }), &flashes, 1.0, &status).unwrap();
             (std::mem::take(&mut *lock(&paper.0)), pause)
         };
-        let plain = Look { color: COLORS[1], level: 200.0, seconds: 1.0, fire: false, flash: false, shades: None };
+        let plain = Look { color: COLORS[1], level: 200.0, seconds: 1.0, fire: false, flash: false, shades: None, lamps: None };
         let names = |all: &[&str]| all.iter().map(|n| format!("light.{n}")).collect::<Vec<_>>();
         let (told, pause) = sent(Look { shades: Some((&COLORS, 1.0)), ..plain });
         assert_eq!(told, [(names(&["a", "d"]), COLORS[1]), (names(&["b"]), COLORS[2]), (names(&["c"]), COLORS[0])]);
@@ -453,6 +462,11 @@ mod tests {
         assert!(sent(Look { shades: Some((&COLORS, 1.0)), ..plain }).0.is_empty()); // nothing new
         assert_eq!(sent(Look { shades: Some((&COLORS, 2.0)), color: COLORS[2], ..plain }).0.len(), 3);
         assert_eq!(sent(plain).0, [(names(&["a", "b", "c", "d"]), COLORS[1])]);
+        // a colour and a level for each in turn: in the clubs. One that changes is enough to send
+        let turns = |level: f64| Look { lamps: Some(std::array::from_fn(|n| (COLORS[n % 2], if n % 2 == 1 { level } else { 200.0 }))), color: COLORS[0], ..plain };
+        assert_eq!(sent(turns(200.0)).0, [(names(&["a", "c"]), COLORS[0]), (names(&["b", "d"]), COLORS[1])]);
+        assert!(sent(turns(204.0)).0.is_empty());
+        assert_eq!((sent(turns(60.0)).0.len(), sent(plain).0.len(), sent(plain).0.len()), (2, 1, 0));
         let _ = std::fs::remove_dir_all(folder);
     }
 }

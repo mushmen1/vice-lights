@@ -708,7 +708,7 @@ impl Driver {
         }
         let dancing = frame.name == "music" || (frame.listen && vice_lights_core::effects::sound_on(&game.unwrap_or(Game::NONE), &fx, &levels, now));
         if options.plugin {
-            let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { "Equalizer" } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
+            let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { match vice_lights_core::effects::music_name(&game.unwrap_or(Game::NONE), &fx) { "music" => "Equalizer", effect => effect } } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
             self.announce(following, data["effects"]["announce"] != false);
         }
         let shows = vice_lights_core::effects::in_words(&frame.name, &game.unwrap_or(Game::NONE), &fx, &self.rig.leds, dancing);

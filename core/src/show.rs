@@ -3,12 +3,15 @@ use crate::effects::{self, Alerts, CLEAR, Director, Grid, Leds, Looks, Rgba};
 use crate::game::Game;
 use crate::paint;
 use crate::settings::{Places, Settings};
+use crate::signature::Hall;
 use crate::sound::Levels;
 
 #[derive(Default)]
 pub struct Show {
     alerts: Alerts,
     director: Director,
+    /// What the effects of the clubs hear.
+    hall: Hall,
 }
 
 impl Show {
@@ -56,6 +59,9 @@ impl Show {
         let dancing = levels.filter(|l| effects::sound_on(game, fx, l, now));
         let shown = dancing.map(|l| effects::equalized(game, fx, l));
         let dancing = shown.as_ref();
+        // an effect of a club has a part for each of the three, whatever the equalizer does
+        let club = levels.filter(|_| dancing.is_some() && effects::signature_at(game, fx).is_some()).map(|l| l.evened().times(fx.sound_strength / 100.0));
+        self.hall.hear(now, club.as_ref(), fx.calm);
         let watch = fx.ambilight && fx.ambilight_at != Places::NONE && dancing.is_none();
         let screen = screen.filter(|_| watch);
         let (looks, mut colors) = self.lights(now, game, fx, leds, dancing, screen);
@@ -78,14 +84,17 @@ impl Show {
     fn lights(&mut self, now: f64, game: &Game, fx: &Settings, leds: &Leds, dancing: Option<&Levels>, screen: Option<&Grid>) -> (Looks, Vec<Rgba>) {
         let pc = |at: Places| at.has(Places::PC);
         let base = match (dancing, screen) {
-            (Some(levels), _) if pc(effects::equalizer_at(game, fx)) => Some(effects::pc_sound(levels, leds, game, now)),
+            (Some(levels), _) if pc(effects::equalizer_at(game, fx)) => Some(match effects::signature_at(game, fx) {
+                Some(effect) => self.hall.lights(effect, leds),
+                None => effects::pc_sound(levels, leds, game, now),
+            }),
             (_, Some(screen)) if pc(fx.ambilight_at) => effects::pc_screen(screen, leds).map(|mut colors| {
                 effects::dim(&mut colors, fx.ambilight_brightness);
                 colors
             }),
             _ => None,
         };
-        let (looks, base) = self.director.look(&self.alerts, game, now, fx, leds, dancing, screen, base);
+        let (looks, base) = self.director.look(&self.alerts, game, now, fx, leds, dancing, screen, &self.hall, base);
         let mut colors = self.alerts.pc(now, leds, fx, base);
         effects::dim(&mut colors, fx.pc_brightness);
         if fx.gradient {
