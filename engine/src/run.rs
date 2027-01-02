@@ -286,7 +286,7 @@ struct Driver {
     account: Arc<Account>,
     listener: Listener,
     /// What was last written about a club, and when.
-    club: (i64, i64, bool, bool),
+    club: (i64, i64, bool, bool, &'static str),
     club_at: f64,
     /// Whether the radio is to be heard yet.
     gate: crate::radio::Gate,
@@ -370,7 +370,7 @@ impl Driver {
             room_way: way(&store.get()),
             account,
             listener: Listener::start(clock),
-            club: (0, 0, false, false), club_at: f64::NEG_INFINITY, gate: Default::default(),
+            club: (0, 0, false, false, ""), club_at: f64::NEG_INFINITY, gate: Default::default(),
             watcher: Watcher::start(),
             s, store, clock, show: Show::default(), rig: Rig::default(), usb: vec![], scan: None, devices: Value::Null, shown: vec![],
             play: None, dark: false, following: None, turning: None, again: false, tools: None, tool_problems: vec![], sweep: true, launched: HashMap::new(), alive_at: f64::NEG_INFINITY,
@@ -694,12 +694,13 @@ impl Driver {
         // Why the lights dance in a club or do not: a line when that changes, and indoors now and then
         if let Some(g) = game.filter(|g| options.plugin && !g.vehicle && !g.radio_on() && !g.paused) {
             let on = vice_lights_core::effects::sound_on(&g, &fx, &levels, now);
-            let state = (g.interior, g.interior_name, frame.listen, on);
+            let effect = vice_lights_core::effects::signature_at(&g, &fx).map_or("equalizer", |n| vice_lights_core::signature::EFFECTS[n].slug);
+            let state = (g.interior, g.interior_name, frame.listen, on, effect);
             if self.club != state || (g.interior > 0 || g.in_club()) && now - self.club_at > 15.0 {
                 (self.club, self.club_at) = (state, now);
                 crate::radio::note(&format!(
-                    "club, {now:.0} s: interior {} {:#018x}, chosen: {} on {}, listens: {}, music for {:.0} s, bass {:.2}, bands {:.2?}, loudest {:.4}, beat: {}, only music: {}, dances: {on}{}",
-                    g.interior, g.interior_name, fx.sound && fx.sound_indoors, data["effects"]["sound_indoors_at"], frame.listen, levels.music_for(now), levels.thump, levels.bands, levels.loudest(), levels.beating(now), fx.sound_music_only,
+                    "club, {now:.0} s: interior {} {:#018x}, chosen: {} on {}, listens: {}, music for {:.0} s, bass {:.2}, bands {:.2?}, loudest {:.4}, beat: {}, only music: {}, dances: {on}, shows: {effect} {:.2?}{}",
+                    g.interior, g.interior_name, fx.sound && fx.sound_indoors, data["effects"]["sound_indoors_at"], frame.listen, levels.music_for(now), levels.thump, levels.bands, levels.loudest(), levels.beating(now), fx.sound_music_only, self.show.in_club(),
                     match self.listener.problem() { p if p.is_empty() => p, p => format!(", problem: {p}") },
                 ));
             }
@@ -724,7 +725,7 @@ impl Driver {
         }
         let dancing = frame.name == "music" || (frame.listen && vice_lights_core::effects::sound_on(&game.unwrap_or(Game::NONE), &fx, &levels, now));
         if options.plugin {
-            let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { "Equalizer" } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
+            let following = (alive && fx.enabled && !paused && self.play.is_none()).then(|| if dancing { match vice_lights_core::effects::music_name(&game.unwrap_or(Game::NONE), &fx) { "music" => "Equalizer", effect => effect } } else if frame.watch && grid.is_some() { "Ambilight" } else { "Game world" });
             self.announce(following, data["effects"]["announce"] != false);
         }
         let shows = vice_lights_core::effects::in_words(&frame.name, &game.unwrap_or(Game::NONE), &fx, &self.rig.leds, dancing);

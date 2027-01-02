@@ -14,6 +14,7 @@ use crate::mouse::Moves;
 use crate::vicehook::{self, ViceHook};
 use crate::vise::Draw;
 use vice_lights_core::game::CLUBS;
+use vice_lights_core::signature::{CHOICES, EFFECTS, LAMP_WAYS, VENUES};
 use vice_lights_core::tune::{GROUPS, PARTS, counts};
 use vice_lights_engine::config;
 
@@ -84,7 +85,10 @@ const BARS: Options = &[STATION, ("equalizer", ["Equalizer (bars)", "Equalizer (
 const BRIGHT: Options = &[STATION, ("equalizer", ["Equalizer (brightness)", "Equalizer (Helligkeit)", "Égaliseur (intensité)"]), NOTHING];
 const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays. Station: its picture or its colours. Equalizer: the level of the sound. No radio effect: the ambience of the game stays.", "Was dieses Licht zeigt, solange das Radio läuft. Sender: sein Bild oder seine Farben. Equalizer: der Pegel des Tons. Kein Radioeffekt: Die Stimmung des Spiels bleibt.", "Ce que cette lumière affiche quand la radio joue. Station : son image ou ses couleurs. Égaliseur : le niveau du son. Aucun effet radio : l'ambiance du jeu reste."];
 
-static PAGES: [Page; 7] = [
+/// What the line of a club says.
+const CLUB_SHOWS: [&str; 3] = ["What the lights show in this place, in time with the bass, the mids and the treble: one of its own effects, or the equalizer. Affects: lights chosen under \"Club effects\".", "Was die Lichter an diesem Ort zeigen, im Takt von Bass, Mitten und Höhen: einer seiner eigenen Effekte oder der Equalizer. Wirkt auf: Lichter, die unter „Effekte in Clubs“ gewählt sind.", "Ce que les lumières affichent dans ce lieu, au rythme des basses, des médiums et des aigus : un de ses effets, ou l'égaliseur. Agit sur : lumières choisies dans « Effets des clubs »."];
+
+static PAGES: [Page; 8] = [
     // what the lights follow, then the light itself
     Page { name: ["General", "Allgemein", "Général"], lines: &[
         switch("ambilight", ["Ambilight", "Ambilight", "Ambilight"], ["Shows the colours of the screen. Room: the nearest edge. Keyboard: the whole picture. Replaces the ambience and the stations. The equalizer and the alerts keep priority.", "Zeigt die Farben des Bildschirms. Raum: der nächste Rand. Tastatur: das ganze Bild. Ersetzt die Stimmung und die Sender. Equalizer und Alarme haben Vorrang.", "Affiche les couleurs de l'écran. Pièce : le bord le plus proche. Clavier : toute l'image. Remplace l'ambiance et les stations. L'égaliseur et les alertes restent prioritaires."]),
@@ -123,11 +127,8 @@ static PAGES: [Page; 7] = [
         choice("music_lamps", BRIGHT, ["Sides", "Seiten", "Côtés"], RADIO_SHOWS),
         choice("music_floor", BRIGHT, ["Floor", "Boden", "Sol"], RADIO_SHOWS),
         choice("radio_live", &[("true", ["Synced to the sound", "Synchron zum Ton", "Synchro audio"]), ("false", ["Constant speed", "Konstantes Tempo", "Vitesse constante"])], ["Station animation", "Senderanimation", "Animation des stations"], ["Synced to the sound: follows the music or the voice. Constant speed: moves by itself, without the sound. Affects: every light set to the station.", "Synchron zum Ton: folgt der Musik oder der Stimme. Konstantes Tempo: bewegt sich von selbst, ohne den Ton. Wirkt auf: alle Lichter, die den Sender zeigen.", "Synchro audio : suit la musique ou la voix. Vitesse constante : bouge seule, sans tenir compte du son. Agit sur : toutes les lumières réglées sur la station."]),
-        switch("sound_indoors", ["Equalizer in clubs", "Equalizer in Clubs", "Égaliseur dans les clubs"], ["Shows the level of the music in clubs: bars on the keyboard, brightness on the other lights. Six clubs are recognised, plus those added with \"Set as club\".", "Zeigt den Pegel der Musik in Clubs: Balken auf der Tastatur, Helligkeit auf den anderen Lichtern. Sechs Clubs sind bekannt, dazu alle mit „Als Club festlegen“.", "Affiche le niveau de la musique dans les clubs : barres au clavier, intensité sur les autres lumières. Six clubs reconnus, plus ceux ajoutés avec « Définir comme club »."]),
-        switch("club_here", ["Set as club", "Als Club festlegen", "Définir comme club"], ["Adds the current place to the recognised clubs, so that the equalizer works there. Switch it on inside the place. It is remembered. Off: the place is removed.", "Fügt den aktuellen Ort den bekannten Clubs hinzu, damit der Equalizer dort arbeitet. Im Ort einschalten. Er bleibt gespeichert. Aus: Der Ort wird entfernt.", "Ajoute le lieu actuel aux clubs reconnus, pour que l'égaliseur y fonctionne. À activer à l'intérieur du lieu. Le lieu est mémorisé. Désactivé : le lieu est retiré."]),
-        level("sound_strength", 50, ["Equalizer gain", "Equalizer-Verstärkung", "Gain de l'égaliseur"], ["Level of the equalizer, from 50 to 200 %: bars and brightness. Applies in clubs and, with the radio, to the lights set to \"Equalizer\". Lights set to the station: see the station settings.", "Pegel des Equalizers, von 50 bis 200 %: Balken und Helligkeit. Gilt in Clubs und beim Radio für Lichter mit „Equalizer“. Für Lichter, die den Sender zeigen: siehe Sendereinstellungen.", "Niveau de l'égaliseur, de 50 à 200 % : barres et intensité. Agit dans les clubs et, avec la radio, sur les lumières en « Égaliseur ». Lumières en « Animation de la station » : voir les Stations."]),
+        level("sound_strength", 50, ["Music gain", "Musikverstärkung", "Gain de la musique"], ["How strongly the lights follow the music, from 50 to 200 %: the equalizer, with the radio and in clubs, and the club effects. Lights set to the station: see the station settings.", "Wie stark die Lichter der Musik folgen, von 50 bis 200 %: der Equalizer, beim Radio und in Clubs, und die Effekte der Clubs. Für Lichter, die den Sender zeigen: siehe Sendereinstellungen.", "Force avec laquelle les lumières suivent la musique, de 50 à 200 % : l'égaliseur, à la radio et dans les clubs, et les effets des clubs. Animation de la station : voir les Stations."]),
         switch("sound_balanced", ["Balanced radio equalizer", "Radio ausgleichen", "Équilibrage de la radio"], ["Raises the mids and the treble, which the bass would hide: every band goes up to the top. Off: the bass leads. With the radio only. Affects: lights set to \"Equalizer\".", "Hebt Mitten und Höhen an, die der Bass sonst überdeckt: Jedes Band reicht bis oben. Aus: Der Bass führt. Nur beim Radio. Wirkt auf: Lichter mit „Equalizer“.", "Rehausse les médiums et les aigus, masqués par les basses. Désactivé : les basses dominent. Avec la radio seulement. Agit sur : lumières en « Égaliseur »."]),
-        switch("sound_balanced_clubs", ["Balanced club equalizer", "Clubs ausgleichen", "Équilibrage des clubs"], ["Raises the mids and the treble, which the bass would hide: every band goes up to the top. Off: the bass leads. In clubs only. Affects: lights chosen for the equalizer in clubs.", "Hebt Mitten und Höhen an, die der Bass sonst überdeckt: Jedes Band reicht bis oben. Aus: Der Bass führt. Nur in Clubs. Wirkt auf: Lichter, die für den Equalizer in Clubs gewählt sind.", "Rehausse les médiums et les aigus, masqués par les basses. Désactivé : les basses dominent. Dans les clubs seulement. Agit sur : lumières choisies pour l'égaliseur dans les clubs."]),
         choice("sound_music_only", &[("true", ["Music only", "Nur Musik", "Musique seule"]), ("false", ["All PC sounds", "Alle Töne des PCs", "Tous les sons du PC"])], ["Audio source", "Audioquelle", "Source audio"], ["Sound that is analysed. Music only: the game's radio, or the music of the club, without voices, engines, shots or other programs. All PC sounds: everything. Affects: equalizer and stations.", "Ton, der ausgewertet wird. Nur Musik: das Radio des Spiels oder die Musik des Clubs, ohne Stimmen, Motoren, Schüsse und andere Programme. Alle Töne des PCs: alles. Wirkt auf: Equalizer, Sender.", "Son analysé. Musique seule : la radio du jeu ou la musique du club, sans voix, moteurs, tirs ni autres programmes. Tous les sons du PC : tout. Agit sur : égaliseur et stations."]),
     ] },
     Page { name: ["Stations", "Sender", "Stations"], lines: &[
@@ -142,6 +143,22 @@ static PAGES: [Page; 7] = [
         action("tune_reset", ["Reset", "Zurücksetzen", "Réinitialiser"], ["Clears the settings of the stations chosen above. A single station takes those of its group again. Does not change the transition wave or the track progress.", "Löscht die Einstellungen der oben gewählten Sender. Ein einzelner Sender übernimmt wieder die seiner Gruppe. Ändert Übergangswelle und Titelfortschritt nicht.", "Efface les réglages des stations choisies ci-dessus. Une station seule reprend ceux de son groupe. Ne change ni la vague de transition ni la progression du titre."]),
         level("radio_wave", 0, ["Transition wave", "Übergangswelle", "Vague de transition"], ["Strength of the wave of light at the start of a song, from 0 to 100 %. 0: off. Songs of a minute or more. Not in no-flash mode. Affects: keyboard and mouse.", "Stärke der Lichtwelle am Anfang eines Songs, von 0 bis 100 %. 0: aus. Songs ab einer Minute. Nicht im Modus ohne Blitze. Wirkt auf: Tastatur und Maus.", "Intensité de la vague de lumière au début d'une chanson, de 0 à 100 %. 0 : désactivée. Chansons d'une minute ou plus. Absente en mode sans flash. Agit sur : clavier et souris."]),
         switch("radio_bar", ["Track progress", "Titelfortschritt", "Progression du titre"], ["Fills the keys F7 to F12 as the song or the episode advances. Nothing for less than a minute, such as advertisements. Affects: keyboard only.", "Füllt die Tasten F7 bis F12, während der Song oder die Folge läuft. Nichts bei weniger als einer Minute, etwa Werbung. Wirkt auf: nur die Tastatur.", "Remplit les touches F7 à F12 selon l'avancement de la chanson ou de l'épisode. Rien sous une minute, comme les publicités. Agit sur : clavier seulement."]),
+    ] },
+    // what the places with music show, one line for each
+    Page { name: ["Clubs", "Clubs", "Clubs"], lines: &[
+        switch("sound_indoors", ["Club effects", "Effekte in Clubs", "Effets des clubs"], ["Lights that follow the music in clubs: an effect for each place, chosen below. Six clubs are recognised, plus those added with \"Set as club\", which show the equalizer.", "Lichter, die in Clubs der Musik folgen: ein Effekt je Ort, unten gewählt. Sechs Clubs sind bekannt, dazu alle mit „Als Club festlegen“, die den Equalizer zeigen.", "Lumières qui suivent la musique dans les clubs : un effet par lieu, à choisir dessous. Six clubs reconnus, plus ceux de « Définir comme club », qui affichent l'égaliseur."]),
+        choice("club_nine1nine", &CHOICES[0], ["NINE1NINE", "NINE1NINE", "NINE1NINE"], CLUB_SHOWS),
+        choice("club_terrace", &CHOICES[1], ["NINE1NINE, terrace", "NINE1NINE, Terrasse", "NINE1NINE, terrasse"], CLUB_SHOWS),
+        choice("club_vault", &CHOICES[2], ["The Vault, below", "The Vault, unten", "The Vault, en bas"], CLUB_SHOWS),
+        choice("club_vault_up", &CHOICES[3], ["The Vault, upstairs", "The Vault, oben", "The Vault, en haut"], CLUB_SHOWS),
+        choice("club_jack", &CHOICES[4], ["Jack of Hearts", "Jack of Hearts", "Jack of Hearts"], CLUB_SHOWS),
+        choice("club_studio", &CHOICES[5], ["Recording studio", "Tonstudio", "Studio"], CLUB_SHOWS),
+        choice("club_delights", &CHOICES[6], ["Delights", "Delights", "Delights"], CLUB_SHOWS),
+        choice("club_anchor", &CHOICES[7], ["The Rusty Anchor", "The Rusty Anchor", "Rusty Anchor"], CLUB_SHOWS),
+        choice("club_vyb", &CHOICES[8], ["VYB", "VYB", "VYB"], CLUB_SHOWS),
+        choice("club_lamps", &LAMP_WAYS, ["Room lamps in clubs", "Lampen in Clubs", "Lampes de la pièce"], ["How the lamps of the room follow the effects of the clubs, however many they are. Original equalizer: floor bass, sides mids, ceiling treble, as before. Affects: room lamps.", "Wie die Lampen im Raum den Effekten der Clubs folgen, egal wie viele. Equalizer wie zuvor: Boden Bass, Seiten Mitten, Decke Höhen. Wirkt auf: Lampen im Raum.", "Façon dont les lampes suivent les effets des clubs, quel que soit leur nombre. Égaliseur d'origine : sol basses, côtés médiums, plafond aigus, comme avant. Agit sur : lampes de la pièce."]),
+        switch("sound_balanced_clubs", ["Balanced club equalizer", "Clubs ausgleichen", "Équilibrage des clubs"], ["Raises the mids and the treble, which the bass would hide: every band goes up to the top. Off: the bass leads. Only for a club set to the equalizer, or the lamps on \"Original equalizer\".", "Hebt Mitten und Höhen an, die der Bass sonst überdeckt: Jedes Band reicht bis oben. Aus: Der Bass führt. Nur für Clubs mit „Equalizer“ und Lampen mit „Equalizer wie zuvor“.", "Rehausse les médiums et les aigus, masqués par les basses. Désactivé : les basses dominent. Seulement pour un club en « Égaliseur » ou des lampes en « Égaliseur d'origine »."]),
+        switch("club_here", ["Set as club", "Als Club festlegen", "Définir comme club"], ["Adds the current place to the recognised clubs, so that the equalizer works there. Switch it on inside the place. It is remembered. Off: the place is removed.", "Fügt den aktuellen Ort den bekannten Clubs hinzu, damit der Equalizer dort arbeitet. Im Ort einschalten. Er bleibt gespeichert. Aus: Der Ort wird entfernt.", "Ajoute le lieu actuel aux clubs reconnus, pour que l'égaliseur y fonctionne. À activer à l'intérieur du lieu. Le lieu est mémorisé. Désactivé : le lieu est retiré."]),
     ] },
     Page { name: ["Environment", "Umgebung", "Environnement"], lines: &[
         switch("sky", ["Time of day", "Tageszeit", "Heure du jour"], ["Colour of the sky for the time in the game. Basic effect: visible while no other effect is active.", "Farbe des Himmels zur Uhrzeit im Spiel. Grundeffekt: sichtbar, solange kein anderer Effekt aktiv ist.", "Couleur du ciel selon l'heure du jeu. Effet de base : visible quand aucun autre effet n'est actif."]),
@@ -183,7 +200,7 @@ fn place_key(line: &Line) -> Option<&'static str> {
 
 /// The effect that shows what a line changes, None for a line that cannot be tried out.
 fn trial(line: &Line) -> Option<&'static str> {
-    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else { place_key(line).map(|_| line.key) }
+    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else if VENUES.contains(&line.key) { Some(line.key) } else if line.key == "club_lamps" { Some("sound_indoors") } else { place_key(line).map(|_| line.key) }
 }
 
 /// Which of a line's options lies there, in parts of the screen.
@@ -194,7 +211,10 @@ fn option_at(x: f32, y: f32, line: &Line) -> Option<usize> {
         Kind::Level(_) => return Some(((u - BAR.0) / BAR_STEP) as usize).filter(|i| u >= BAR.0 && *i < 20 && (BAR.1 - 6.0..BAR.1 + 36.0).contains(&v)),
         _ => return None,
     };
-    (0..options.len()).find(|i| (748.0..1000.0).contains(&u) && (0.0..OPTION_HIGH).contains(&(v - OPTION_FIRST - OPTION_STEP * *i as f32)))
+    (0..options.len()).find(|i| {
+        let (left, top, wide) = option_place(*i, options.len());
+        (left..left + wide).contains(&u) && (top..top + OPTION_HIGH).contains(&v)
+    })
 }
 
 /// The twenty parts of a level, side by side.
@@ -205,6 +225,15 @@ const BAR_STEP: f32 = 19.5;
 const OPTION_FIRST: f32 = 266.0;
 const OPTION_STEP: f32 = 25.0;
 const OPTION_HIGH: f32 = 22.0;
+
+/// Where an option lies, its left, its top and its width: one below the other, and side by side once they are too many.
+fn option_place(i: usize, all: usize) -> (f32, f32, f32) {
+    if all <= 3 {
+        return (748.0, OPTION_FIRST + OPTION_STEP * i as f32, 252.0);
+    }
+    let rows = all.div_ceil(2);
+    (748.0 + 196.0 * (i / rows) as f32, OPTION_FIRST + OPTION_STEP * (i % rows) as f32, 192.0)
+}
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Shown {
@@ -426,8 +455,12 @@ pub fn said(text: &str, data: &Value) -> String {
     const WORDS: [[&str; 3]; 3] = [
         ["Lights: Equalizer", "Lichter: Equalizer", "Lumières : égaliseur"], ["Lights: Ambilight", "Lichter: Ambilight", "Lumières : ambilight"], ["Lights: Game world", "Lichter: Spielwelt", "Lumières : monde du jeu"],
     ];
-    let text = WORDS.iter().find(|w| w[0] == text).map_or(text, |w| w[language(data)]);
-    menu_key(data).map_or(text.into(), |key| format!("{text}  ·  {key}"))
+    let text = match EFFECTS.iter().find(|e| text.strip_prefix("Lights: ") == Some(e.name[0])) {
+        // the effect of a club
+        Some(effect) => format!("{}{}", ["Lights: ", "Lichter: ", "Lumières : "][language(data)], effect.name[language(data)]),
+        None => WORDS.iter().find(|w| w[0] == text).map_or(text, |w| w[language(data)]).to_owned(),
+    };
+    menu_key(data).map_or(text.clone(), |key| format!("{text}  ·  {key}"))
 }
 
 /// What is said once when the game has started. None when no key opens the menu.
@@ -465,7 +498,7 @@ fn showing(now: &str, language: usize) -> String {
     ];
     let part = |part: &str| {
         let (name, stars) = part.split_once(" x").unwrap_or((part, ""));
-        let name = WORDS.iter().find(|w| w[0] == name && language > 0).map_or(name, |w| w[language]);
+        let name = WORDS.iter().chain(EFFECTS.iter().map(|e| &e.name)).find(|w| w[0] == name && language > 0).map_or(name, |w| w[language]);
         if stars.is_empty() { name.to_string() } else { format!("{name} x{stars}") }
     };
     now.split(" + ").map(part).collect::<Vec<_>>().join(" + ")
@@ -1042,13 +1075,15 @@ pub fn draw(d: &Draw, v: &View) {
             let Kind::Choice(options) = chosen.kind else { return };
             pen.text(748.0, 247.0, word(["CHOOSE", "AUSWAHL", "AU CHOIX"]), 12.0, 1, SOFT, 0);
             for (i, (_, name)) in options.iter().enumerate() {
-                let (y, lit) = (OPTION_FIRST + OPTION_STEP * i as f32, i == *now);
-                pen.slab(748.0, y, 252.0, OPTION_HIGH, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
-                pen.text(758.0, y + 4.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
+                let ((x, y, wide), lit) = (option_place(i, options.len()), i == *now);
+                pen.slab(x, y, wide, OPTION_HIGH, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
+                pen.text(x + 10.0, y + 4.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
             }
             if trial(chosen).is_some() {
-                let wide = icon(&pen, 1016.0, 304.0, if v.pad { v.button(8) } else { Icon::Key("T") });
-                pen.text(1022.0 + wide, 297.5, word(if v.testing { ["STOP TEST", "TEST STOPPEN", "ARRÊTER"] } else { ["TEST", "TESTEN", "TESTER"] }), 12.0, if v.testing { 2 } else { 1 }, ROSE, 0);
+                // beside the options, or over them where they take the whole width
+                let (x, y) = if options.len() <= 3 { (1016.0, 304.0) } else { (1016.0, 253.0) };
+                let wide = icon(&pen, x, y, if v.pad { v.button(8) } else { Icon::Key("T") });
+                pen.text(x + 6.0 + wide, y - 6.5, word(if v.testing { ["STOP TEST", "TEST STOPPEN", "ARRÊTER"] } else { ["TEST", "TESTEN", "TESTER"] }), 12.0, if v.testing { 2 } else { 1 }, ROSE, 0);
             }
         }
         (None, Some(Shown::Text(now))) => {
@@ -1359,9 +1394,9 @@ mod tests {
         // each light has one of three, and what was just chosen shows at once
         (menu.page, menu.line, menu.tabs) = (2, 0, false);
         menu.set.clear();
-        let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_balanced": true, "sound_balanced_clubs": true, "sound_music_only": false}});
+        let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "club_nine1nine": "rings", "club_terrace": "equalizer", "club_lamps": "blend", "sound_balanced": true, "sound_balanced_clubs": true, "sound_music_only": false}});
         let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
-        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Switch(true), Shown::Switch(true), Shown::Choice(1)]);
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Level(100), Shown::Switch(true), Shown::Choice(1)]);
         assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
         assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
         assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
@@ -1386,9 +1421,20 @@ mod tests {
             assert_eq!(menu.line, level);
         }
         (menu.open, menu.pointer) = (false, None);
+        // each club has five effects of its own and the equalizer, in two columns
+        (menu.page, menu.open) = (4, true);
+        assert_eq!(PAGES[4].lines.iter().map(|l| l.key).filter(|k| VENUES.contains(k)).collect::<Vec<_>>(), VENUES);
+        assert_eq!((menu.value(&music, &PAGES[4].lines[1]), menu.value(&music, &PAGES[4].lines[2]), menu.value(&music, &PAGES[4].lines[10])), (Shown::Choice(1), Shown::Choice(5), Shown::Choice(3)));
+        menu.line = 1;
+        for (u, v, what) in [(760.0, 270.0, "spiral"), (760.0, 320.0, "chandeliers"), (960.0, 270.0, "carpet"), (1120.0, 320.0, "equalizer")] {
+            menu.pointer = over(u, v);
+            assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("club_nine1nine", json!(what))]);
+        }
+        assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Left, &music), menu.act(Press::Test, &music), menu.testing), (Some(("club_nine1nine", json!("spiral"))), Some(("club_nine1nine", json!("equalizer"))), None, Some("club_nine1nine")));
+        (menu.open, menu.pointer, menu.testing) = (false, None, None);
         // a bar the mod does not know becomes a club, and is none any more
-        menu.line = PAGES[2].lines.iter().position(|l| l.key == "club_here").unwrap();
-        let line = &PAGES[2].lines[menu.line];
+        menu.line = PAGES[4].lines.iter().position(|l| l.key == "club_here").unwrap();
+        let line = &PAGES[4].lines[menu.line];
         assert_eq!(menu.act(Press::Enter, &music), None); // outside
         menu.here = Some(CLUBS[0]);
         assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, line)), (None, Shown::Text("KNOWN".into())));
@@ -1398,13 +1444,14 @@ mod tests {
         menu.here = Some(5);
         assert_eq!(menu.act(Press::Right, &music), Some(("clubs", json!(["0xfffffffffffffffe", "0x0000000000000005"]))));
         assert_eq!(menu.act(Press::Left, &music), Some(("clubs", json!(["0xfffffffffffffffe"]))));
-        menu.line = 6;
+        (menu.page, menu.line) = (2, 6);
         assert_eq!((menu.act(Press::Enter, &music), menu.act(Press::Enter, &music)), (Some(("radio_live", json!(false))), Some(("radio_live", json!(true)))));
         assert!(PLACE_KEYS.iter().all(|key| data["effects"][*key].is_array() && PAGES.iter().flat_map(|p| p.lines).any(|l| place_key(l) == Some(*key))));
         assert_eq!(menu.view(&json!({"language": "de"})).language, 1);
         assert_eq!((menu.view(&json!({"language": "fr"})).language, menu.view(&json!({"language": "en"})).language), (2, 0));
         assert_eq!((showing("police x3 + low health", 2), showing("police x3", 0), showing("something", 1)), ("police x3 + santé critique".into(), "police x3".into(), "something".into()));
         assert_eq!(said("Lights: Equalizer", &json!({"language": "fr", "menu_key": "f9"})), "Lumières : égaliseur  ·  Menu: F9");
+        assert_eq!((said("Lights: Vault door", &json!({"language": "fr"})), showing("Vault door + low health", 2), showing("LED spiral", 0)), ("Lumières : Porte du coffre".into(), "Porte du coffre + santé critique".into(), "LED spiral".into()));
         // short enough for the place each has on the screen
         for line in PAGES.iter().flat_map(|p| p.lines) {
             assert!(line.name.iter().all(|n| n.chars().count() <= 26) && line.about.iter().all(|a| a.chars().count() <= 200), "{}", line.key);

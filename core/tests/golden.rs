@@ -26,7 +26,7 @@ fn grid(k: i64) -> Option<Grid> {
 
 fn look(text: &str) -> Look {
     let v: Vec<f64> = text.split(',').map(|n| n.parse().unwrap()).collect();
-    Look { color: [v[0] as u8, v[1] as u8, v[2] as u8], level: v[3], seconds: v[4], fire: v[5] == 1.0, flash: false, shades: None }
+    Look { color: [v[0] as u8, v[1] as u8, v[2] as u8], level: v[3], seconds: v[4], fire: v[5] == 1.0, flash: false, shades: None, lamps: None }
 }
 
 fn near(a: Option<Look>, b: Option<Look>) -> bool {
@@ -76,6 +76,8 @@ fn shows_what_the_first_version_showed() {
                 let (name, set) = rest.split_once('|').unwrap();
                 // The Python version knew no shades
                 (show, fx, i, play) = (Show::default(), Settings { gradient: false, ..Settings::default() }, 0, name);
+                // it knew only the equalizer
+                vice_lights_core::signature::VENUES.iter().for_each(|club| assert!(fx.set(club, "equalizer")));
                 for (k, v) in set.split(' ').filter_map(|s| s.split_once('=')) {
                     let off = v == "False";
                     match k {
@@ -1301,7 +1303,7 @@ fn each_light_shows_what_was_chosen_for_it() {
     let inside = |fx: Settings| Settings { interior: true, interior_at: Places::KEYBOARD, ..fx };
     assert_eq!(words(&with("keyboard", "mouse", ""), &drive, true), format!("{} + music", STATIONS[0].name));
     assert_eq!(words(&with("keyboard", "sky", ""), &drive, true), STATIONS[0].name); // no light on the ceiling
-    assert_eq!((words(&inside(with("", "", "keyboard")), &club, true), words(&inside(with("", "", "keyboard")), &club, false)), ("music".into(), "indoors".into()));
+    assert_eq!((words(&inside(with("", "", "keyboard")), &club, true), words(&inside(with("", "", "keyboard")), &club, false)), ("Vault door".into(), "indoors".into()));
     assert_eq!((words(&with("", "", ""), &drive, true), words(&with("", "", ""), &club, false)), ("normal".into(), "normal".into()));
     // the radio in headphones goes before the club
     let both = Game { headphones: true, radio: drive.radio, ..club };
@@ -1590,4 +1592,56 @@ fn the_equalizer_is_balanced_as_chosen_for_clubs_and_for_the_radio() {
     }
     assert!(top.iter().all(|t| t[0] > 0.9), "bass {top:?}");
     assert!(top[..4].iter().all(|t| t[1] > 0.9) && top[4..].iter().all(|t| t[1] < 0.2), "treble {top:?}"); // each by its own switch
+}
+
+/// Each club shows its own effect, on every light it was chosen for, and the equalizer where that was chosen.
+#[test]
+fn every_club_has_an_effect_of_its_own() {
+    use vice_lights_core::effects::{Led, Leds, signature_at};
+    use vice_lights_core::game::Game;
+    use vice_lights_core::signature::{CHOICES, EFFECTS, VENUES};
+    use vice_lights_core::sound::Levels;
+    let leds = Leds::new((0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 }).chain((0..20).map(|i| Led { x: f64::from(i) / 19.0, y: 0.5, device: 1 })).collect()).with_keyboards(vec![0]);
+    let usual = Settings::default();
+    let named = |fx: &Settings, game: &Game| signature_at(game, fx).map(|n| EFFECTS[n].slug);
+    let show = |fx: &Settings, game: &Game| {
+        let mut show = Show::default();
+        (0..100).map(|i| f64::from(i) * 0.05).map(|t| show.frame(t, Some(game), fx, &leds, Some(&Levels::synthetic(t)), None)).last().unwrap()
+    };
+    let chosen = ["spiral", "beams", "door", "jungle", "money", "tape", "pole", "sunset", "propeller"];
+    for (venue, want) in chosen.into_iter().enumerate() {
+        let game = Game::in_venue(venue);
+        assert_eq!((game.venue(), game.in_club(), named(&usual, &game)), (Some(venue), true, Some(want)));
+        let frame = show(&usual, &game);
+        assert_eq!(frame.name, "music");
+        // every lamp of the room shows the same, and that is bright
+        let looks = frame.looks.unwrap();
+        let lamps = [looks.left, looks.right, looks.sky, looks.floor].map(|l| l.map(|l| (l.color, l.level)));
+        assert!(lamps.iter().all(|l| *l == lamps[0]) && lamps[0].is_some_and(|l| l.1 > 30.0), "{want} {lamps:?}");
+        // the lamps as the equalizer has them, and the keyboard as the club has it
+        let (mut old, mut all_old) = (usual.clone(), usual.clone());
+        assert!(old.set("club_lamps", "equalizer") && all_old.set(VENUES[venue], "equalizer"));
+        let (half, whole, new) = (show(&old, &game), show(&all_old, &game), show(&usual, &game));
+        assert!(half.looks == whole.looks && half.looks != new.looks && half.colors == new.colors && half.colors != whole.colors, "{want}");
+        // all five, and the equalizer, look different
+        let mut seen: Vec<Vec<[u8; 4]>> = vec![];
+        for (slug, _) in CHOICES[venue] {
+            let mut fx = usual.clone();
+            assert!(fx.set(VENUES[venue], slug));
+            assert_eq!(named(&fx, &game), Some(slug).filter(|s| *s != "equalizer"));
+            let colors = show(&fx, &game).colors;
+            assert!(!seen.contains(&colors), "{slug}");
+            seen.push(colors);
+        }
+        // nothing of it outside, with the radio on, or with the clubs switched off
+        assert_eq!(named(&Settings { sound_indoors: false, ..usual.clone() }, &game), None);
+        assert_eq!(named(&usual, &Game { headphones: true, radio: 130, ..game }), None);
+    }
+    assert_eq!((named(&usual, &Game::NOON), named(&usual, &Game { interior: 4, own_club: true, ..Game::NOON })), (None, None)); // one the player named: the equalizer
+    assert!(!usual.clone().set("club_vyb", "nothing"));
+    // where the keyboard was not chosen it keeps its own light
+    let mut fx = usual.clone();
+    assert!(fx.set("sound_indoors_at", "pc") && fx.set("interior_at", ""));
+    let colors = show(&fx, &Game::in_venue(0)).colors;
+    assert!(colors[..132].iter().all(|c| c[3] == 0) && colors[132..].iter().any(|c| c[..3].iter().any(|v| *v > 100)));
 }

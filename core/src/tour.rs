@@ -1,5 +1,6 @@
 //! What the tour plays without the game.
-use crate::game::{CLUBS, Game, JASON, LUCIA};
+use crate::game::{Game, JASON, LUCIA};
+use crate::signature::VENUES;
 use crate::station::STATIONS;
 use crate::settings::{Places, Settings};
 
@@ -112,7 +113,9 @@ pub fn trial(effect: &str) -> Vec<Scene> {
         "lightning" => play(&[(60.0, Game { rain: 100, ..NIGHT })]),
         "interior" => play(&[(4.0, Game { interior: 1, ..DAY }), (4.0, DAY)]),
         "sound" | "sound_radio" => music(DRIVE),
-        "sound_indoors" => music(Game { interior: 1, interior_name: CLUBS[0], ..NIGHT }),
+        // one club after the other
+        "sound_indoors" => (0..VENUES.len()).map(|venue| Scene { seconds: 6.0, title: "", game: Game::in_venue(venue), music: true }).collect(),
+        _ if VENUES.contains(&effect) => music(Game::in_venue(VENUES.iter().position(|v| *v == effect).unwrap_or(0))),
         _ => vec![],
     }
 }
@@ -150,6 +153,7 @@ pub fn trial_settings(effect: &str, fx: &mut Settings) {
     match effect {
         "radio" => fx.radio = radio || !equalizer,
         "sound_indoors" => fx.sound = true,
+        _ if VENUES.contains(&effect) => (fx.sound, fx.sound_indoors) = (true, true),
         "sound" | "sound_radio" => {
             (fx.sound, fx.sound_radio) = (true, true);
             if fx.sound_radio_at == Places::NONE {

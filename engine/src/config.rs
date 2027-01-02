@@ -55,7 +55,7 @@ pub fn defaults() -> Value {
             "normal_brightness": 100, "ambilight_brightness": 100, "police": true, "police_seconds": 0.5, "low_health": true,
             "low_health_percent": 30, "hit": true, "shots": true, "shots_strength": 70, "blasts": true, "blasts_strength": 100, "escaped": true, "dead": true, "busted": true, "cash": true, "character": true, "sky": true, "neon": true, "radio": true, "radio_live": true,
             "speed": true, "top_speed": 200, "damage": true, "flying": true, "jump": true, "water": true, "focus": true, "fire": true, "rain": true, "lightning": true, "interior": true,
-            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "sound_music_only": false, "sound_strength": 100, "sound_balanced": true, "sound_balanced_clubs": true, "radio_wave": 80, "radio_bar": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
+            "star_keys": true, "star_heat": true, "sound": true, "sound_radio": true, "sound_indoors": true, "club_nine1nine": "spiral", "club_terrace": "beams", "club_vault": "door", "club_vault_up": "jungle", "club_jack": "money", "club_studio": "tape", "club_delights": "pole", "club_anchor": "sunset", "club_vyb": "propeller", "club_lamps": "strongest", "sound_music_only": false, "sound_strength": 100, "sound_balanced": true, "sound_balanced_clubs": true, "radio_wave": 80, "radio_bar": true, "ambilight": false, "ambilight_screen": 0, "split_devices": true,
             // where each plays
             "police_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
             "low_health_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],

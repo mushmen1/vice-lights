@@ -5,6 +5,7 @@ use std::f64::consts::PI;
 use crate::game::{Game, JASON, LUCIA};
 use crate::paint::{self, Paint};
 use crate::settings::{Places, Settings};
+use crate::signature::{EFFECTS, Hall, Lamps};
 use crate::sound::{BANDS, Levels};
 use crate::scene::{Scene, Stage};
 use crate::station::{self, Beat};
@@ -69,12 +70,31 @@ pub struct Led {
     pub device: usize,
 }
 
+/// How the lights of a device lie, whoever makes it: iCUE says where each really is, OpenRGB and Chroma lay them in rows.
+pub(crate) struct Body {
+    pub lights: usize,
+    /// In how many places from left to right.
+    pub columns: usize,
+    pub top: f64,
+    pub bottom: f64,
+}
+
+impl Body {
+    /// All at one height: strips.
+    pub fn flat(&self) -> bool {
+        self.bottom - self.top < 0.01
+    }
+}
+
 /// The lights of the PC. A new set needs a new `Leds`.
 #[derive(Default)]
 pub struct Leds {
     all: Vec<Led>,
     /// By device: whether its lights lie in rows above each other, like a keyboard. Those can show a picture.
     tall: Vec<bool>,
+    /// By light: how many its strip has, or its device where that is no strip, and where along it this one is, 0 to 1.
+    run: Vec<(usize, f64)>,
+    bodies: Vec<Body>,
     /// The devices that are a mouse.
     mice: Vec<usize>,
     /// The devices that are a keyboard.
@@ -95,7 +115,28 @@ impl Leds {
             }
         }
         let count = rows.keys().max().map_or(0, |d| d + 1);
-        Self { all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![], stars: vec![], songs: vec![] }
+        let mut bodies = vec![];
+        for device in 0..count {
+            let own = || all.iter().filter(move |l| l.device == device);
+            let (top, bottom) = own().fold((f64::MAX, f64::MIN), |(a, b), l| (a.min(l.y), b.max(l.y)));
+            let columns = own().map(|l| (l.x * 10.0).round() as i64).collect::<std::collections::BTreeSet<_>>().len();
+            bodies.push(Body { lights: own().count(), columns, top, bottom });
+        }
+        // a strip ends where the next light lies no further on; lights that lie all over the place are one
+        let mut run = Vec::with_capacity(all.len());
+        for strip in all.chunk_by(|a, b| a.device == b.device && (b.x > a.x || !bodies[a.device].flat())) {
+            let body = &bodies[strip[0].device];
+            // along it, or from top to bottom where they stand one above the other
+            let mut at: Vec<f64> = strip.iter().map(|l| if !body.flat() && body.columns <= 2 { l.y } else { l.x }).collect();
+            // few lights often lie in heaps, with none in the middle: there it is their order that counts
+            if (3..12).contains(&strip.len()) {
+                let mut order: Vec<usize> = (0..strip.len()).collect();
+                order.sort_by(|&a, &b| at[a].total_cmp(&at[b]));
+                order.iter().enumerate().for_each(|(nth, &light)| at[light] = nth as f64 / (strip.len() - 1) as f64);
+            }
+            run.extend(at.into_iter().map(|at| (strip.len(), at)));
+        }
+        Self { run, bodies, all, tall: (0..count).map(|d| rows.get(&d).is_some_and(|r| r.len() >= 4)).collect(), mice: vec![], keyboards: vec![], stars: vec![], songs: vec![] }
     }
 
     pub fn with_mice(mut self, mice: Vec<usize>) -> Self {
@@ -125,6 +166,14 @@ impl Leds {
 
     pub fn star_keys(&self) -> &[usize] {
         &self.stars
+    }
+
+    pub(crate) fn runs(&self) -> &[(usize, f64)] {
+        &self.run
+    }
+
+    pub(crate) fn body(&self, device: usize) -> &Body {
+        &self.bodies[device]
     }
 
     pub fn mice(&self) -> &[usize] {
@@ -195,21 +244,30 @@ pub struct Look {
     pub flash: bool,
     /// Several lamps at one place have a colour each: the next of these, from this one on. `color` is the first lamp's.
     pub shades: Option<(&'static [Rgb], f64)>,
+    /// Several lamps at one place have a colour and a level each: these, over and over. `color` and `level` are the first lamp's.
+    pub lamps: Option<[(Rgb, f64); LAMPS]>,
 }
+
+/// So many lamps at one place differ: they show two or three things in turn.
+pub const LAMPS: usize = 6;
 
 impl Look {
     /// What the lamp of this number at its place shows, from 0.
     pub fn lamp(&self, n: usize) -> Self {
+        if let Some(lamps) = self.lamps {
+            let (color, level) = lamps[n % LAMPS];
+            return Self { color, level, ..*self };
+        }
         Self { color: self.shades.map_or(self.color, |(colors, from)| station::between(colors, from + n as f64)), ..*self }
     }
 }
 
 fn look(color: Rgb, level: f64, seconds: f64) -> Option<Look> {
-    Some(Look { color, level, seconds, fire: false, flash: false, shades: None })
+    Some(Look { color, level, seconds, fire: false, flash: false, shades: None, lamps: None })
 }
 
 fn flash(color: Rgb) -> Option<Look> {
-    Some(Look { color, level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None })
+    Some(Look { color, level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None, lamps: None })
 }
 
 /// A look for each place in the room. A place without one is not ours right now and gets its own light back.
@@ -229,7 +287,7 @@ impl Looks {
 
     /// Off, wherever something showed.
     pub(crate) fn black(mut self) -> Self {
-        self.each().into_iter().flatten().for_each(|look| *look = Look { color: BLACK, level: 0.0, seconds: 0.3, fire: false, flash: false, shades: None });
+        self.each().into_iter().flatten().for_each(|look| *look = Look { color: BLACK, level: 0.0, seconds: 0.3, fire: false, flash: false, shades: None, lamps: None });
         self
     }
 
@@ -238,7 +296,10 @@ impl Looks {
     }
 
     fn dim(mut self, percent: f64) -> Self {
-        self.each().into_iter().flatten().for_each(|look| look.level *= percent / 100.0);
+        self.each().into_iter().flatten().for_each(|look| {
+            look.level *= percent / 100.0;
+            look.lamps.iter_mut().flatten().for_each(|lamp| lamp.1 *= percent / 100.0);
+        });
         self
     }
 
@@ -680,6 +741,16 @@ pub fn equalizer_at(g: &Game, fx: &Settings) -> Places {
     }
 }
 
+/// The effect of its own, by its number in `signature::EFFECTS`, that the club shows. None: the equalizer, or no club.
+pub fn signature_at(g: &Game, fx: &Settings) -> Option<usize> {
+    if g.radio_on() || !fx.sound || !fx.sound_indoors { None } else { fx.signature(g.venue()?).effect() }
+}
+
+/// What shows while the lights go with the music: "music", or the effect of the club by its English name.
+pub fn music_name(g: &Game, fx: &Settings) -> &'static str {
+    signature_at(g, fx).map_or("music", |n| EFFECTS[n].name[0])
+}
+
 /// Whether it is worth listening for the equalizer.
 pub fn sound_wanted(g: &Game, fx: &Settings) -> bool {
     equalizer_at(g, fx) != Places::NONE
@@ -723,7 +794,7 @@ pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool)
         parts.push(station::playing(g).map_or("radio", |s| s.name));
     }
     if there(music) {
-        parts.push("music");
+        parts.push(music_name(g, fx));
     }
     if parts.is_empty() && g.interior > 0 && fx.interior && left.clone().any(|p| fx.interior_at.has(p) && there(p)) {
         parts.push("indoors");
@@ -909,7 +980,7 @@ impl Director {
     /// The looks of the room, and the PC's lights where an effect of the world plays there. `levels` only while
     /// the lights dance. `base`: what the music or the screen shows on the PC.
     #[allow(clippy::too_many_arguments)]
-    pub fn look(&mut self, alerts: &Alerts, g: &Game, t: f64, fx: &Settings, leds: &Leds, levels: Option<&Levels>, screen: Option<&Grid>, base: Option<Vec<Rgba>>) -> (Looks, Option<Vec<Rgba>>) {
+    pub fn look(&mut self, alerts: &Alerts, g: &Game, t: f64, fx: &Settings, leds: &Leds, levels: Option<&Levels>, screen: Option<&Grid>, hall: &Hall, base: Option<Vec<Rgba>>) -> (Looks, Option<Vec<Rgba>>) {
         let world = self.world(alerts, g, t, fx);
         let events = events(alerts, g, t, fx);
         let mut room = Looks::default();
@@ -920,7 +991,11 @@ impl Director {
             room.lay(&screen_looks(screen).dim(fx.ambilight_brightness), fx.ambilight_at);
         }
         if let Some(levels) = levels {
-            room.lay(&sound(levels, g, t, fx), equalizer_at(g, fx));
+            let looks = match signature_at(g, fx) {
+                Some(effect) if fx.club_lamps != Lamps::Equalizer => hall_looks(hall, effect, fx),
+                _ => sound(levels, g, t, fx),
+            };
+            room.lay(&looks, equalizer_at(g, fx));
         }
         // Whoever burns sees fire, whatever plays, and an explosion as well
         for layer in world.iter().filter(|l| l.paint.covers()) {
@@ -1091,7 +1166,7 @@ impl Director {
             always(true, fx.jump_at, Places::ROOM, Looks { floor: look([40, 110, 255], 60.0, fade), ..Looks::all(look(rise, 255.0, fade)) }, Paint::Jump(since));
         }
         let color = mix([255, 60, 0], [255, 150, 20], wave((t / 0.6).trunc() * 2.4));
-        let flicker = Some(Look { color, level: 220.0, seconds: 0.5, fire: true, flash: false, shades: None });
+        let flicker = Some(Look { color, level: 220.0, seconds: 0.5, fire: true, flash: false, shades: None, lamps: None });
         always(fx.fire && g.fire, fx.fire_at, Places::ROOM, Looks { sky: look([255, 70, 0], 200.0, 0.4), floor: look([255, 30, 0], 200.0, 0.4), left: flicker, right: flicker }, Paint::Fire);
         let since = t - alerts.blast_at;
         let cool = (since / paint::BLAST_SECONDS * 4.0).trunc() / 4.0; // in steps, for the bridge
@@ -1186,6 +1261,19 @@ fn events(alerts: &Alerts, g: &Game, t: f64, fx: &Settings) -> Vec<(Looks, Place
 }
 
 /// The room as an equalizer: bass on the floor, the two stereo sides on the lamps, treble on the ceiling.
+/// The effect of a club on the lamps of the room, however many there are.
+fn hall_looks(hall: &Hall, effect: usize, fx: &Settings) -> Looks {
+    let place = |place: usize| {
+        let lamps: [(Rgb, f64); LAMPS] = std::array::from_fn(|n| {
+            let (color, level) = hall.lamp(effect, fx.club_lamps, place, n);
+            (color, 255.0 * level)
+        });
+        let (color, level) = lamps[0];
+        look(color, level, if fx.calm { 0.6 } else { 0.15 }).map(|l| Look { lamps: lamps.iter().any(|l| *l != lamps[0]).then_some(lamps), ..l })
+    };
+    Looks { left: place(0), right: place(1), sky: place(2), floor: place(3) }
+}
+
 fn sound(levels: &Levels, g: &Game, t: f64, fx: &Settings) -> Looks {
     let fade = if fx.calm { 0.6 } else { 0.1 };
     let step = |level: f64| 40.0 + 43.0 * (5.0 * level.min(1.0)).round_ties_even(); // six steps: small changes send nothing
