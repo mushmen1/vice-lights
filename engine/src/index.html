@@ -63,6 +63,7 @@
   .effect { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
   .effect small { display: block; color: var(--soft); font-size: 13px; }
   .effect select { max-width: 100%; } .effect label { min-width: 0; } .music .effect { grid-template-columns: minmax(0, 1fr) minmax(0, 290px); } .clubs .effect:has(.try) { grid-template-columns: minmax(0, 1fr) auto; } #fx-music > .effect { grid-template-columns: minmax(0, 1fr) auto; } .music .effect small { grid-column: 1 / -1; min-height: 1.5em; } #fx-music > .where { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 0 11px; } #fx-music > .effect:first-child { border-top: 0; }
+  .adjust { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 4px 12px; align-items: center; padding-top: 6px; }
   .effect .where { grid-column: 1 / -1; display: flex; gap: 5px; flex-wrap: wrap; }
   .grid > :first-child, .grid > :nth-child(2):not(.single) { border-top: 0; }
   .at { font: inherit; font-size: 12px; line-height: 1.5; padding: 2px 10px; border-radius: 99px; border: 1px solid transparent; background: #3d2f4d; color: var(--text); transition: background .25s, color .25s; }
@@ -227,11 +228,9 @@
     <div class="grid" id="fx-alerts"></div>
     <div class="row"><div class="grow"><b data-t>Shot intensity</b><small data-t>Brightness of the flash of a shot, from 5 to 100 %. Affects: lights chosen for the shots.</small></div><input type="range" min="5" max="100" step="5" data-fx="shots_strength" aria-label="Shot intensity"><span class="tag" data-show="shots_strength" data-unit="%"></span></div>
     <div class="row"><div class="grow"><b data-t>Explosion intensity</b><small data-t>Brightness of the ball of fire, from 5 to 100 %. Affects: lights chosen for the explosions.</small></div><input type="range" min="5" max="100" step="5" data-fx="blasts_strength" aria-label="Explosion intensity"><span class="tag" data-show="blasts_strength" data-unit="%"></span></div>
-    <div class="row"><div class="grow"><b data-t>Critical health threshold</b><small data-t>Health below which the red heartbeat starts, from 10 to 60 %.</small></div><input type="range" min="10" max="60" step="5" data-fx="low_health_percent" aria-label="Critical health threshold"><span class="tag" data-show="low_health_percent" data-unit="%"></span></div>
     <div class="row" data-needs="room"><div class="grow"><b data-t>Police light interval</b><small data-t>Time between red and blue on the lamps of the room, from 0.4 to 1.5 seconds. Longer with one or two stars. Does not change the PC lights.</small></div><input type="range" min="0.4" max="1.5" step="0.1" data-fx="police_seconds" aria-label="Police light interval"><span class="tag" data-show="police_seconds" data-unit=" s"></span></div>
     <h3 class="group"><span data-t>Environment</span></h3>
     <div class="grid" id="fx-world"></div>
-    <div class="row"><div class="grow"><b data-t>Speedometer: top speed</b><small data-t>Speed at which the bar is full and the lamps of the room are red, from 80 to 320 km/h.</small></div><input type="range" min="80" max="320" step="10" data-fx="top_speed" aria-label="Speedometer: top speed"><span class="tag" data-show="top_speed" data-unit=" km/h"></span></div>
     <h3 class="group"><span data-t>Music</span><small data-t>What your lights show when music plays in the game. The menu in the game has the same choices.</small></h3>
     <div id="fx-music"></div>
     <div class="row"><div class="grow"><b data-t>Try it with your own music</b><small data-t data-game="A minute with whatever this PC plays right now, instead of what happens in the game. Play some music first.">A minute with whatever this PC plays right now, without the game. Play some music first.</small></div><button id="try-sound"></button></div>
@@ -280,7 +279,7 @@ const DE = {
   "Shows the wanted level on the keys F1 to F6, one key per star: grey, white or flashing as in the game. Affects: keyboard only.": "Zeigt das Fahndungslevel auf den Tasten F1 bis F6, eine Taste pro Stern: grau, weiß oder blinkend wie im Spiel. Wirkt auf: nur die Tastatur.",
   "Shows the stars in red on F1 to F6 while the police still watch the area. Off: no red stars, the others stay. Affects: keyboard only.": "Zeigt die Sterne auf F1 bis F6 rot, solange die Polizei die Gegend überwacht. Aus: keine roten Sterne, die anderen bleiben. Wirkt auf: nur die Tastatur.",
   "Critical health": "Kritische Gesundheit",
-  "Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set below.": "Roter Herzschlag, solange die Gesundheit unter der Schwelle liegt. Die Schwelle ist normalerweise 30 % und wird weiter unten gewählt.",
+  "Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set below.": "Roter Herzschlag, solange die Gesundheit unter der Schwelle liegt. Die Schwelle ist normalerweise 30 % und wird darunter gewählt.",
   "Damage taken": "Schaden erlitten",
   "Amber flash of half a second when the player loses health. Not in no-flash mode.": "Bernsteinfarbener Blitz von einer halben Sekunde, wenn der Spieler Gesundheit verliert. Nicht im Modus ohne Blitze.",
   "Pale flash each time the player shoots, steady light during rapid fire. Not in no-flash mode.": "Heller Blitz bei jedem Schuss des Spielers, stetiges Licht bei Dauerfeuer. Nicht im Modus ohne Blitze.",
@@ -296,8 +295,8 @@ const DE = {
   "Colour of the sky for the time in the game. Basic effect: visible while no other effect is active.": "Farbe des Himmels zur Uhrzeit im Spiel. Grundeffekt: sichtbar, solange kein anderer Effekt aktiv ist.",
   "Neon nights": "Neonnächte",
   "Pink on the left and cyan on the right, from 19:30 to 6:30 in the game. The radio and the indoor lighting have priority.": "Pink links und Cyan rechts, von 19:30 bis 6:30 Uhr im Spiel. Radio und Innenbeleuchtung haben Vorrang.",
-  "Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below.": "Tempo des Fahrzeugs. PC: ein Balken, der sich füllt, auf der untersten Reihe der Tastatur. Raum: von Türkis zu Rot. Das Höchsttempo wird weiter unten gewählt.",
-  "Condition of the engine: amber, then dark red as it gets worse. Active below 40 % of its condition.": "Zustand des Motors: Bernstein, dann Dunkelrot, je schlechter er wird. Aktiv unter 40 % seines Zustands.",
+  "Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below.": "Tempo des Fahrzeugs. PC: ein Balken, der sich füllt, auf der untersten Reihe der Tastatur. Raum: von Türkis zu Rot. Das Höchsttempo wird darunter gewählt.",
+  "Condition of the engine: amber, then dark red as it gets worse. Active below the threshold, 40 % of its condition by default.": "Zustand des Motors: Bernstein, dann Dunkelrot, je schlechter er wird. Aktiv unter der Schwelle, 40 % seines Zustands als Standard.",
   "Flight and parachute": "Flug und Fallschirm",
   "Sky blue with a parachute, or from 50 metres up in a helicopter or a plane. Darker at night.": "Himmelblau am Fallschirm oder ab 50 Metern Höhe im Hubschrauber oder Flugzeug. Nachts dunkler.",
   "Vehicle jump": "Fahrzeugsprung",
@@ -340,7 +339,9 @@ const DE = {
   "Brightness of the flash of a shot, from 5 to 100 %. Affects: lights chosen for the shots.": "Helligkeit des Blitzes bei einem Schuss, von 5 bis 100 %. Wirkt auf: Lichter, die für Schüsse gewählt sind.",
   "Brightness of the ball of fire, from 5 to 100 %. Affects: lights chosen for the explosions.": "Helligkeit des Feuerballs, von 5 bis 100 %. Wirkt auf: Lichter, die für Explosionen gewählt sind.",
   "Health below which the red heartbeat starts, from 10 to 60 %.": "Gesundheit, unter der der rote Herzschlag beginnt, von 10 bis 60 %.",
-  "Speed at which the bar is full and the lamps of the room are red, from 80 to 320 km/h.": "Tempo, bei dem der Balken voll ist und die Lampen im Raum rot sind, von 80 bis 320 km/h.",
+  "Speed at which the bar is full and the lamps of the room are red, from 80 to 400 km/h.": "Tempo, bei dem der Balken voll ist und die Lampen im Raum rot sind, von 80 bis 400 km/h.",
+  "Engine damage threshold": "Schwelle für Motorschaden",
+  "Condition of the engine below which its light shows, from 10 to 100 %. Higher: it starts with less damage.": "Zustand des Motors, unter dem sein Licht erscheint, von 10 bis 100 %. Höher: schon bei weniger Schaden.",
   "Equalizer (bars)": "Equalizer (Balken)",
   "Equalizer (brightness)": "Equalizer (Helligkeit)",
   "Club effects": "Effekte in Clubs",
@@ -635,7 +636,7 @@ const FR = {
   "Shows the wanted level on the keys F1 to F6, one key per star: grey, white or flashing as in the game. Affects: keyboard only.": "Affiche l'indice de recherche sur les touches F1 à F6, une touche par étoile : grise, blanche ou clignotante comme dans le jeu. Agit sur : clavier seulement.",
   "Shows the stars in red on F1 to F6 while the police still watch the area. Off: no red stars, the others stay. Affects: keyboard only.": "Affiche les étoiles en rouge sur F1 à F6 tant que la police surveille le secteur. Désactivé : pas d'étoiles rouges, les autres restent. Agit sur : clavier seulement.",
   "Critical health": "Santé critique",
-  "Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set below.": "Battement rouge tant que la santé est sous le seuil. Ce seuil est de 30 % par défaut et se règle plus bas.",
+  "Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set below.": "Battement rouge tant que la santé est sous le seuil. Ce seuil est de 30 % par défaut et se règle juste dessous.",
   "Damage taken": "Dégâts reçus",
   "Amber flash of half a second when the player loses health. Not in no-flash mode.": "Flash ambré d'une demi-seconde quand le joueur perd de la santé. Absent en mode sans flash.",
   "Pale flash each time the player shoots, steady light during rapid fire. Not in no-flash mode.": "Flash pâle à chaque tir du joueur, lumière continue en tir rapide. Absent en mode sans flash.",
@@ -651,8 +652,8 @@ const FR = {
   "Colour of the sky for the time in the game. Basic effect: visible while no other effect is active.": "Couleur du ciel selon l'heure du jeu. Effet de base : visible quand aucun autre effet n'est actif.",
   "Neon nights": "Néons nocturnes",
   "Pink on the left and cyan on the right, from 19:30 to 6:30 in the game. The radio and the indoor lighting have priority.": "Rose à gauche et cyan à droite, de 19 h 30 à 6 h 30 dans le jeu. La radio et l'éclairage intérieur sont prioritaires.",
-  "Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below.": "Vitesse du véhicule. PC : une barre qui se remplit, sur la rangée du bas du clavier. Pièce : du turquoise au rouge. La vitesse maximale se règle plus bas.",
-  "Condition of the engine: amber, then dark red as it gets worse. Active below 40 % of its condition.": "État du moteur : ambré, puis rouge foncé à mesure qu'il s'abîme. Actif sous 40 % de son état.",
+  "Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below.": "Vitesse du véhicule. PC : une barre qui se remplit, sur la rangée du bas du clavier. Pièce : du turquoise au rouge. La vitesse maximale se règle juste dessous.",
+  "Condition of the engine: amber, then dark red as it gets worse. Active below the threshold, 40 % of its condition by default.": "État du moteur : ambré, puis rouge foncé à mesure qu'il s'abîme. Actif sous le seuil, 40 % de son état par défaut.",
   "Flight and parachute": "Vol et parachute",
   "Sky blue with a parachute, or from 50 metres up in a helicopter or a plane. Darker at night.": "Bleu ciel en parachute, ou à partir de 50 mètres en hélicoptère ou en avion. Plus sombre la nuit.",
   "Vehicle jump": "Saut en véhicule",
@@ -695,7 +696,9 @@ const FR = {
   "Brightness of the flash of a shot, from 5 to 100 %. Affects: lights chosen for the shots.": "Luminosité du flash des tirs, de 5 à 100 %. Agit sur : lumières choisies pour les tirs.",
   "Brightness of the ball of fire, from 5 to 100 %. Affects: lights chosen for the explosions.": "Luminosité de la boule de feu, de 5 à 100 %. Agit sur : lumières choisies pour les explosions.",
   "Health below which the red heartbeat starts, from 10 to 60 %.": "Santé sous laquelle le battement rouge commence, de 10 à 60 %.",
-  "Speed at which the bar is full and the lamps of the room are red, from 80 to 320 km/h.": "Vitesse à laquelle la barre est pleine et les lampes de la pièce sont rouges, de 80 à 320 km/h.",
+  "Speed at which the bar is full and the lamps of the room are red, from 80 to 400 km/h.": "Vitesse à laquelle la barre est pleine et les lampes de la pièce sont rouges, de 80 à 400 km/h.",
+  "Engine damage threshold": "Seuil des dommages au moteur",
+  "Condition of the engine below which its light shows, from 10 to 100 %. Higher: it starts with less damage.": "État du moteur sous lequel sa lumière s'affiche, de 10 à 100 %. Plus haut : dès un dommage plus léger.",
   "Equalizer (bars)": "Égaliseur (barres)",
   "Equalizer (brightness)": "Égaliseur (intensité)",
   "Club effects": "Effets des clubs",
@@ -1186,7 +1189,7 @@ const FX = {
     ["character", "Character switch", "During the switch: teal and pink in rotation. On arrival: teal for Jason, pink for Lucia."]],
   "fx-world": [["sky", "Time of day", "Colour of the sky for the time in the game. Basic effect: visible while no other effect is active."], ["neon", "Neon nights", "Pink on the left and cyan on the right, from 19:30 to 6:30 in the game. The radio and the indoor lighting have priority."],
     ["speed", "Speedometer", "Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below."],
-    ["damage", "Engine damage", "Condition of the engine: amber, then dark red as it gets worse. Active below 40 % of its condition."],
+    ["damage", "Engine damage", "Condition of the engine: amber, then dark red as it gets worse. Active below the threshold, 40 % of its condition by default."],
     ["flying", "Flight and parachute", "Sky blue with a parachute, or from 50 metres up in a helicopter or a plane. Darker at night."], ["jump", "Vehicle jump", "Light that rises when the vehicle leaves the ground for more than 0.7 seconds. Ends on landing, after 5 seconds at most."],
     ["water", "Water", "Slow turquoise waves while the player swims. Darker and bluer under water."], ["focus", "Focus", "Violet and gold while time slows down. Room: violet on the ceiling and the floor, gold on the sides."],
     ["fire", "Player on fire", "Flickering orange flames while the player burns. Has priority over the ambience and the stations."],
@@ -1333,9 +1336,21 @@ const save = (changes) => {
   return (last = last.then(() => post("config", changes)).catch(() => null).finally(() => saving--));
 };
 
+// What belongs to one effect, right under it: setting, name, what it says, lowest, highest, step, unit
+const ADJUST = {
+  low_health: ["low_health_percent", "Critical health threshold", "Health below which the red heartbeat starts, from 10 to 60 %.", 10, 60, 5, "%"],
+  speed: ["top_speed", "Speedometer: top speed", "Speed at which the bar is full and the lamps of the room are red, from 80 to 400 km/h.", 80, 400, 10, " km/h"],
+  damage: ["damage_percent", "Engine damage threshold", "Condition of the engine below which its light shows, from 10 to 100 %. Higher: it starts with less damage.", 10, 100, 5, "%"],
+};
+function adjust(effect) {
+  if (!ADJUST[effect]) return "";
+  const [k, name, about, low, high, step, unit] = ADJUST[effect];
+  return `<div class="adjust"><div><b data-t>${name}</b><small data-t>${about}</small></div><input type="range" min="${low}" max="${high}" step="${step}" data-fx="${k}" aria-label="${name}"><span class="tag" data-show="${k}" data-unit="${unit}"></span></div>`;
+}
+
 function build() {
   for (const [id, list] of Object.entries(FX))
-    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^star_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}</div>`).join("");
+    $("#" + id).innerHTML = list.map(([k, name, text]) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${text}</small></div><button class="try" data-test="${k}"></button><input type="checkbox" class="switch" data-fx="${k}" aria-label="${name}">${/^star_/.test(k) ? "" : `<div class="where" data-where="${k}"></div>`}${adjust(k)}</div>`).join("");
   const both = (k, name) => `<div class="effect"><div><b data-t>${name}</b><small id="says-${k}" aria-live="polite"></small></div><div class="source" role="group" aria-label="${name}">${CHOICES[k].map(([word], i) => `<button data-choice="${k} ${i ? 0 : 1}" data-t>${word}</button>`).join("")}</div></div>`;
   const head = ([k, name], about) => `<div class="effect"><div><b data-t>${name}</b><small data-t>${about}</small></div><button class="try" data-test="${k}"></button></div>`;
   $("#fx-music").innerHTML = head(MUSIC[0], "In a vehicle or in your headphones. Each light shows one thing")

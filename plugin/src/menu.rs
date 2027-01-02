@@ -56,8 +56,20 @@ const fn level(key: &'static str, low: i64, name: [&'static str; 3], about: [&'s
 fn high(line: &Line) -> i64 {
     match tune_part(line) {
         Some(part) => PARTS.iter().find(|p| p.0 == part).map_or(100, |p| p.2 as i64),
-        None => if line.key == "sound_strength" { 200 } else { 100 },
+        None => match line.key {
+            "sound_strength" => 200,
+            "top_speed" => 400,
+            _ => 100,
+        },
     }
+}
+/// The highest value that can be chosen, where the bar goes on after it.
+fn most(line: &Line) -> i64 {
+    if line.key == "low_health_percent" { 60 } else { high(line) }
+}
+/// What a level is counted in.
+fn unit(line: &Line) -> &'static str {
+    if line.key == "top_speed" { "km/h" } else { "%" }
 }
 /// The lights that have a brightness of their own in clubs, in the order of the choice, and the setting of each.
 const CLUB_LIGHTS: Options = &[("keyboard", ["Keyboard", "Tastatur", "Clavier"]), ("mouse", ["Mouse", "Maus", "Souris"]), ("pc", ["Other PC", "Rest PC", "Autre PC"]), ("sky", ["Ceiling", "Decke", "Plafond"]), ("lamps", ["Sides", "Seiten", "Côtés"]), ("floor", ["Floor", "Boden", "Sol"])];
@@ -111,7 +123,8 @@ static PAGES: [Page; 8] = [
         switch("police", ["Police", "Polizei", "Police"], ["Red and blue while the police search, faster with more stars. Room: sides from 1 star, ceiling from 3, floor from 5. In the room also while driving with a siren.", "Rot und Blau während der Fahndung, schneller mit mehr Sternen. Raum: Seiten ab 1 Stern, Decke ab 3, Boden ab 5. Im Raum auch bei Fahrt mit Sirene.", "Rouge et bleu pendant une recherche, plus rapide avec plus d'étoiles. Pièce : côtés dès 1 étoile, plafond dès 3, sol dès 5. Dans la pièce, aussi en conduisant avec une sirène."]),
         switch("star_keys", ["Wanted level", "Fahndungslevel", "Indice de recherche"], ["Shows the wanted level on the keys F1 to F6, one key per star: grey, white or flashing as in the game. Affects: keyboard only.", "Zeigt das Fahndungslevel auf den Tasten F1 bis F6, eine Taste pro Stern: grau, weiß oder blinkend wie im Spiel. Wirkt auf: nur die Tastatur.", "Affiche l'indice de recherche sur les touches F1 à F6, une touche par étoile : grise, blanche ou clignotante comme dans le jeu. Agit sur : clavier seulement."]),
         switch("star_heat", ["Red stars", "Rote Sterne", "Étoiles rouges"], ["Shows the stars in red on F1 to F6 while the police still watch the area. Off: no red stars, the others stay. Affects: keyboard only.", "Zeigt die Sterne auf F1 bis F6 rot, solange die Polizei die Gegend überwacht. Aus: keine roten Sterne, die anderen bleiben. Wirkt auf: nur die Tastatur.", "Affiche les étoiles en rouge sur F1 à F6 tant que la police surveille le secteur. Désactivé : pas d'étoiles rouges, les autres restent. Agit sur : clavier seulement."]),
-        switch("low_health", ["Critical health", "Kritische Gesundheit", "Santé critique"], ["Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set on the settings page.", "Roter Herzschlag, solange die Gesundheit unter der Schwelle liegt. Die Schwelle ist normalerweise 30 % und wird auf der Einstellungsseite gewählt.", "Battement rouge tant que la santé est sous le seuil. Ce seuil est de 30 % par défaut et se règle sur la page des réglages."]),
+        switch("low_health", ["Critical health", "Kritische Gesundheit", "Santé critique"], ["Red heartbeat while health is below the threshold. The threshold is 30 % by default and is set below.", "Roter Herzschlag, solange die Gesundheit unter der Schwelle liegt. Die Schwelle ist normalerweise 30 % und wird darunter gewählt.", "Battement rouge tant que la santé est sous le seuil. Ce seuil est de 30 % par défaut et se règle dessous."]),
+        level("low_health_percent", 10, ["Health threshold", "Gesundheitsschwelle", "Seuil de santé"], ["Health below which the red heartbeat of \"Critical health\" starts, from 10 to 60 %. Affects: lights chosen for it.", "Gesundheit, unter der der rote Herzschlag von „Kritische Gesundheit“ beginnt, von 10 bis 60 %. Wirkt auf: dafür gewählte Lichter.", "Santé sous laquelle le battement rouge de « Santé critique » commence, de 10 à 60 %. Agit sur : lumières choisies pour cet effet."]),
         switch("hit", ["Damage taken", "Schaden erlitten", "Dégâts reçus"], ["Amber flash of half a second when the player loses health. Not in no-flash mode.", "Bernsteinfarbener Blitz von einer halben Sekunde, wenn der Spieler Gesundheit verliert. Nicht im Modus ohne Blitze.", "Flash ambré d'une demi-seconde quand le joueur perd de la santé. Absent en mode sans flash."]),
         switch("shots", ["Shots", "Schüsse", "Tirs"], ["Pale flash each time the player shoots, steady light during rapid fire. Not in no-flash mode.", "Heller Blitz bei jedem Schuss des Spielers, stetiges Licht bei Dauerfeuer. Nicht im Modus ohne Blitze.", "Flash pâle à chaque tir du joueur, lumière continue en tir rapide. Absent en mode sans flash."]),
         level("shots_strength", 5, ["Shot intensity", "Schussintensität", "Intensité des tirs"], ["Brightness of the flash of a shot, from 5 to 100 %. Affects: lights chosen for the shots.", "Helligkeit des Blitzes bei einem Schuss, von 5 bis 100 %. Wirkt auf: Lichter, die für Schüsse gewählt sind.", "Luminosité du flash des tirs, de 5 à 100 %. Agit sur : lumières choisies pour les tirs."]),
@@ -170,8 +183,10 @@ static PAGES: [Page; 8] = [
     Page { name: ["Environment", "Umgebung", "Environnement"], lines: &[
         switch("sky", ["Time of day", "Tageszeit", "Heure du jour"], ["Colour of the sky for the time in the game. Basic effect: visible while no other effect is active.", "Farbe des Himmels zur Uhrzeit im Spiel. Grundeffekt: sichtbar, solange kein anderer Effekt aktiv ist.", "Couleur du ciel selon l'heure du jeu. Effet de base : visible quand aucun autre effet n'est actif."]),
         switch("neon", ["Neon nights", "Neonnächte", "Néons nocturnes"], ["Pink on the left and cyan on the right, from 19:30 to 6:30 in the game. The radio and the indoor lighting have priority.", "Pink links und Cyan rechts, von 19:30 bis 6:30 Uhr im Spiel. Radio und Innenbeleuchtung haben Vorrang.", "Rose à gauche et cyan à droite, de 19 h 30 à 6 h 30 dans le jeu. La radio et l'éclairage intérieur sont prioritaires."]),
-        switch("speed", ["Speedometer", "Tacho", "Compteur de vitesse"], ["Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set on the settings page.", "Tempo des Fahrzeugs. PC: ein Balken, der sich füllt, auf der untersten Reihe der Tastatur. Raum: von Türkis zu Rot. Das Höchsttempo wird auf der Einstellungsseite gewählt.", "Vitesse du véhicule. PC : une barre qui se remplit, sur la rangée du bas du clavier. Pièce : du turquoise au rouge. La vitesse maximale se règle sur la page des réglages."]),
-        switch("damage", ["Engine damage", "Motorschaden", "Dommages au moteur"], ["Condition of the engine: amber, then dark red as it gets worse. Active below 40 % of its condition.", "Zustand des Motors: Bernstein, dann Dunkelrot, je schlechter er wird. Aktiv unter 40 % seines Zustands.", "État du moteur : ambré, puis rouge foncé à mesure qu'il s'abîme. Actif sous 40 % de son état."]),
+        switch("speed", ["Speedometer", "Tacho", "Compteur de vitesse"], ["Speed of the vehicle. PC: a bar that fills up, on the lowest row of the keyboard. Room: from teal to red. The top speed is set below.", "Tempo des Fahrzeugs. PC: ein Balken, der sich füllt, auf der untersten Reihe der Tastatur. Raum: von Türkis zu Rot. Das Höchsttempo wird darunter gewählt.", "Vitesse du véhicule. PC : une barre qui se remplit, sur la rangée du bas du clavier. Pièce : du turquoise au rouge. La vitesse maximale se règle dessous."]),
+        level("top_speed", 80, ["Top speed", "Höchsttempo", "Vitesse maximale"], ["Speed at which the bar of the speedometer is full and the lamps of the room are red, from 80 to 400 km/h.", "Tempo, bei dem der Balken des Tachos voll ist und die Lampen im Raum rot sind, von 80 bis 400 km/h.", "Vitesse à laquelle la barre du compteur est pleine et les lampes de la pièce sont rouges, de 80 à 400 km/h."]),
+        switch("damage", ["Engine damage", "Motorschaden", "Dommages au moteur"], ["Condition of the engine: amber, then dark red as it gets worse. Active below the threshold, 40 % of its condition by default.", "Zustand des Motors: Bernstein, dann Dunkelrot, je schlechter er wird. Aktiv unter der Schwelle, 40 % seines Zustands als Standard.", "État du moteur : ambré, puis rouge foncé à mesure qu'il s'abîme. Actif sous le seuil, 40 % de son état par défaut."]),
+        level("damage_percent", 10, ["Engine threshold", "Motorschwelle", "Seuil du moteur"], ["Condition of the engine below which \"Engine damage\" shows, from 10 to 100 %. Higher: it starts with less damage. Affects: lights chosen for it.", "Zustand des Motors, unter dem „Motorschaden“ erscheint, von 10 bis 100 %. Höher: schon bei weniger Schaden. Wirkt auf: dafür gewählte Lichter.", "État du moteur sous lequel « Dommages au moteur » s'affiche, de 10 à 100 %. Plus haut : dès un dommage plus léger. Agit sur : lumières choisies pour cet effet."]),
         switch("flying", ["Flight and parachute", "Flug und Fallschirm", "Vol et parachute"], ["Sky blue with a parachute, or from 50 metres up in a helicopter or a plane. Darker at night.", "Himmelblau am Fallschirm oder ab 50 Metern Höhe im Hubschrauber oder Flugzeug. Nachts dunkler.", "Bleu ciel en parachute, ou à partir de 50 mètres en hélicoptère ou en avion. Plus sombre la nuit."]),
         switch("jump", ["Vehicle jump", "Fahrzeugsprung", "Saut en véhicule"], ["Light that rises when the vehicle leaves the ground for more than 0.7 seconds. Ends on landing, after 5 seconds at most.", "Licht, das aufsteigt, wenn das Fahrzeug länger als 0,7 Sekunden in der Luft ist. Endet bei der Landung, spätestens nach 5 Sekunden.", "Lumière qui monte quand le véhicule quitte le sol plus de 0,7 seconde. S'arrête à l'atterrissage, après 5 secondes au maximum."]),
         switch("water", ["Water", "Wasser", "Eau"], ["Slow turquoise waves while the player swims. Darker and bluer under water.", "Langsame türkise Wellen, solange der Spieler schwimmt. Unter Wasser dunkler und blauer.", "Vagues turquoise lentes quand le joueur nage. Plus sombres et plus bleues sous l'eau."]),
@@ -207,7 +222,13 @@ fn place_key(line: &Line) -> Option<&'static str> {
 
 /// The effect that shows what a line changes, None for a line that cannot be tried out.
 fn trial(line: &Line) -> Option<&'static str> {
-    if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else if VENUES.contains(&line.key) { Some(line.key) } else if line.key == "club_lamps" || line.key.starts_with("club_bright") || line.key == "club_light_for" { Some("sound_indoors") } else { place_key(line).map(|_| line.key) }
+    let of = match line.key {
+        "low_health_percent" => Some("low_health"),
+        "top_speed" => Some("speed"),
+        "damage_percent" => Some("damage"),
+        _ => None,
+    };
+    if of.is_some() { of } else if line.key.starts_with("music_") || line.key == "radio_live" { Some("radio") } else if VENUES.contains(&line.key) { Some(line.key) } else if line.key == "club_lamps" || line.key.starts_with("club_bright") || line.key == "club_light_for" { Some("sound_indoors") } else { place_key(line).map(|_| line.key) }
 }
 
 /// Which of a line's options lies there, in parts of the screen.
@@ -730,7 +751,7 @@ impl Menu {
             }
             (Press::Left | Press::Right, Kind::Level(low), Shown::Level(now)) => {
                 let step = high(line) / 20;
-                let new = (now + if press == Press::Right { step } else { -step }).clamp(low, high(line));
+                let new = (now + if press == Press::Right { step } else { -step }).clamp(low, most(line));
                 (new != now).then(|| new.into())
             }
             _ => None,
@@ -889,7 +910,7 @@ impl Menu {
         } else if let (Some(which), Kind::Choice(options)) = (option, line.kind) {
             changes.push(self.choose(line, options, which));
         } else if let (Some(which), Kind::Level(low)) = (option, line.kind) {
-            let value: Value = ((which as i64 + 1) * high(line) / 20).max(low).into();
+            let value: Value = ((which as i64 + 1) * high(line) / 20).clamp(low, most(line)).into();
             if let Shown::Level(now) = self.value(data, line)
                 && value != now
             {
@@ -1046,7 +1067,7 @@ pub fn draw(d: &Draw, v: &View) {
                     pen.text(x + 20.0, y + 12.0, label, 12.0, 2, if lit { INK } else { SOFT }, 1);
                 }
             }
-            Shown::Level(now) => pen.text(684.0, y + 9.0, &format!("<  {now} %  >"), 17.0, 1, if on { WHITE } else { ROSE }, 2),
+            Shown::Level(now) => pen.text(684.0, y + 9.0, &format!("<  {now} {}  >", unit(line)), 17.0, 1, if on { WHITE } else { ROSE }, 2),
             Shown::Text(now) => pen.text(684.0, y + 10.0, now, 15.0, 1, if on { WHITE } else { ROSE }, 2),
             Shown::Choice(now) => if let Kind::Choice(options) = line.kind {
                 pen.text(684.0, y + 11.0, &format!("<  {}  >", word(options[*now].1)), 14.0, 1, if on { WHITE } else { ROSE }, 2);
@@ -1090,6 +1111,8 @@ pub fn draw(d: &Draw, v: &View) {
             let what = match chosen.key {
                 _ if tune_part(chosen).is_some() || chosen.key == "club_bright" => v.scope.as_str(),
                 "sound_strength" => word(["GAIN", "VERSTÄRKUNG", "GAIN"]),
+                "low_health_percent" | "damage_percent" => word(["THRESHOLD", "SCHWELLE", "SEUIL"]),
+                "top_speed" => word(["SPEED", "TEMPO", "VITESSE"]),
                 "radio_wave" => word(["STRENGTH", "STÄRKE", "INTENSITÉ"]),
                 _ => word(["BRIGHTNESS", "HELLIGKEIT", "LUMINOSITÉ"]),
             };
@@ -1687,6 +1710,27 @@ mod tests {
     }
 
     /// With VICE_LIGHTS_MENU set to a folder, the pictures of the menu are written there, to look at them.
+    /// The thresholds lie under what they belong to, in their own unit and steps.
+    #[test]
+    fn thresholds_are_set_in_the_menu() {
+        let mut data = vice_lights_engine::config::defaults();
+        for (key, usual, step, low, top, of) in [("low_health_percent", 30, 5, 10, 60, "low_health"), ("top_speed", 200, 20, 80, 400, "speed"), ("damage_percent", 40, 5, 10, 100, "damage")] {
+            let (page, line) = PAGES.iter().enumerate().find_map(|(p, page)| Some((p, page.lines.iter().position(|l| l.key == key)?))).unwrap();
+            assert_eq!((PAGES[page].lines[line - 1].key, trial(&PAGES[page].lines[line])), (of, Some(of)));
+            let mut menu = Menu { page, line, open: true, ..Menu::default() };
+            assert!(menu.value(&data, &PAGES[page].lines[line]) == Shown::Level(usual));
+            assert_eq!(menu.act(Press::Right, &data), Some((key, json!(usual + step))));
+            for (press, end) in [(Press::Right, top), (Press::Left, low)] {
+                for _ in 0..40 {
+                    if let Some((key, value)) = menu.act(press, &data) {
+                        data["effects"][key] = value;
+                    }
+                }
+                assert_eq!(data["effects"][key], end, "{key}");
+            }
+        }
+    }
+
     #[test]
     fn the_menu_is_drawn_with_what_the_loader_can() {
         let mut paper = std::mem::MaybeUninit::<Draw>::zeroed();

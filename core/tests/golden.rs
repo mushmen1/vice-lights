@@ -1787,3 +1787,21 @@ fn a_pause_shows_what_shows_when_nothing_happens() {
         assert!(paused.looks.is_none() && paused.colors.iter().all(|c| c[3] == 0));
     }
 }
+
+/// From which condition of the engine on its light shows is chosen.
+#[test]
+fn the_damage_of_the_engine_starts_where_it_is_chosen() {
+    let leds = keyboard();
+    let lit = |engine: i64, percent: &str| {
+        let mut fx = only_shots();
+        everywhere(&mut fx);
+        (fx.damage, fx.sky, fx.neon, fx.speed, fx.rain) = (true, false, false, false, false);
+        assert!(fx.set("damage_percent", percent));
+        let game = Game { vehicle: true, engine, ..Game::NOON };
+        Show::default().frame(50.0, Some(&game), &fx, &leds, None, None).looks.unwrap().floor.is_some()
+    };
+    assert_eq!([39, 40, 41].map(|engine| lit(engine, "40")), [true, false, false]); // as before
+    assert_eq!([79, 80].map(|engine| lit(engine, "80")), [true, false]);
+    assert_eq!([0, 9, 10].map(|engine| lit(engine, "10")), [true, true, false]);
+    assert_eq!([-1, 99, 100].map(|engine| lit(engine, "100")), [false, true, false]); // a whole one never does
+}

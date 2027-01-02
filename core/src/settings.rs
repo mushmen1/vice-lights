@@ -135,6 +135,8 @@ settings! {
     speed: bool = true,
     /// km/h at which the speedometer is red.
     top_speed: f64 = 200.0,
+    /// Of an engine's condition: below it the damage shows.
+    damage_percent: f64 = 40.0,
     /// The vehicle's engine gives up.
     damage: bool = true,
     /// Parachute, helicopter, plane.
@@ -254,6 +256,7 @@ impl Settings {
         self.police_seconds = self.police_seconds.clamp(0.4, 2.0); // seizure risk below 0.4
         self.low_health_percent = self.low_health_percent.clamp(5.0, 90.0);
         self.top_speed = self.top_speed.clamp(60.0, 400.0);
+        self.damage_percent = self.damage_percent.clamp(5.0, 100.0);
         self.sound_strength = self.sound_strength.clamp(50.0, 200.0);
         self.radio_wave = self.radio_wave.clamp(0.0, 100.0);
         for percent in [&mut self.club_bright_keyboard, &mut self.club_bright_mouse, &mut self.club_bright_pc, &mut self.club_bright_sky, &mut self.club_bright_lamps, &mut self.club_bright_floor, &mut self.pc_brightness, &mut self.normal_brightness, &mut self.ambilight_brightness, &mut self.shots_strength, &mut self.blasts_strength] {
