@@ -144,7 +144,12 @@ impl Station {
 
     /// Through all its colours, 0 to 1. Each has room of its own, and blends only with the next.
     pub fn color(&self, k: f64, t: f64) -> Rgb {
-        if self.moves == Moves::Rainbow { hue(k * 0.5 + t / 24.0) } else { between(self.colors, k.clamp(0.0, 1.0) * (self.colors.len() - 1) as f64) }
+        if self.moves == Moves::Rainbow { hue(k * 0.5 + t / 24.0) } else { self.still(k) }
+    }
+
+    /// The same without the time: those of its picture, also where the colours wander.
+    pub fn still(&self, k: f64) -> Rgb {
+        between(self.colors, k.clamp(0.0, 1.0) * (self.colors.len() - 1) as f64)
     }
 }
 

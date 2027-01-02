@@ -79,10 +79,11 @@ struct Page {
 
 /// What a light can show while the radio plays: see `config::radio_shows`.
 const STATION: (&str, [&str; 2]) = ("station", ["Station animation", "Senderanimation"]);
+const STILL: (&str, [&str; 2]) = ("still", ["Still colours", "Farben ohne Bewegung"]);
 const NOTHING: (&str, [&str; 2]) = ("none", ["Nothing", "Nichts"]);
-const BARS: Options = &[STATION, ("equalizer", ["Music bars", "Musikbalken"]), NOTHING];
-const BRIGHT: Options = &[STATION, ("equalizer", ["Music brightness", "Musikhelligkeit"]), NOTHING];
-const RADIO_SHOWS: [&str; 2] = ["What this light shows while the radio plays: the station, the music, or nothing of the radio. The station is a picture on the keyboard, and its colours move on the others.", "Was dieses Licht zeigt, solange das Radio läuft: den Sender, die Musik, oder nichts vom Radio. Der Sender ist auf der Tastatur ein Bild, auf den anderen bewegen sich seine Farben."];
+const BARS: Options = &[STATION, STILL, ("equalizer", ["Music bars", "Musikbalken"]), NOTHING];
+const BRIGHT: Options = &[STATION, STILL, ("equalizer", ["Music brightness", "Musikhelligkeit"]), NOTHING];
+const RADIO_SHOWS: [&str; 2] = ["What this light shows while the radio plays: the station, its colours without any movement, the music, or nothing of the radio. The station is a picture on the keyboard, and its colours move on the others.", "Was dieses Licht zeigt, solange das Radio läuft: den Sender, seine Farben ohne Bewegung, die Musik, oder nichts vom Radio. Der Sender ist auf der Tastatur ein Bild, auf den anderen bewegen sich seine Farben."];
 
 static PAGES: [Page; 7] = [
     // what the lights follow, then the light itself
@@ -199,9 +200,9 @@ const BAR: (f32, f32) = (748.0, 282.0);
 const BAR_STEP: f32 = 19.5;
 
 /// The options of a line, one below the other.
-const OPTION_FIRST: f32 = 266.0;
-const OPTION_STEP: f32 = 25.0;
-const OPTION_HIGH: f32 = 22.0;
+const OPTION_FIRST: f32 = 263.0;
+const OPTION_STEP: f32 = 20.0;
+const OPTION_HIGH: f32 = 18.0;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Shown {
@@ -1017,7 +1018,7 @@ pub fn draw(d: &Draw, v: &View) {
             for (i, (_, name)) in options.iter().enumerate() {
                 let (y, lit) = (OPTION_FIRST + OPTION_STEP * i as f32, i == *now);
                 pen.slab(748.0, y, 252.0, OPTION_HIGH, [if lit { ROSE } else { [0.2, 0.1, 0.27, 0.9] }; 2], false);
-                pen.text(758.0, y + 4.0, word(*name), 13.0, 2, if lit { INK } else { WHITE }, 0);
+                pen.text(758.0, y + 2.5, word(*name), 12.5, 2, if lit { INK } else { WHITE }, 0);
             }
             if trial(chosen).is_some() {
                 let wide = icon(&pen, 1016.0, 304.0, if v.pad { v.button(8) } else { Icon::Key("T") });
@@ -1329,13 +1330,14 @@ mod tests {
         menu.act(Press::Right, &data);
         assert_eq!((menu.act(Press::Down, &data), menu.side, menu.line), (None, None, 1));
         menu.open = false;
-        // each light has one of three, and what was just chosen shows at once
+        // each light has one of four, and what was just chosen shows at once
         (menu.page, menu.line, menu.tabs) = (2, 0, false);
         menu.set.clear();
         let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "sound_balanced": true, "sound_balanced_clubs": true, "sound_music_only": false}});
         let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
-        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Switch(true), Shown::Switch(true), Shown::Choice(1)]);
-        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(3), Shown::Choice(2), Shown::Choice(3), Shown::Choice(3), Shown::Choice(3), Shown::Choice(0), Shown::Switch(true), Shown::Text("OUTSIDE".into()), Shown::Level(100), Shown::Switch(true), Shown::Switch(true), Shown::Choice(1)]);
+        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("still"))), Shown::Choice(1)));
+        assert_eq!(menu.act(Press::Right, &music), Some(("music_keyboard", json!("equalizer"))));
         assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
         assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
         assert_eq!((menu.act(Press::Test, &music), menu.testing, menu.view(&music).testing), (None, Some("radio"), true));
@@ -1343,11 +1345,11 @@ mod tests {
         // a click on an option takes it, whichever was on
         menu.open = true;
         let over = |u: f32, v: f32| Some(((u + (368.0 - v) * LEAN) / 1280.0, v / 720.0));
-        for (which, what) in [(2, "none"), (0, "station"), (1, "equalizer")] {
+        for (which, what) in [(3, "none"), (0, "station"), (2, "equalizer"), (1, "still")] {
             menu.pointer = over(800.0, OPTION_FIRST + OPTION_STEP * which as f32 + 10.0);
             assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("music_keyboard", json!(what))]);
         }
-        menu.pointer = over(1100.0, 300.0);
+        menu.pointer = over(1200.0, 300.0);
         assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
         // a level is clicked where it is to go, and no lower than it may
         let level = PAGES[2].lines.iter().position(|l| l.key == "sound_strength").unwrap();

@@ -944,6 +944,49 @@ fn a_new_song_sends_a_wave() {
     assert_eq!(after[132..195], other.frame(0.5, Some(&song(id("V-Rock"), 2, 200)), &fx, &leds, None, None).colors[132..195]);
 }
 
+/// The colours of a station alone: nothing moves, whatever plays, on every kind of light. Another station comes in
+/// softly, and all that has a meaning of its own still shows.
+#[test]
+fn a_station_can_stand_still() {
+    use vice_lights_core::{effects::{Led, Leds, Looks, radio_wanted}, game::Game, sound::Levels, station::{PLAYER, STATIONS}};
+    let keys = (0..132).map(|i| Led { x: f64::from(i % 22) / 21.0, y: f64::from(i / 22) / 5.0, device: 0 });
+    let mouse = (0..63).map(|i| Led { x: f64::from(i % 7) / 6.0, y: f64::from(i / 7) / 8.0, device: 1 });
+    let strip = (0..61).map(|i| Led { x: f64::from(i) / 60.0, y: 0.5, device: 2 });
+    let leds = Leds::new(keys.chain(mouse).chain(strip).collect()).with_keyboards(vec![0]).with_mice(vec![1]).with_song_keys((9..15).collect());
+    let mut fx = Settings { sound: false, ..Settings::default() };
+    let all = "keyboard, mouse, pc, sky, lamps, floor";
+    assert!(fx.set("radio_at", all) && fx.set("radio_still_at", all));
+    let game = |radio: i64, track: i64| Game { vehicle: true, radio, track, length: 200, left: 100, ..Game::NOON };
+    let loud = |i: i32| { let mut l = Levels::default(); l.bands = [f64::from(i % 7) / 6.0; 8]; l };
+    let steps = |a: &[[u8; 4]], b: &[[u8; 4]]| a.iter().zip(b).flat_map(|(a, b)| (0..3).map(|i| (i32::from(a[i]) - i32::from(b[i])).abs())).max().unwrap();
+    let lamps = |l: Looks| [l.left, l.right, l.sky, l.floor].map(|l| l.map(|l| (l.color, l.level as i64)).unwrap());
+    for radio in STATIONS.iter().map(|s| s.hash()).chain([PLAYER, 12_345]) {
+        let mut show = Show::default();
+        // a new song in the middle, and the sound all the time
+        let frames: Vec<_> = (0..400).map(|i| show.frame(f64::from(i) / 10.0, Some(&game(radio, if i < 200 { 1 } else { 2 })), &fx, &leds, Some(&loud(i)), None)).collect();
+        assert!(!radio_wanted(&game(radio, 1), &fx), "nothing is to be heard for it");
+        for (i, f) in frames.iter().enumerate().skip(1) {
+            let same = |range: std::ops::Range<usize>| f.colors[range.clone()] == frames[1].colors[range];
+            assert!(same(0..9) && same(15..256) && lamps(f.looks.unwrap()) == lamps(frames[1].looks.unwrap()), "{radio:#x} {i}");
+        }
+        assert!(frames[1].colors[..9].iter().chain(&frames[1].colors[15..]).all(|c| c[..3].iter().any(|v| *v > 40)), "{radio:#x}: a light is off");
+        // one station alone has colours of its own on each side of a strip
+        assert!(radio == PLAYER || frames[1].colors[195] != frames[1].colors[255], "{radio:#x}");
+    }
+    let [flash, rock] = ["Flash FM", "V-Rock"].map(|name| STATIONS.iter().find(|s| s.name == name).unwrap().hash());
+    let mut show = Show::default();
+    let change: Vec<_> = (0..100).map(|i| show.frame(f64::from(i) / 25.0, Some(&game(if i < 50 { flash } else { rock }, 1)), &fx, &leds, None, None).colors).collect();
+    assert!(steps(&change[49], &change[99]) > 100 && change.windows(2).skip(1).all(|w| steps(&w[0][15..], &w[1][15..]) < 40), "it comes in softly");
+    // the police goes before it
+    let chased = (0..30).map(|i| show.frame(4.0 + f64::from(i) / 25.0, Some(&Game { wanted: 3, ..game(rock, 1) }), &fx, &leds, None, None).colors).collect::<Vec<_>>();
+    assert!(chased.windows(2).any(|w| steps(&w[0][195..], &w[1][195..]) > 100));
+    // each light by itself: here only the keyboard stands still
+    assert!(fx.set("radio_still_at", "keyboard") && radio_wanted(&game(flash, 1), &fx));
+    let mut show = Show::default();
+    let some: Vec<_> = (0..50).map(|i| show.frame(f64::from(i) / 10.0, Some(&game(flash, 1)), &fx, &leds, None, None).colors).collect();
+    assert!(some.iter().skip(1).all(|f| f[15..132] == some[1][15..132]) && some.iter().any(|f| steps(&f[132..195], &some[1][132..195]) > 60) && some.iter().any(|f| steps(&f[195..], &some[1][195..]) > 60));
+}
+
 /// F7 to F12 fill up while a song plays, in the colours of its station. Without the game's times they stay as they were.
 #[test]
 fn f7_to_f12_show_how_far_the_song_is() {
