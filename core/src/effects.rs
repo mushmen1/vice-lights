@@ -428,7 +428,7 @@ impl Alerts {
         // after the chase. A second until it ends, for a gap must not end it
         let (stars, over) = match g.screen {
             1 | 2 | 4 | 6 => ([g.count, g.wanted].into_iter().find(|n| *n > 0).unwrap_or(1).min(6), false),
-            0 | 3 | 5 => (self.chased, self.chased > 0),
+            0 | 3 | 5 | 7 => (self.chased, self.chased > 0),
             _ => (g.wanted, g.wanted > 0 && g.alert == 0),
         };
         self.over_from = over.then(|| self.over_from.unwrap_or(t));

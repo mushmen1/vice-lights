@@ -16,7 +16,7 @@ pub struct Game {
     pub alert: i64,
     /// The stars as the game itself draws them: 0 none, 1 grey, 2 white, 3 red, 4 grey
     /// and flashing, 5 red with white in turn, right now white, 6 white and
-    /// hollow. -1: it does not say so clearly.
+    /// hollow, 7 one that flashes while nobody is after him yet. -1: it does not say so clearly.
     pub screen: i64,
     /// How many it draws, 0 or less if it does not say.
     pub count: i64,
