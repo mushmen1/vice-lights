@@ -167,7 +167,9 @@ unsafe fn copy(base: usize, player: usize) {
     let wanted = WANTED.load(Ordering::Relaxed);
     let at = |address: usize| unsafe { (address as *const usize).read_unaligned() };
     let short = |address: usize| unsafe { (address as *const u16).read_unaligned() };
-    if !follows(short(player + 0x34), wanted, INSTEAD.load(Ordering::Relaxed)) {
+    let sound = short(player + 0x34);
+    let own = follows(sound, wanted, INSTEAD.load(Ordering::Relaxed));
+    if !own && !(STANDS_IN.load(Ordering::Relaxed) && is_mix(sound)) {
         return;
     }
     let (out, audio) = (at(base + G_OUT), at(base + G_AUDIO));
@@ -184,9 +186,11 @@ unsafe fn copy(base: usize, player: usize) {
     let last = TICK.load(Ordering::Acquire);
     let place = PLACE.load(Ordering::Relaxed);
     if place != 0 {
-        if !CLUB.leads(&CHOSEN, player, unsafe { power(buffers, player) }, tick, place == MIXES) {
+        if !heard_in_place(own, tick) || !CLUB.leads(&CHOSEN, player, unsafe { power(buffers, player) }, tick, place == MIXES || !own) {
             return;
         }
+    } else if !own {
+        return; // the player has just left
     } else if CHOSEN.load(Ordering::Relaxed) != player && tick.wrapping_sub(last) <= 1 {
         return;
     }
@@ -285,6 +289,22 @@ impl Players {
     }
 }
 
+/// A club may play a mix in place of its station: in the Jack of Hearts that was so for five minutes, with not one block of
+/// its station. Whether one may be followed: the stations are known, so a mix is known as well.
+static STANDS_IN: AtomicBool = AtomicBool::new(false);
+/// When the station of the club was last heard, in the game's ticks, and whether that counts anew.
+static STATION_AT: AtomicU32 = AtomicU32::new(0);
+static NEW_PLACE: AtomicBool = AtomicBool::new(false);
+
+/// Whether a sound of a club is followed: its station always, a mix only once that has been silent for three seconds.
+fn heard_in_place(own: bool, tick: u32) -> bool {
+    if NEW_PLACE.swap(false, Ordering::Relaxed) || own {
+        STATION_AT.store(tick, Ordering::Relaxed);
+    }
+    let silent = tick.wrapping_sub(STATION_AT.load(Ordering::Relaxed));
+    own || silent > 3 * SECOND && silent < u32::MAX / 2
+}
+
 /// The station of the club the player is in, 1 for its mixes, 0 for the radio.
 static PLACE: AtomicI64 = AtomicI64::new(0);
 const MIXES: i64 = 1;
@@ -297,7 +317,9 @@ pub fn place(music: Option<Music>) {
         Some(Music::Mixes) => MIXES,
         Some(Music::Station(station)) => station,
     };
-    PLACE.store(new, Ordering::Relaxed);
+    if PLACE.swap(new, Ordering::Relaxed) != new {
+        NEW_PLACE.store(true, Ordering::Relaxed);
+    }
 }
 
 fn is_mix(sound: u16) -> bool {
@@ -347,9 +369,12 @@ pub fn follow() -> bool {
         let [sound, other] = place_sound(place);
         WANTED.store(sound, Ordering::Relaxed);
         INSTEAD.store(other, Ordering::Relaxed);
-        return sound != NONE || other != NONE;
+        let known = place != MIXES && STATIONS.iter().any(|bits| bits.load(Ordering::Relaxed) != 0);
+        STANDS_IN.store(known, Ordering::Relaxed);
+        return sound != NONE || other != NONE || known;
     }
     INSTEAD.store(NONE, Ordering::Relaxed);
+    STANDS_IN.store(false, Ordering::Relaxed);
     let station = || {
         let radio = read::<usize>(base + RADIO).filter(|&r| read::<usize>(r) == Some(base + RADIO_VTABLE))?;
         let current = read::<usize>(radio + 0xF60).filter(|&s| s != 0)?;
@@ -450,6 +475,23 @@ mod tests {
         // a break in which nothing is decoded, such as a paused game
         station.2 = station.2.wrapping_add(60 * SECOND);
         assert_eq!(station.play(0.1, &[(next, 0.15)]), next);
+    }
+
+    /// As in the Jack of Hearts: a mix, and nothing of the station the club should play.
+    #[test]
+    fn a_mix_stands_in_for_a_station_that_does_not_play() {
+        NEW_PLACE.store(true, Ordering::Relaxed);
+        let from = 5_000;
+        assert!((0..=3 * SECOND).all(|i| !heard_in_place(false, from + i)), "the station may only be late");
+        assert!((1..SECOND).all(|i| heard_in_place(false, from + 3 * SECOND + i)));
+        // the station comes: it is followed at once, and the mix no more
+        let on = from + 5 * SECOND;
+        assert!((0..SECOND).all(|i| heard_in_place(true, on + i) && !heard_in_place(false, on + i)));
+        // the game counts on several threads: a mix one block behind is not hours late
+        assert!(!heard_in_place(false, on + SECOND - 2));
+        // another club: its station gets its time again
+        NEW_PLACE.store(true, Ordering::Relaxed);
+        assert!(!heard_in_place(false, on + 60 * SECOND) && heard_in_place(false, on + 64 * SECOND));
     }
 
     #[test]
