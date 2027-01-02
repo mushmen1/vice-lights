@@ -113,7 +113,7 @@ impl Show {
         self.seen = match game.screen {
             2 => true,
             1 | 4 | 6 => self.seen,
-            0 | 3 | 5 => false,
+            0 | 3 | 5 | 7 => false,
             _ => game.wanted > 0 && game.alert != 0 && (self.seen || game.info == 0),
         };
         self.info = match (game.wanted, game.info, self.info) {
@@ -174,6 +174,8 @@ impl Show {
             // grey is for somebody they know something of, also if that is what is not read here: a weapon, the other one
             // of the two or a camera
             Game { screen: 1, .. } => Some((count, GREY)),
+            // somebody saw something, or is about to call them: there is no chase yet, and there may never be one
+            Game { screen: 7, .. } => Some((game.count.clamp(1, 6), flash(now, fx))),
             // whatever colour they have, they flash when the game says so
             Game { screen: 6, blink: true, .. } if !fx.calm => Some((count, if on { [44, 44, 44, 255] } else { [2, 2, 2, 255] })),
             Game { screen: 6, .. } => Some((count, hollow(now))),

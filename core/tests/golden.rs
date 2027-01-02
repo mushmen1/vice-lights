@@ -1805,3 +1805,30 @@ fn the_damage_of_the_engine_starts_where_it_is_chosen() {
     assert_eq!([0, 9, 10].map(|engine| lit(engine, "10")), [true, true, false]);
     assert_eq!([-1, 99, 100].map(|engine| lit(engine, "100")), [false, true, false]); // a whole one never does
 }
+
+/// Somebody saw something: the star flashes on F1 as on the screen, and nothing else is a chase yet, nor an escape after it.
+#[test]
+fn a_star_that_flashes_before_the_chase_shows_on_f1_only() {
+    let leds = Leds::new((0..6).map(|i| Led { x: f64::from(i) / 5.0, y: 0.0, device: 0 }).collect()).with_star_keys((0..6).collect());
+    let mut fx = Settings { star_keys: true, ..Settings::default() };
+    everywhere(&mut fx);
+    let keys: Vec<usize> = leds.star_keys().to_vec();
+    let mut show = Show::default();
+    let mut seen = std::collections::BTreeSet::new();
+    let quiet = Game { screen: 0, count: 0, alert: 0, heat: 0, known: 0, ..Game::NOON };
+    for i in 0..200 {
+        let now = 50.0 + i as f64 / 20.0;
+        let flashes = (40..140).contains(&i);
+        let game = if flashes { Game { screen: 7, blink: true, ..quiet } } else { quiet };
+        let frame = show.frame(now, Some(&game), &fx, &leds, None, None);
+        assert_eq!(frame.name, "normal", "{i}"); // no police lights, no green wave
+        if flashes {
+            seen.insert(frame.colors[keys[0]]);
+            assert!(keys[1..6].iter().all(|k| frame.colors[*k] == [0, 0, 0, 255]));
+        }
+    }
+    assert!(seen.len() == 2 && seen.contains(&[255, 255, 255, 255]), "{seen:?}");
+    // then it becomes a real one
+    let frame = show.frame(61.0, Some(&Game { wanted: 1, screen: 2, count: 1, alert: 2, info: 0, ..quiet }), &fx, &leds, None, None);
+    assert!(frame.name.starts_with("police") && frame.colors[keys[0]] == [255, 255, 255, 255]);
+}
