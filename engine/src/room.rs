@@ -3,9 +3,9 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use vice_lights_core::effects::{LAMPS, Look, Looks};
 
 use crate::audio::Switch;
@@ -18,6 +18,14 @@ use crate::lock;
 const MAX_PER_SECOND: f64 = 9.0;
 /// No news from the game for this long (loading screens): keep the last look.
 pub const HOLD_SECONDS: f64 = 20.0;
+/// The lamps fade back for two seconds: before this is over nobody can tell what they are like.
+const FADED: f64 = 2.6;
+/// How often a place that cannot be put back is tried again.
+const TRIES: u32 = 5;
+/// Which places were put back last, with their lights; its age says whether they still fade.
+const BACK: &str = "room-back.json";
+/// What the lamps were like, what was sent to put them back and what the bridge said to it.
+const LOG: &str = "Lamps.log";
 
 /// A way to the lights of a room.
 pub trait Bridge: Send + Sync {
@@ -32,8 +40,17 @@ pub trait Bridge: Send + Sync {
     /// Remembers what these lights are like, under the name of a place.
     fn remember(&self, place: &str, lights: &[String]) -> Result<(), String>;
     fn restore(&self, place: &str) -> Result<(), String>;
-    /// Drops what is remembered: it cannot be put back any more.
+    /// Drops what is remembered: it cannot be put back any more, or is.
     fn drop_remembered(&self) {}
+    /// Drops what is remembered under this name.
+    fn forget(&self, _place: &str) {}
+    /// How often places are put back once more when they have faded, see `settle`.
+    fn rounds(&self) -> u32 {
+        0
+    }
+    /// The same once more, and what only comes then: a lamp may have missed it, and the bridge does not tell. `round`: 0
+    /// for the first time.
+    fn settle(&self, _places: &[String], _round: u32) {}
     /// A level of 0 is off. `effect`: one the lamps play by themselves, instead of the colour. `stop`: they play one now.
     fn set(&self, lights: &[String], look: &Look, effect: Option<&str>, stop: bool) -> Result<(), String>;
     fn off(&self, light: &str) -> Result<bool, String>;
@@ -44,7 +61,9 @@ pub trait Bridge: Send + Sync {
         self.remember("test", &lights)?;
         self.set(&lights, &Look { color: [255, 60, 160], level: 255.0, seconds: 0.0, fire: false, flash: true, shades: None, lamps: None }, None, false)?;
         std::thread::sleep(Duration::from_millis(1200));
-        self.restore("test")
+        let done = self.restore("test");
+        self.forget("test");
+        done
     }
 }
 
@@ -175,6 +194,77 @@ pub fn recover(store: Arc<Store>) {
     }
 }
 
+/// A line for the log of the lamps, which only the user reads.
+pub fn log(store: &Store, text: &str) {
+    if store.get()["logs"] == false {
+        return;
+    }
+    let file = store.folder.join(LOG);
+    let _ = std::fs::create_dir_all(&store.folder);
+    let long = std::fs::metadata(&file).is_ok_and(|m| m.len() > 300_000);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).write(true).append(!long).truncate(long).open(file) {
+        use std::io::Write;
+        let _ = writeln!(file, "{}  {text}", crate::radio::clock());
+    }
+}
+
+/// Notes that the lights of these places fade back from now on.
+fn fades(store: &Store, places: &HashMap<String, Vec<String>>) {
+    let _ = std::fs::create_dir_all(&store.folder);
+    let _ = std::fs::write(store.folder.join(BACK), json!(places).to_string());
+}
+
+/// This light was shown to the user and fades back.
+pub fn blinked(store: &Store, light: &str) {
+    let mut places = if fading(store).is_some() { put_back(store) } else { HashMap::new() };
+    places.insert("test".into(), vec![light.into()]);
+    fades(store, &places);
+}
+
+/// For how much longer lamps fade back, whoever put them back: this run, or one that has just ended.
+fn fading(store: &Store) -> Option<f64> {
+    let since = std::fs::metadata(store.folder.join(BACK)).ok()?.modified().ok()?;
+    let left = FADED - SystemTime::now().duration_since(since).unwrap_or_default().as_secs_f64();
+    (left > 0.0).then_some(left)
+}
+
+/// The places that were put back and the lights there.
+fn put_back(store: &Store) -> HashMap<String, Vec<String>> {
+    std::fs::read(store.folder.join(BACK)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
+}
+
+/// Whether `settle` has something to do.
+pub fn unsettled(store: &Store) -> bool {
+    store.folder.join(BACK).is_file()
+}
+
+/// After the end: waits until the lamps have faded back and has the bridge do it once more, as often as it wants to but
+/// not more than `rounds`. `held`: somebody else has the lights now.
+pub fn settle(store: &Arc<Store>, rounds: u32, held: &dyn Fn() -> bool) {
+    let rest = |seconds: f64| {
+        let until = Instant::now() + Duration::from_secs_f64(seconds);
+        while Instant::now() < until && !held() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        held()
+    };
+    if rest(fading(store).unwrap_or(0.0)) {
+        return;
+    }
+    let places: Vec<String> = put_back(store).into_keys().collect();
+    let data = store.get();
+    if let Some(bridge) = ways(store).into_iter().find(|b| b.rounds() > 0 && source(&data) == "hue" && b.ready()) {
+        for round in 0..bridge.rounds().min(rounds) {
+            if round > 0 && rest(FADED) {
+                return; // whoever has them now does the rest
+            }
+            bridge.settle(&places, round);
+        }
+        bridge.drop_remembered();
+    }
+    let _ = std::fs::remove_file(store.folder.join(BACK));
+}
+
 /// Which places are not put back yet, should we end before they are.
 fn note(store: &Store, bridge: &dyn Bridge, held: &BTreeSet<&'static str>) {
     let file = store.folder.join(bridge.marker());
@@ -199,12 +289,19 @@ struct Hand {
     fire: HashMap<String, String>,
     /// Until when a flash is left to be seen.
     glare: HashMap<&'static str, f64>,
+    /// What is remembered, once for the whole time: a place that is taken again is still to become what it was before
+    /// the first time. By place, the lights it was remembered for.
+    known: HashMap<&'static str, Vec<String>>,
+    /// Places that could not be put back, and how often that was tried.
+    failed: HashMap<&'static str, u32>,
+    /// Places put back a moment ago: since when, and how often once more.
+    fading: HashMap<&'static str, (Instant, u32)>,
     taken: Option<Box<dyn FnOnce() + Send>>,
 }
 
 impl Hand {
     fn new(bridge: Arc<dyn Bridge>, store: Arc<Store>) -> Self {
-        Self { bridge, store, sent: HashMap::new(), sent_at: HashMap::new(), held: BTreeSet::new(), away: BTreeSet::new(), fire: HashMap::new(), glare: HashMap::new(), taken: None }
+        Self { bridge, store, sent: HashMap::new(), sent_at: HashMap::new(), held: BTreeSet::new(), away: BTreeSet::new(), fire: HashMap::new(), glare: HashMap::new(), known: HashMap::new(), failed: HashMap::new(), fading: HashMap::new(), taken: None }
     }
 
     fn all(&self, place: &str) -> Vec<String> {
@@ -220,7 +317,13 @@ impl Hand {
         if let Some(taken) = self.taken.take() {
             taken();
         }
-        self.bridge.remember(place, &self.all(place))?;
+        let lights = self.all(place);
+        if self.known.get(place) != Some(&lights) {
+            self.bridge.remember(place, &lights)?;
+            self.known.insert(place, lights);
+        }
+        self.failed.remove(place);
+        self.fading.remove(place);
         self.held.insert(place);
         self.mark();
         Ok(())
@@ -228,10 +331,27 @@ impl Hand {
 
     fn release(&mut self, place: &'static str) -> Result<(), String> {
         let done = self.bridge.restore(place);
-        self.held.remove(place);
         self.sent.remove(place);
+        if let Err(why) = &done {
+            let tries = self.failed.entry(place).or_default();
+            *tries += 1;
+            log(&self.store, &format!("{place}: could not be put back, try {tries}: {why}"));
+            if *tries < TRIES {
+                return done; // still held: it is tried again
+            }
+        }
+        self.failed.remove(place);
+        self.held.remove(place);
         self.mark();
+        self.fading.insert(place, (Instant::now(), 0));
+        self.fades();
         done
+    }
+
+    /// Notes what was put back a moment ago.
+    fn fades(&self) {
+        let lights = |p: &&'static str| self.known.get(*p).cloned().unwrap_or_else(|| self.all(p));
+        fades(&self.store, &self.fading.keys().map(|p| (p.to_string(), lights(p))).collect());
     }
 
     fn recover(&mut self, stopped: &dyn Fn() -> bool) {
@@ -243,6 +363,7 @@ impl Hand {
         let text = std::fs::read_to_string(self.store.folder.join(self.bridge.marker())).unwrap_or_default();
         self.held = PLACES.into_iter().filter(|p| text.split_whitespace().any(|t| t == *p)).collect();
         let failed: Vec<_> = self.held.clone().into_iter().filter(|p| stopped() || self.release(p).is_err()).collect();
+        self.failed.clear();
         self.held.extend(failed); // the marker keeps them for the next start
         self.mark();
         self.held.clear();
@@ -264,7 +385,13 @@ impl Hand {
                 });
             }
         });
-        self.held.clear();
+        self.fading.extend(std::mem::take(&mut self.held).into_iter().map(|p| (p, (Instant::now(), 0))));
+        if !self.fading.is_empty() {
+            self.fades();
+        } else if fading(&self.store).is_none() && !left_behind(&self.store) {
+            let _ = std::fs::remove_file(self.store.folder.join(BACK));
+            self.bridge.drop_remembered();
+        }
     }
 
     fn learn_effects(&mut self) {
@@ -278,11 +405,30 @@ impl Hand {
 
     /// One thing per call, the quickest first. The seconds to wait before the next.
     fn step(&mut self, want: Option<Looks>, flashes: &Mutex<[Option<(Look, Instant)>; 4]>, now: f64, status: &Mutex<String>) -> Result<f64, String> {
-        for p in self.held.clone() {
-            if want.is_none_or(|w| place(&w, p).is_none()) || self.all(p).is_empty() {
+        // Those that could not be put back come last
+        let mut held: Vec<_> = self.held.iter().copied().collect();
+        held.sort_by_key(|p| self.failed.get(p).copied().unwrap_or(0));
+        for p in held {
+            // Other lights there than were remembered: the old ones go back first
+            if want.is_none_or(|w| place(&w, p).is_none()) || self.known.get(p).is_some_and(|lights| *lights != self.all(p)) {
                 self.release(p)?;
                 return Ok(0.2);
             }
+        }
+        let rounds = self.bridge.rounds();
+        if let Some((p, round)) = self.fading.iter().find(|(_, (since, round))| since.elapsed().as_secs_f64() > FADED * f64::from(round + 1)).map(|(p, (_, round))| (*p, *round)) {
+            // Those that are at the same point together: one moving scene may go over all of them
+            let due: Vec<String> = self.fading.iter().filter(|(_, (since, n))| *n == round && since.elapsed().as_secs_f64() > FADED * f64::from(n + 1)).map(|(p, _)| p.to_string()).collect();
+            debug_assert!(due.iter().any(|d| d == p));
+            if round < rounds {
+                self.bridge.settle(&due, round);
+            }
+            self.fading.iter_mut().filter(|(p, _)| due.iter().any(|d| d == *p)).for_each(|(_, f)| f.1 += 1);
+            self.fading.retain(|_, (_, round)| *round < rounds);
+            if self.fading.is_empty() {
+                let _ = std::fs::remove_file(self.store.folder.join(BACK));
+            }
+            return Ok(0.2);
         }
         let Some(want) = want else {
             *lock(status) = "idle".into();
@@ -314,6 +460,13 @@ impl Hand {
         let next = due.min_by(|a, b| a.1.seconds.total_cmp(&b.1.seconds).then(waited(a.0).total_cmp(&waited(b.0))));
         let Some((p, look, lights)) = next else { return Ok(0.0) };
         if !self.held.contains(p) {
+            // What fades back now would be remembered half way
+            if self.known.get(p) != Some(&self.all(p))
+                && let Some(left) = fading(&self.store)
+                && put_back(&self.store).values().flatten().any(|l| lights.contains(l))
+            {
+                return Ok(left);
+            }
             self.take(p)?;
         }
         let fire = if look.fire { lights.iter().map(|l| self.fire.get(l)).collect::<Option<Vec<_>>>().map(|f| f[0].clone()) } else { None };
@@ -356,6 +509,10 @@ impl Hand {
     fn run(&mut self, s: &Shared) {
         let start = Instant::now();
         self.recover(&|| s.switch.stopped());
+        self.fading.clear();
+        if unsettled(&self.store) {
+            settle(&self.store, 1, &|| s.switch.stopped());
+        }
         if self.bridge.ready() && !s.switch.stopped() {
             self.learn_effects();
         }

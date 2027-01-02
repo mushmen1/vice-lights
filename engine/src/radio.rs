@@ -148,15 +148,20 @@ pub fn note(text: &str) {
         std::fs::File::create(path.parent()?.join("RadioCapture.log")).ok().map(std::sync::Mutex::new)
     });
     if let Some(file) = file {
-        let mut now = [0u16; 8];
-        unsafe { GetLocalTime(&mut now) };
         let mut file = crate::lock(file);
         if lines == 0 {
             let _ = writeln!(file, "Vice Lights {}", crate::VERSION);
         }
         // the time of day, to lay it beside RadioStations.log
-        let _ = writeln!(file, "{:02}:{:02}:{:02}.{}  {text}", now[4], now[5], now[6], now[7] / 100);
+        let _ = writeln!(file, "{}  {text}", clock());
     }
+}
+
+/// The time of day.
+pub fn clock() -> String {
+    let mut now = [0u16; 8];
+    unsafe { GetLocalTime(&mut now) };
+    format!("{:02}:{:02}:{:02}.{}", now[4], now[5], now[6], now[7] / 100)
 }
 
 /// Whether this is the game this was made for.

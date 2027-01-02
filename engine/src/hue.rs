@@ -14,9 +14,11 @@ use vice_lights_core::effects::{Look, Rgb};
 
 use crate::config::Store;
 use crate::lock;
-use crate::room::Bridge;
+use crate::room::{Bridge, log};
 
 pub const PREFIX: &str = "hue:";
+/// What each place was like before.
+const BEFORE: &str = "hue-before.json";
 
 /// Its own certificate is not one Windows knows, so it cannot be checked: the bridge is only spoken to at an
 /// address in the user's own network.
@@ -133,41 +135,101 @@ fn xy(color: Rgb) -> (f64, f64) {
     if sum <= 0.0 { (0.3127, 0.329) } else { (x / sum, y / sum) }
 }
 
-/// What a light is like, as what to send to make it so again.
+/// What a light is like, as what to send to make it so again. An effect is one with its colour and speed.
 fn state(light: &Value) -> Value {
     let mut out = Map::new();
     out.insert("on".into(), json!({"on": light["on"]["on"] == true}));
     if let Some(level) = light["dimming"]["brightness"].as_f64() {
         out.insert("dimming".into(), json!({"brightness": level}));
     }
-    let effect = light["effects"]["status"].as_str().filter(|e| *e != "no_effect");
-    if let Some(effect) = effect {
+    let some = |e: &&str| !["no_effect", "unknown"].contains(e);
+    let colour = |from: &Value| {
+        let (ct, xy) = (&from["color_temperature"], &from["color"]["xy"]);
+        // older bridges do not say whether it is valid
+        if ct["mirek"].is_u64() && ct["mirek_valid"] != false { Some(("color_temperature", json!({"mirek": ct["mirek"]}))) } else { xy.is_object().then(|| ("color", json!({"xy": xy}))) }
+    };
+    let points = light["gradient"]["points"].as_array().filter(|p| p.len() > 1);
+    let new = &light["effects_v2"]["status"];
+    if let Some(effect) = new["effect"].as_str().filter(some) {
+        let mut parameters: Map<String, Value> = colour(&new["parameters"]).into_iter().map(|(k, v)| (k.into(), v)).collect();
+        if new["parameters"]["speed"].is_number() {
+            parameters.insert("speed".into(), new["parameters"]["speed"].clone());
+        }
+        out.insert("effects_v2".into(), json!({"action": {"effect": effect, "parameters": parameters}}));
+    } else if let Some(effect) = light["effects"]["status"].as_str().filter(some) {
         out.insert("effects".into(), json!({"effect": effect}));
-    } else if light["color_temperature"]["mirek_valid"] == true {
-        out.insert("color_temperature".into(), json!({"mirek": light["color_temperature"]["mirek"]}));
-    } else if light["color"]["xy"].is_object() {
-        out.insert("color".into(), json!({"xy": light["color"]["xy"]}));
+    } else if let Some(points) = points {
+        let points: Vec<Value> = points.iter().map(|p| json!({"color": {"xy": p["color"]["xy"]}})).collect();
+        let mut gradient = json!({"points": points});
+        if light["gradient"]["mode"].is_string() {
+            gradient["mode"] = light["gradient"]["mode"].clone();
+        }
+        out.insert("gradient".into(), gradient);
+    } else if let Some((kind, value)) = colour(light) {
+        out.insert(kind.into(), value);
     }
     out.into()
 }
+
+/// What to send first: one that was off only goes off. With a brightness beside it a bridge may leave it on.
+fn first(state: &Value) -> Value {
+    let mut body = if state["on"]["on"] == false { json!({"on": {"on": false}}) } else { state.clone() };
+    if let Some(body) = body.as_object_mut() {
+        body.retain(|k, _| !NOTES.contains(&k.as_str()));
+    }
+    if body.get("effects").is_none() && body.get("effects_v2").is_none() {
+        body["dynamics"] = json!({"duration": 2000});
+    }
+    body
+}
+
+/// The same for a lamp of another maker, all at once and without fading, as the effects are sent: those it follows. While it
+/// fades it may take nothing else, and a brightness by itself turns some white; the bridge says all the same that it went well.
+fn at_once(state: &Value) -> Value {
+    let mut body = first(state);
+    if body.get("dynamics").is_some() {
+        body["dynamics"] = json!({"duration": 0});
+    }
+    body
+}
+
+/// Beside what a light is like: the moving scene it was part of.
+const SCENE: &str = "scene";
+/// And that it is not one of Hue's own: see `at_once`.
+const PLAIN: &str = "plain";
+/// And when a scene was last chosen for it, as the bridge tells the time.
+const CHOSEN: &str = "chosen";
+/// What is noted beside the state and not sent.
+const NOTES: [&str; 3] = [SCENE, PLAIN, CHOSEN];
+/// The colours that we played last: a lamp may keep to one of them for its own.
+const PLAYED: &str = "played";
+/// So many of them are kept.
+const MANY: usize = 20;
+/// What was sent last to lamps of other makers: see `Hue::by_scene`.
+const SENT: &str = "lamps-sent.json";
+/// So often lamps of other makers are told again, while Hue's own are told once more: they miss some of it after an effect
+/// that changes quickly.
+const ROUNDS: u32 = 4;
 
 pub struct Hue {
     store: Arc<Store>,
     agent: ureq::Agent,
     /// What each place was like before, by light.
     before: Mutex<HashMap<String, Value>>,
+    /// The colours that each light was given last.
+    played: Mutex<HashMap<String, Vec<(f64, f64)>>>,
 }
 
 impl Hue {
     pub fn new(store: Arc<Store>) -> Self {
-        let hue = Self { store, agent: agent(5), before: Mutex::default() };
+        let hue = Self { store, agent: agent(5), before: Mutex::default(), played: Mutex::default() };
         let text = std::fs::read_to_string(hue.file()).unwrap_or_default();
         *lock(&hue.before) = serde_json::from_str(&text).unwrap_or_default();
         hue
     }
 
     fn file(&self) -> PathBuf {
-        self.store.folder.join("hue-before.json")
+        self.store.folder.join(BEFORE)
     }
 
     fn keep(&self, before: &HashMap<String, Value>) {
@@ -196,10 +258,113 @@ impl Hue {
     }
 
     fn put(&self, light: &str, body: &Value) -> Result<(), String> {
+        self.send(&format!("light/{}", light.trim_start_matches(PREFIX)), body).map(drop)
+    }
+
+    /// What the bridge remarks: it may take something and still say that it has no effect.
+    fn send(&self, what: &str, body: &Value) -> Result<String, String> {
         let (base, key) = self.access()?;
-        let id = light.trim_start_matches(PREFIX);
-        let request = self.agent.put(format!("{base}/clip/v2/resource/light/{id}")).header("hue-application-key", &key).header("Content-Type", "application/json");
-        answer(request.send(body.to_string())).map(drop)
+        let request = self.agent.put(format!("{base}/clip/v2/resource/{what}")).header("hue-application-key", &key).header("Content-Type", "application/json");
+        let said = answer(request.send(body.to_string()))?;
+        Ok(said["errors"].as_array().into_iter().flatten().filter_map(|e| e["description"].as_str()).collect::<Vec<_>>().join("; "))
+    }
+
+    /// The same, with a line in the log.
+    fn tell(&self, what: &str, body: &Value) -> Result<(), String> {
+        let done = self.send(what, body);
+        let said = match &done {
+            Ok(said) if said.is_empty() => "ok",
+            Ok(said) | Err(said) => said,
+        };
+        log(&self.store, &format!("{what}: sent {body}, the bridge says: {said}"));
+        done.map(drop)
+    }
+
+    /// Who made this light and what it is, as far as the bridge knows; and whether it is Hue's own.
+    fn maker(&self, light: &Value) -> (String, bool) {
+        let device = light["owner"]["rid"].as_str().and_then(|id| self.get(&format!("device/{id}")).ok()?.into_iter().next()).unwrap_or_default();
+        let about = |k: &str| device["product_data"][k].as_str().unwrap_or("?");
+        let maker = about("manufacturer_name");
+        (format!("{maker}, {}, {}", about("model_id"), about("product_name")), ["Signify", "Philips"].iter().any(|m| maker.contains(m)))
+    }
+
+    /// What a lamp of another maker shows. Some tell their bridge a colour they do not have: still the last one before a scene,
+    /// or the last one that we played, after they went back to white. Then it is what the scene wants that is on, or what we
+    /// put back last, when nobody has chosen anything since. `state`: what the bridge says, which does know how bright it is.
+    fn really(&self, light: &Value, state: &Value) -> (Option<Value>, Value) {
+        let all = self.get("scene").unwrap_or_default();
+        let wants = |scene: &Value| scene["actions"].as_array()?.iter().find(|a| a["target"]["rid"] == light["id"]).map(|a| a["action"].clone());
+        let mut mine: Vec<(&Value, Value)> = all.iter().filter_map(|s| Some((s, wants(s)?))).collect();
+        // ISO 8601: the order of the text is that of the time
+        let when = |scene: &Value| scene["status"]["last_recall"].as_str().unwrap_or_default().to_owned();
+        mine.sort_by_key(|(scene, _)| std::cmp::Reverse(when(scene)));
+        for (scene, wants) in mine.iter().take(3) {
+            log(&self.store, &format!("  scene {}: {}, last {}, wants {wants}", scene["metadata"]["name"], scene["status"]["active"], scene["status"]["last_recall"]));
+        }
+        let chosen = mine.first().map(|(scene, _)| when(scene)).unwrap_or_default();
+        let on = mine.iter().find(|(scene, _)| scene["status"]["active"] == "static").map(|(_, wants)| wants.clone());
+        let really = on.or_else(|| {
+            let sent: Value = serde_json::from_str(&std::fs::read_to_string(self.store.folder.join(SENT)).unwrap_or_default()).unwrap_or_default();
+            let sent = &sent[light["id"].as_str()?];
+            let last = || mine.first().filter(|(_, wants)| !chosen.is_empty() && wants["on"]["on"] == true).map(|(_, wants)| wants.clone());
+            if sent.is_null() {
+                return last();
+            }
+            let same = ["color", "color_temperature"].iter().all(|k| sent[*k] == state[*k]);
+            let point = |v: &Value| Some((v["x"].as_f64()?, v["y"].as_f64()?));
+            let ours = point(&state["color"]["xy"]).is_some_and(|(x, y)| match sent[PLAYED].as_array() {
+                Some(played) => played.iter().any(|p| (p[0].as_f64().unwrap_or(9.0) - x).abs() < 0.006 && (p[1].as_f64().unwrap_or(9.0) - y).abs() < 0.006),
+                None => sent["color_temperature"].is_object(), // not known any more: it went back to white, and tells a colour
+            });
+            if !same && !ours {
+                return None; // the user has taken this one
+            }
+            if chosen.as_str() > sent[CHOSEN].as_str().unwrap_or_default() { last() } else { None }.or_else(|| Some(sent.clone()))
+        });
+        let really = really.and_then(|wants| {
+            let mut out = wants.as_object()?.clone();
+            out.retain(|k, _| ["on", "dimming", "color", "color_temperature", "gradient", "effects", "effects_v2"].contains(&k.as_str()));
+            if state["dimming"].is_object() {
+                out.insert("dimming".into(), state["dimming"].clone());
+            }
+            (out.get("on")?["on"] == true).then(|| out.into()) // it is on, whatever the scene says
+        });
+        (really, chosen.into())
+    }
+
+    /// Notes what lamps of other makers are given back, and what they had from us: see `really`.
+    fn keep_sent(&self, lights: &[(&String, &Value)]) {
+        let file = self.store.folder.join(SENT);
+        let mut all: Map<String, Value> = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+        let played = lock(&self.played);
+        for (light, state) in lights.iter().filter(|(_, state)| state[PLAIN] == true) {
+            let mut state = (*state).clone();
+            if let Some(played) = played.get(*light) {
+                state[PLAYED] = json!(played);
+            }
+            all.insert(light.trim_start_matches(PREFIX).into(), state);
+        }
+        if !all.is_empty() {
+            let _ = std::fs::write(file, json!(all).to_string());
+        }
+    }
+
+    /// The moving scene that plays on this light: "scene/..." or "smart_scene/...", which goes by the time of day.
+    fn moving(&self, light: &Value) -> Option<String> {
+        let plays = |scene: &&Value| scene["actions"].as_array().is_some_and(|all| all.iter().any(|a| a["target"]["rid"] == light["id"]));
+        if light["dynamics"]["status"] == "dynamic_palette"
+            && let Some(scene) = self.get("scene").ok()?.iter().filter(|s| s["status"]["active"] == "dynamic_palette").find(plays)
+        {
+            return Some(format!("scene/{}", scene["id"].as_str()?));
+        }
+        let smart: Vec<Value> = self.get("smart_scene").ok()?.into_iter().filter(|s| s["state"] == "active").collect();
+        let scene = smart.iter().find(|s| {
+            let group = &s["group"];
+            let (Some(kind), Some(id)) = (group["rtype"].as_str(), group["rid"].as_str()) else { return false };
+            let group = self.get(&format!("{kind}/{id}")).unwrap_or_default();
+            group.iter().flat_map(|g| g["children"].as_array().into_iter().flatten()).any(|c| c["rid"] == light["id"] || c["rid"] == light["owner"]["rid"])
+        })?;
+        Some(format!("smart_scene/{}", scene["id"].as_str()?))
     }
 
     fn one(&self, light: &str) -> Result<Value, String> {
@@ -209,6 +374,7 @@ impl Hue {
 
 /// Lets go of the bridge. Its own list of programs keeps the entry until the user removes it in the Hue app.
 pub fn forget(store: &Store) -> Result<(), String> {
+    let _ = std::fs::remove_file(store.folder.join(BEFORE));
     store.update(&json!({"hue": {"ip": "", "id": "", "name": "", "key": ""}}))
 }
 
@@ -253,7 +419,25 @@ impl Bridge for Hue {
     fn remember(&self, place: &str, lights: &[String]) -> Result<(), String> {
         let mut states = Map::new();
         for light in lights {
-            states.insert(light.clone(), state(&self.one(light)?));
+            let now = self.one(light)?;
+            let mut state = state(&now);
+            if let Some(scene) = Some(()).filter(|()| state["on"]["on"] == true).and_then(|()| self.moving(&now)) {
+                state[SCENE] = scene.into();
+            }
+            let (maker, own) = self.maker(&now);
+            if !own {
+                if state["on"]["on"] == true && state.get(SCENE).is_none() {
+                    let (better, chosen) = self.really(&now, &state);
+                    if let Some(better) = better.filter(|better| *better != state) {
+                        log(&self.store, &format!("{light}: the bridge says {state}, but it is {better}"));
+                        state = better;
+                    }
+                    state[CHOSEN] = chosen;
+                }
+                state[PLAIN] = true.into();
+            }
+            log(&self.store, &format!("{place}: {light} ({}; {maker}; mode {}) was {state}", now["metadata"]["name"].as_str().unwrap_or_default(), now["mode"]));
+            states.insert(light.clone(), state);
         }
         let mut before = lock(&self.before);
         before.insert(place.into(), states.into());
@@ -263,22 +447,66 @@ impl Bridge for Hue {
 
     fn restore(&self, place: &str) -> Result<(), String> {
         let states = lock(&self.before).get(place).cloned().unwrap_or_default();
+        self.keep_sent(&states.as_object().into_iter().flatten().collect::<Vec<_>>());
         let mut done = Ok(());
         for (light, state) in states.as_object().into_iter().flatten() {
-            let mut body = state.clone();
-            if body.get("effects").is_none() {
-                // Ours may still play. An effect takes no time to change, so it goes first.
-                let _ = self.put(light, &json!({"effects": {"effect": "no_effect"}}));
-                body["dynamics"] = json!({"duration": 2000});
+            let what = format!("light/{}", light.trim_start_matches(PREFIX));
+            let body = if state[PLAIN] == true { at_once(state) } else { first(state) };
+            // Ours may still play. An effect takes no time to change, so it goes first.
+            if body.get("effects").is_none() && body.get("effects_v2").is_none() && self.one(light).is_ok_and(|l| l["effects"]["status"].as_str().is_some_and(|e| e != "no_effect")) {
+                let _ = self.tell(&what, &json!({"effects": {"effect": "no_effect"}}));
             }
-            done = self.put(light, &body).and(done);
-        }
-        if done.is_ok() {
-            let mut before = lock(&self.before);
-            before.remove(place);
-            self.keep(&before);
+            done = self.tell(&what, &body).and(done);
         }
         done
+    }
+
+    fn forget(&self, place: &str) {
+        let mut before = lock(&self.before);
+        before.remove(place);
+        self.keep(&before);
+    }
+
+    fn rounds(&self) -> u32 {
+        ROUNDS
+    }
+
+    fn settle(&self, places: &[String], round: u32) {
+        let before = lock(&self.before).clone();
+        let states: Vec<_> = places.iter().filter_map(|p| before.get(p)?.as_object()).flatten().filter(|(_, state)| round == 0 || state[PLAIN] == true).collect();
+        let mut scenes: Vec<&str> = vec![];
+        let (moving, still): (Vec<_>, Vec<_>) = states.iter().copied().partition(|(_, state)| state[SCENE].is_string());
+        for scene in moving.iter().filter_map(|(_, state)| state[SCENE].as_str()) {
+            if !scenes.contains(&scene) {
+                scenes.push(scene);
+            }
+        }
+        for (light, state) in &still {
+            let mut body = at_once(state);
+            if state[PLAIN] != true && body.get("dynamics").is_some() {
+                body["dynamics"] = json!({"duration": 400});
+            }
+            let _ = self.tell(&format!("light/{}", light.trim_start_matches(PREFIX)), &body);
+        }
+        for (light, state) in still.iter().filter(|(_, state)| state["on"]["on"] == false) {
+            // For the next time it is switched on. Not before it is off: that could keep it on
+            let mut later = (*state).clone();
+            if let Some(later) = later.as_object_mut() {
+                later.retain(|k, _| k != "on" && !NOTES.contains(&k.as_str()));
+            }
+            let _ = self.tell(&format!("light/{}", light.trim_start_matches(PREFIX)), &later);
+        }
+        for scene in scenes {
+            let _ = self.tell(scene, &json!({"recall": {"action": if scene.starts_with("smart") { "activate" } else { "dynamic_palette" }}}));
+        }
+        if round > 0 && round + 1 < ROUNDS || states.is_empty() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(600));
+        for (light, _) in &states {
+            let now = self.one(light).map_or_else(|why| why, |l| state(&l).to_string());
+            log(&self.store, &format!("{light} is now {now}"));
+        }
     }
 
     fn drop_remembered(&self) {
@@ -290,6 +518,17 @@ impl Bridge for Hue {
     fn set(&self, lights: &[String], look: &Look, effect: Option<&str>, stop: bool) -> Result<(), String> {
         let (x, y) = xy(look.color);
         let level = (look.level / 255.0 * 100.0).clamp(1.0, 100.0);
+        if effect.is_none() && look.level > 0.0 {
+            let mut all = lock(&self.played);
+            for light in lights {
+                let played = all.entry(light.clone()).or_default();
+                played.retain(|p| *p != (x, y));
+                played.push((x, y));
+                if played.len() > MANY {
+                    played.remove(0);
+                }
+            }
+        }
         for light in lights {
             if stop {
                 self.put(light, &json!({"effects": {"effect": "no_effect"}}))?;
@@ -336,5 +575,17 @@ mod tests {
         assert_eq!(state(&light)["color"], json!({"xy": {"x": 0.3, "y": 0.2}}));
         light["effects"]["status"] = json!("candle");
         assert_eq!((&state(&light)["effects"], state(&light).get("color")), (&json!({"effect": "candle"}), None));
+        // Newer bridges know its colour and speed, and effects the old list does not have
+        light["effects_v2"] = json!({"status": {"effect": "cosmos", "parameters": {"color": {"xy": {"x": 0.2, "y": 0.1}}, "color_temperature": {"mirek": null, "mirek_valid": false}, "speed": 0.5}}});
+        assert_eq!(state(&light)["effects_v2"], json!({"action": {"effect": "cosmos", "parameters": {"color": {"xy": {"x": 0.2, "y": 0.1}}, "speed": 0.5}}}));
+        light["effects_v2"]["status"]["effect"] = json!("no_effect");
+        light["effects"]["status"] = json!("no_effect");
+        light["gradient"] = json!({"points": [{"color": {"xy": {"x": 0.1, "y": 0.1}}}, {"color": {"xy": {"x": 0.3, "y": 0.3}}}], "mode": "interpolated_palette", "points_capable": 5});
+        assert_eq!((state(&light)["gradient"]["points"].as_array().unwrap().len(), &state(&light)["gradient"]["mode"], state(&light).get("color")), (2, &json!("interpolated_palette"), None));
+        // A lamp of another maker: all at once, nothing fades and nothing of ours goes along
+        let lit = json!({"on": {"on": true}, "dimming": {"brightness": 7.5}, "color": {"xy": {"x": 0.3, "y": 0.3}}, "plain": true});
+        assert_eq!(at_once(&lit), json!({"on": {"on": true}, "dimming": {"brightness": 7.5}, "color": {"xy": {"x": 0.3, "y": 0.3}}, "dynamics": {"duration": 0}}));
+        // One that was off only goes off at first
+        assert_eq!(first(&state(&light)), json!({"on": {"on": false}, "dynamics": {"duration": 2000}}));
     }
 }

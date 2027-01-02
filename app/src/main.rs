@@ -85,6 +85,12 @@ fn start(no_window: bool, pc_lights: bool) -> Result<(), String> {
             // Puts every light back before the program ends.
             if let Some(p) = page.take() {
                 p.engine.stop();
+                // The lamps of the room fade back: what comes after that needs nobody to wait for it
+                if room::unsettled(&p.store)
+                    && let Ok(exe) = std::env::current_exe()
+                {
+                    let _ = vice_lights_engine::win::launch(&exe, &format!("--after {}", std::process::id()), exe.parent().unwrap_or(&exe));
+                }
                 if !Claim::held(&Names::default().game) {
                     tools::reopen(&p.store.folder); // otherwise after the game
                 }
@@ -134,5 +140,8 @@ fn after(id: u32) {
     if !Claim::held(&names.game) && !Claim::held(&names.lights) {
         pause::resume(&store.folder); // the game ended before it could
         tools::reopen(&store.folder);
+    }
+    if room::unsettled(&store) {
+        room::settle(&store, u32::MAX, &|| Claim::held(&names.game) || Claim::held(&names.lights));
     }
 }
