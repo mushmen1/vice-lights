@@ -21,6 +21,9 @@ pub enum Paint {
     /// ... and whether no light is to look as if it were off.
     Radio(f64, bool),
     Station(&'static Station, Beat),
+    /// The colours of a station and nothing that moves. Another one comes in softly: what was before it, and how far
+    /// it is there, 0 to 1.
+    Still { now: Shade, before: Shade, there: f64 },
     /// 0 to 1, of the top speed.
     Speed(f64),
     /// Seconds since the bolt.
@@ -38,6 +41,23 @@ pub enum Paint {
     Blast { since: f64, calm: bool, strength: f64 },
     /// 0 to 1, of the time it shows.
     Cash(f64),
+}
+
+/// The colours of a station: its own, or those made from the number of one that is not known.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Shade {
+    Station(&'static Station),
+    Radio(f64),
+}
+
+impl Shade {
+    /// From one side of a device to the other, 0 to 1.
+    pub fn color(&self, k: f64) -> Rgb {
+        match *self {
+            Self::Station(station) => station.still(k),
+            Self::Radio(h) => mix(hue(h), hue(h + 0.35), k),
+        }
+    }
 }
 
 /// How long an explosion glows.
@@ -80,7 +100,7 @@ impl Paint {
 
     /// A station of the radio, known or not.
     pub fn radio(&self) -> bool {
-        matches!(self, Self::Station(..) | Self::Radio(..))
+        matches!(self, Self::Station(..) | Self::Radio(..) | Self::Still { .. })
     }
 
     /// The flag of a station that has one, on a keyboard or a mouse: it stands still, with a light wave through it, and
@@ -186,6 +206,7 @@ impl Paint {
                 };
                 full(station.color(color, t), on_ground(k))
             }
+            Self::Still { now, before, there } => full(mix(before.color(x), now.color(x), there), 1.0),
             Self::Speed(k) => {
                 // A gauge that fills up: along a strip, and in the lowest row of a keyboard
                 if tall && y < 0.8 {

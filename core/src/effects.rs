@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use crate::game::{Game, JASON, LUCIA};
-use crate::paint::{self, Paint};
+use crate::paint::{self, Paint, Shade};
 use crate::settings::{Places, Settings};
 use crate::signature::{EFFECTS, Hall, Lamps};
 use crate::sound::{BANDS, Levels};
@@ -804,7 +804,7 @@ pub fn in_words(name: &str, g: &Game, fx: &Settings, leds: &Leds, dancing: bool)
 
 /// Whether the colours of a station move with what it plays.
 pub fn radio_wanted(g: &Game, fx: &Settings) -> bool {
-    fx.radio && fx.radio_live && !fx.calm && fx.radio_at != Places::NONE && g.radio_on() && (g.radio == station::PLAYER || station::playing(g).is_some())
+    fx.radio && fx.radio_live && !fx.calm && fx.radio_at.among(fx.radio_still_at, false) != Places::NONE && g.radio_on() && (g.radio == station::PLAYER || station::playing(g).is_some())
 }
 
 /// Whether to listen to the radio itself, and not to all the PC plays.
@@ -919,13 +919,15 @@ pub struct Director {
     /// The station and the song or episode it played last, and since when there is a new one.
     song: (i64, i64),
     song_at: f64,
+    /// The colours of the station, those before it, and since when they are there.
+    shade: Option<(Shade, Shade, f64)>,
     /// The shortest and the longest time between two, in seconds.
     pub bolts: (f64, f64),
 }
 
 impl Default for Director {
     fn default() -> Self {
-        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), stage: Stage::default(), song: (0, 0), song_at: f64::NEG_INFINITY, bolts: (9.0, 25.0) }
+        Self { bolt_at: f64::NEG_INFINITY, next_bolt: 0.0, seed: 0x9E37_79B9_7F4A_7C15, beat: Beat::default(), stage: Stage::default(), song: (0, 0), song_at: f64::NEG_INFINITY, shade: None, bolts: (9.0, 25.0) }
     }
 }
 
@@ -933,6 +935,13 @@ impl Director {
     /// Once a frame: whether another song begins. Not for a jingle or an advertisement, and not when the player
     /// chooses another station.
     pub fn song(&mut self, t: f64, g: &Game) {
+        let shade = station::playing(g).map_or(Shade::Radio(station_hue(g)), Shade::Station);
+        self.shade = match self.shade {
+            _ if !g.radio_on() => None,
+            None => Some((shade, shade, t)),
+            Some((old, ..)) if old != shade => Some((shade, old, t)),
+            same => same,
+        };
         if !g.radio_on() {
             self.song = (0, 0);
         } else if g.track > 0 && self.song != (g.radio, g.track) {
@@ -950,14 +959,15 @@ impl Director {
         let tint = |k: f64, white: f64| {
             let own = match paint {
                 Paint::Station(station, _) => station.color(k, t),
-                Paint::Radio(h, _) => mix(hue(*h), hue(h + 0.35), k),
+                Paint::Radio(h, _) => Shade::Radio(*h).color(k),
+                Paint::Still { now, .. } => now.color(k),
                 _ => return None,
             };
             Some(mix(BLACK, mix(own, [255; 3], white), bright))
         };
         let mut out = color;
         let at = (t - self.song_at) / 1.9;
-        if (0.0..1.0).contains(&at) && !self.beat.calm {
+        if (0.0..1.0).contains(&at) && !self.beat.calm && !matches!(paint, Paint::Still { .. }) {
             let far = (led.x - 0.5).abs() * 2.0;
             let wave = strength * (-((far - (at * 1.7 - 0.3)) / 0.2).powi(2)).exp() * ((1.0 - at) / 0.2).min(1.0);
             if let Some(tint) = tint(far, 0.22) {
@@ -1105,7 +1115,8 @@ impl Director {
         // every station has its own colours
         let (h, shade) = (station_hue(g), drift as f64 * 0.02);
         let known = station::playing(g);
-        add(fx.radio && g.radio_on() && known.is_none(), fx.radio_at, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
+        let [moving, still] = [false, true].map(|there| fx.radio_at.among(fx.radio_still_at, there));
+        add(fx.radio && g.radio_on() && known.is_none(), moving, Places::LAMPS, pair(h + shade, h + 0.35 + shade, 190.0), Paint::Radio(h, g.radio == station::PLAYER));
         if let Some(station) = known {
             // Each lamp has one of its colours, and goes on to the next every twelve seconds, in four steps: with two
             // lamps all of them are seen as well. With the music they get brighter and darker too, in six steps: small
@@ -1115,7 +1126,15 @@ impl Director {
             let live = self.beat.live;
             let level = 190.0 * (1.0 - live * 0.8 * (1.0 - (5.0 * station.follows(&self.beat)).round_ties_even() / 5.0));
             let part = |place: f64| Some(Look { shades: Some((station.colors, on + place)), ..look(BLACK, level.round_ties_even(), if live > 0.0 { 0.15 } else { 2.0 })? }.lamp(0));
-            add(fx.radio && g.radio_on(), fx.radio_at, Places::LAMPS, Looks { left: part(0.0), right: part(1.0), sky: part(2.0), floor: part(3.0) }, Paint::Station(station, self.beat));
+            add(fx.radio && g.radio_on(), moving, Places::LAMPS, Looks { left: part(0.0), right: part(1.0), sky: part(2.0), floor: part(3.0) }, Paint::Station(station, self.beat));
+        }
+        if let Some((now, before, since)) = self.shade.filter(|_| still != Places::NONE) {
+            // Each lamp keeps one of the colours: with two or three of them the same comes again
+            let part = |place: usize| match now {
+                Shade::Station(s) => Some(Look { shades: Some((s.colors, place as f64)), ..look(BLACK, 190.0, 2.0)? }.lamp(0)),
+                Shade::Radio(_) => look(now.color((place % 2) as f64), 190.0, 2.0),
+            };
+            add(fx.radio && g.radio_on(), still, Places::LAMPS, Looks { left: part(0), right: part(1), sky: part(2), floor: part(3) }, Paint::Still { now, before, there: ((t - since) / 1.2).clamp(0.0, 1.0) });
         }
         // Blue all around, white clouds in the pattern. Only a vehicle in the air counts: under a boat the ground is deep
         let color = if night { [15, 60, 190] } else { [60, 160, 255] };

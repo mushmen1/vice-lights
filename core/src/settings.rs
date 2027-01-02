@@ -49,6 +49,11 @@ impl Places {
         Self(self.0 | more.0)
     }
 
+    /// Those of them that are, or are not, among the others.
+    pub fn among(self, others: Self, there: bool) -> Self {
+        Self(self.0 & if there { others.0 } else { !others.0 })
+    }
+
     fn as_pc(self, own: Self) -> Self {
         Self(self.0 & !Self::PC.0 | if self.has(own) { Self::PC.0 } else { 0 })
     }
@@ -190,6 +195,8 @@ settings! {
     sky_at: Places = Places::ROOM,
     neon_at: Places = Places::LAMPS,
     radio_at: Places = Places::LAMPS,
+    /// Which of those show the colours of the station without any movement.
+    radio_still_at: Places = Places::NONE,
     speed_at: Places = Places::FLOOR,
     damage_at: Places = Places::PC.and(Places::FLOOR).and(Places::MOUSE).and(Places::KEYBOARD),
     flying_at: Places = Places::ALL,
@@ -228,7 +235,7 @@ impl Settings {
     /// The same settings as the mouse or the keyboard sees them: `PC` stands where an effect was chosen for it.
     pub fn for_device(&self, own: Places) -> Self {
         let mut fx = self.clone();
-        for at in [&mut fx.police_at, &mut fx.low_health_at, &mut fx.hit_at, &mut fx.shots_at, &mut fx.blasts_at, &mut fx.escaped_at, &mut fx.dead_at, &mut fx.busted_at, &mut fx.cash_at, &mut fx.character_at, &mut fx.sky_at, &mut fx.neon_at, &mut fx.radio_at, &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_radio_at, &mut fx.sound_indoors_at, &mut fx.ambilight_at] {
+        for at in [&mut fx.police_at, &mut fx.low_health_at, &mut fx.hit_at, &mut fx.shots_at, &mut fx.blasts_at, &mut fx.escaped_at, &mut fx.dead_at, &mut fx.busted_at, &mut fx.cash_at, &mut fx.character_at, &mut fx.sky_at, &mut fx.neon_at, &mut fx.radio_at, &mut fx.radio_still_at, &mut fx.speed_at, &mut fx.damage_at, &mut fx.flying_at, &mut fx.jump_at, &mut fx.water_at, &mut fx.focus_at, &mut fx.fire_at, &mut fx.rain_at, &mut fx.lightning_at, &mut fx.interior_at, &mut fx.sound_radio_at, &mut fx.sound_indoors_at, &mut fx.ambilight_at] {
             *at = at.as_pc(own);
         }
         fx

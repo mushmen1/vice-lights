@@ -71,6 +71,7 @@ pub fn defaults() -> Value {
             "sky_at": ["sky", "lamps", "floor"],
             "neon_at": ["lamps"],
             "radio_at": ["lamps", "mouse", "keyboard"],
+            "radio_still_at": [], // those of them that show the colours of the station without moving
             "speed_at": ["floor"],
             "damage_at": ["pc", "floor", "mouse", "keyboard"],
             "flying_at": ["pc", "sky", "lamps", "floor", "mouse", "keyboard"],
@@ -242,11 +243,11 @@ pub fn station_at(effects: &Value) -> Vec<&str> {
     texts(&effects["radio_at"]).filter(|p| !covered.contains(p)).collect()
 }
 
-/// What a light shows while the radio plays: "station", "equalizer" or "none".
+/// What a light shows while the radio plays: "station", "still", which is its colours alone, "equalizer" or "none".
 pub fn radio_shows(effects: &Value, light: &str) -> &'static str {
     match () {
         () if equalizer_on(effects, "sound_radio") && texts(&effects["sound_radio_at"]).any(|p| p == light) => "equalizer",
-        () if effects["radio"] == true && texts(&effects["radio_at"]).any(|p| p == light) => "station",
+        () if effects["radio"] == true && texts(&effects["radio_at"]).any(|p| p == light) => if texts(&effects["radio_still_at"]).any(|p| p == light) { "still" } else { "station" },
         () => "none",
     }
 }
@@ -254,8 +255,8 @@ pub fn radio_shows(effects: &Value, light: &str) -> &'static str {
 /// The changes that make a light show that. What the others show, and clubs, stay as they are.
 fn show_with_radio(effects: &Value, light: &str, what: &str) -> Value {
     let now = |place: &str| if place == light { what.to_string() } else { radio_shows(effects, place).to_string() };
-    let of = |what: &str| ["pc", "sky", "lamps", "floor", "mouse", "keyboard"].into_iter().filter(|p| now(p) == what).collect::<Vec<_>>();
-    let mut changes = json!({"radio": true, "radio_at": of("station"), "sound": true, "sound_radio": true, "sound_radio_at": of("equalizer")});
+    let of = |what: &[&str]| ["pc", "sky", "lamps", "floor", "mouse", "keyboard"].into_iter().filter(|p| what.contains(&now(p).as_str())).collect::<Vec<_>>();
+    let mut changes = json!({"radio": true, "radio_at": of(&["station", "still"]), "radio_still_at": of(&["still"]), "sound": true, "sound_radio": true, "sound_radio_at": of(&["equalizer"])});
     if effects["sound"] == false {
         changes["sound_indoors"] = false.into(); // it was off with the rest
     }
@@ -699,7 +700,7 @@ mod tests {
         // each light by itself, as the menu has it
         let shows = |fx: &Value| ["keyboard", "mouse", "sky", "pc"].map(|p| radio_shows(fx, p));
         assert_eq!(shows(&now), ["equalizer", "station", "equalizer", "none"]);
-        for (what, want) in [("station", ["station", "station", "equalizer", "none"]), ("none", ["none", "station", "equalizer", "none"])] {
+        for (what, want) in [("station", ["station", "station", "equalizer", "none"]), ("still", ["still", "station", "equalizer", "none"]), ("none", ["none", "station", "equalizer", "none"])] {
             let mut then = now.clone();
             merge(&mut then, &with_its_like(&now, "music_keyboard", json!(what)));
             assert_eq!((shows(&then), &then["sound_indoors_at"], then.get("music_keyboard")), (want, &now["sound_indoors_at"], None));

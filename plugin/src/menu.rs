@@ -80,10 +80,11 @@ struct Page {
 
 /// What a light can show while the radio plays: see `config::radio_shows`.
 const STATION: (&str, [&str; 3]) = ("station", ["Station animation", "Senderanimation", "Animation de la station"]);
+const STILL: (&str, [&str; 3]) = ("still", ["Still colours", "Farben ohne Bewegung", "Couleurs sans animation"]);
 const NOTHING: (&str, [&str; 3]) = ("none", ["No radio effect", "Kein Radioeffekt", "Aucun effet radio"]);
-const BARS: Options = &[STATION, ("equalizer", ["Equalizer (bars)", "Equalizer (Balken)", "Égaliseur (barres)"]), NOTHING];
-const BRIGHT: Options = &[STATION, ("equalizer", ["Equalizer (brightness)", "Equalizer (Helligkeit)", "Égaliseur (intensité)"]), NOTHING];
-const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays. Station: its picture or its colours. Equalizer: the level of the sound. No radio effect: the ambience of the game stays.", "Was dieses Licht zeigt, solange das Radio läuft. Sender: sein Bild oder seine Farben. Equalizer: der Pegel des Tons. Kein Radioeffekt: Die Stimmung des Spiels bleibt.", "Ce que cette lumière affiche quand la radio joue. Station : son image ou ses couleurs. Égaliseur : le niveau du son. Aucun effet radio : l'ambiance du jeu reste."];
+const BARS: Options = &[STATION, STILL, ("equalizer", ["Equalizer (bars)", "Equalizer (Balken)", "Égaliseur (barres)"]), NOTHING];
+const BRIGHT: Options = &[STATION, STILL, ("equalizer", ["Equalizer (brightness)", "Equalizer (Helligkeit)", "Égaliseur (intensité)"]), NOTHING];
+const RADIO_SHOWS: [&str; 3] = ["What this light shows while the radio plays. Station: its picture or its colours. Still colours: nothing moves. Equalizer: the level of the sound. No radio effect: the ambience of the game stays.", "Was dieses Licht zeigt, solange das Radio läuft. Sender: sein Bild oder seine Farben. Ohne Bewegung: nur die Farben. Equalizer: der Pegel des Tons. Kein Radioeffekt: Die Stimmung des Spiels bleibt.", "Ce que cette lumière affiche quand la radio joue. Station : son image ou ses couleurs. Sans animation : rien ne bouge. Égaliseur : le niveau du son. Aucun effet radio : l'ambiance du jeu."];
 
 /// What the line of a club says.
 const CLUB_SHOWS: [&str; 3] = ["What the lights show in this place, in time with the bass, the mids and the treble: one of its own effects, or the equalizer. Affects: lights chosen under \"Club effects\".", "Was die Lichter an diesem Ort zeigen, im Takt von Bass, Mitten und Höhen: einer seiner eigenen Effekte oder der Equalizer. Wirkt auf: Lichter, die unter „Effekte in Clubs“ gewählt sind.", "Ce que les lumières affichent dans ce lieu, au rythme des basses, des médiums et des aigus : un de ses effets, ou l'égaliseur. Agit sur : lumières choisies dans « Effets des clubs »."];
@@ -141,7 +142,7 @@ static PAGES: [Page; 8] = [
         level("tune_pace", 50, ["Animation speed", "Animationstempo", "Vitesse d'animation"], ["Speed at which the picture and the colours move, from 50 to 200 %. Affects: keyboard, mouse and other PC lights. Does not change the room lamps.", "Tempo, in dem sich Bild und Farben bewegen, von 50 bis 200 %. Wirkt auf: Tastatur, Maus und andere PC-Lichter. Ändert die Lampen im Raum nicht.", "Vitesse du mouvement de l'image et des couleurs, de 50 à 200 %. Agit sur : clavier, souris et autres lumières du PC. Ne change pas les lampes de la pièce."]),
         level("tune_bright", 5, ["Station brightness", "Senderhelligkeit", "Luminosité des stations"], ["Brightness of the stations, from 5 to 100 %. Affects: every light set to the station, room lamps included. Does not change the equalizer.", "Helligkeit der Sender, von 5 bis 100 %. Wirkt auf: alle Lichter, die den Sender zeigen, auch Lampen im Raum. Ändert den Equalizer nicht.", "Luminosité des stations, de 5 à 100 %. Agit sur : toutes les lumières réglées sur la station, lampes de la pièce comprises. Ne change pas l'égaliseur."]),
         action("tune_reset", ["Reset", "Zurücksetzen", "Réinitialiser"], ["Clears the settings of the stations chosen above. A single station takes those of its group again. Does not change the transition wave or the track progress.", "Löscht die Einstellungen der oben gewählten Sender. Ein einzelner Sender übernimmt wieder die seiner Gruppe. Ändert Übergangswelle und Titelfortschritt nicht.", "Efface les réglages des stations choisies ci-dessus. Une station seule reprend ceux de son groupe. Ne change ni la vague de transition ni la progression du titre."]),
-        level("radio_wave", 0, ["Transition wave", "Übergangswelle", "Vague de transition"], ["Strength of the wave of light at the start of a song, from 0 to 100 %. 0: off. Songs of a minute or more. Not in no-flash mode. Affects: keyboard and mouse.", "Stärke der Lichtwelle am Anfang eines Songs, von 0 bis 100 %. 0: aus. Songs ab einer Minute. Nicht im Modus ohne Blitze. Wirkt auf: Tastatur und Maus.", "Intensité de la vague de lumière au début d'une chanson, de 0 à 100 %. 0 : désactivée. Chansons d'une minute ou plus. Absente en mode sans flash. Agit sur : clavier et souris."]),
+        level("radio_wave", 0, ["Transition wave", "Übergangswelle", "Vague de transition"], ["Strength of the wave of light at the start of a song, from 0 to 100 %. 0: off. Songs of a minute or more. Not in no-flash mode. Affects: keyboard and mouse with animation.", "Stärke der Lichtwelle am Anfang eines Songs, von 0 bis 100 %. 0: aus. Songs ab einer Minute. Nicht im Modus ohne Blitze. Wirkt auf: Tastatur und Maus mit Animation.", "Intensité de la vague de lumière au début d'une chanson, de 0 à 100 %. 0 : désactivée. Chansons d'une minute ou plus. Absente en mode sans flash. Agit sur : clavier et souris animés."]),
         switch("radio_bar", ["Track progress", "Titelfortschritt", "Progression du titre"], ["Fills the keys F7 to F12 as the song or the episode advances. Nothing for less than a minute, such as advertisements. Affects: keyboard only.", "Füllt die Tasten F7 bis F12, während der Song oder die Folge läuft. Nichts bei weniger als einer Minute, etwa Werbung. Wirkt auf: nur die Tastatur.", "Remplit les touches F7 à F12 selon l'avancement de la chanson ou de l'épisode. Rien sous une minute, comme les publicités. Agit sur : clavier seulement."]),
     ] },
     // what the places with music show, one line for each
@@ -1392,13 +1393,14 @@ mod tests {
         menu.act(Press::Right, &data);
         assert_eq!((menu.act(Press::Down, &data), menu.side, menu.line), (None, None, 1));
         menu.open = false;
-        // each light has one of three, and what was just chosen shows at once
+        // each light has one of four, and what was just chosen shows at once
         (menu.page, menu.line, menu.tabs) = (2, 0, false);
         menu.set.clear();
         let music = json!({"effects": {"radio": true, "radio_at": ["pc", "keyboard"], "sound": true, "sound_radio": true, "sound_radio_at": ["pc"], "sound_indoors": true, "radio_live": true, "club_nine1nine": "rings", "club_terrace": "equalizer", "club_lamps": "blend", "sound_balanced": true, "sound_balanced_clubs": true, "sound_music_only": false}});
         let shown = |menu: &Menu| PAGES[2].lines.iter().map(|l| menu.value(&music, l)).collect::<Vec<_>>();
-        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(2), Shown::Choice(1), Shown::Choice(2), Shown::Choice(2), Shown::Choice(2), Shown::Choice(0), Shown::Level(100), Shown::Switch(true), Shown::Choice(1)]);
-        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("equalizer"))), Shown::Choice(1)));
+        assert_eq!(shown(&menu), [Shown::Choice(0), Shown::Choice(3), Shown::Choice(2), Shown::Choice(3), Shown::Choice(3), Shown::Choice(3), Shown::Choice(0), Shown::Level(100), Shown::Switch(true), Shown::Choice(1)]);
+        assert_eq!((menu.act(Press::Enter, &music), menu.value(&music, &PAGES[2].lines[0])), (Some(("music_keyboard", json!("still"))), Shown::Choice(1)));
+        assert_eq!(menu.act(Press::Right, &music), Some(("music_keyboard", json!("equalizer"))));
         assert_eq!((menu.act(Press::Right, &music), menu.act(Press::Right, &music)), (Some(("music_keyboard", json!("none"))), Some(("music_keyboard", json!("station")))));
         assert_eq!((menu.act(Press::Left, &music), menu.side), (Some(("music_keyboard", json!("none"))), None));
         assert_eq!((menu.act(Press::Test, &music), menu.testing, menu.view(&music).testing), (None, Some("radio"), true));
@@ -1406,11 +1408,12 @@ mod tests {
         // a click on an option takes it, whichever was on
         menu.open = true;
         let over = |u: f32, v: f32| Some(((u + (368.0 - v) * LEAN) / 1280.0, v / 720.0));
-        for (which, what) in [(2, "none"), (0, "station"), (1, "equalizer")] {
-            menu.pointer = over(800.0, OPTION_FIRST + OPTION_STEP * which as f32 + 10.0);
+        for (which, what) in [(3, "none"), (0, "station"), (2, "equalizer"), (1, "still")] {
+            let (left, top, _) = option_place(which, 4);
+            menu.pointer = over(left + 50.0, top + 10.0);
             assert_eq!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None), [("music_keyboard", json!(what))]);
         }
-        menu.pointer = over(1100.0, 300.0);
+        menu.pointer = over(1200.0, 300.0);
         assert!(menu.step(&music, false, Moves { left: true, ..Moves::default() }, true, None, None).is_empty());
         // a level is clicked where it is to go, and no lower than it may
         let level = PAGES[2].lines.iter().position(|l| l.key == "sound_strength").unwrap();

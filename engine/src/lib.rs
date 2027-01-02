@@ -23,7 +23,7 @@ pub mod usb;
 pub mod web;
 
 /// The version, and which one of this variant.
-pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " · v95");
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " · v96");
 pub mod win;
 
 use std::sync::{Mutex, MutexGuard};
